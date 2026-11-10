@@ -987,6 +987,7 @@ spec:
                             description: |-
                               AllowedReplicationClients is the list of mTLS identities permitted to connect for replication.
                               When empty, any authenticated peer is allowed.
+                              The dedicated peer client certificate uses CN=argocd-agent-principal-peer.
                             items:
                               type: string
                             type: array
@@ -998,6 +999,12 @@ spec:
                             description: |-
                               PeerAddress is the gRPC address (host:port) of the peer principal.
                               Required when PreferredRole is "replica".
+                            type: string
+                          peerTLSSecretName:
+                            description: |-
+                              PeerTLSSecretName is the name of the TLS secret containing the dedicated
+                              replication client certificate (tls.crt, tls.key).
+                              (default: "argocd-agent-ha-peer-tls")
                             type: string
                           preferredRole:
                             description: |-
@@ -14697,6 +14704,7 @@ spec:
                             description: |-
                               AllowedReplicationClients is the list of mTLS identities permitted to connect for replication.
                               When empty, any authenticated peer is allowed.
+                              The dedicated peer client certificate uses CN=argocd-agent-principal-peer.
                             items:
                               type: string
                             type: array
@@ -14708,6 +14716,12 @@ spec:
                             description: |-
                               PeerAddress is the gRPC address (host:port) of the peer principal.
                               Required when PreferredRole is "replica".
+                            type: string
+                          peerTLSSecretName:
+                            description: |-
+                              PeerTLSSecretName is the name of the TLS secret containing the dedicated
+                              replication client certificate (tls.crt, tls.key).
+                              (default: "argocd-agent-ha-peer-tls")
                             type: string
                           preferredRole:
                             description: |-
