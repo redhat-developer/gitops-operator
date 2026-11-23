@@ -1097,7 +1097,8 @@ func (r *ReconcileArgoCD) namespaceFilterPredicate() predicate.Predicate {
 			if valNew, ok := e.ObjectNew.GetLabels()[common.ArgoCDManagedByLabel]; ok {
 				if valOld, ok := e.ObjectOld.GetLabels()[common.ArgoCDManagedByLabel]; ok && valOld != valNew {
 					k8sClient := r.K8sClient
-					if err := deleteRBACsForNamespace(e.ObjectOld.GetName(), k8sClient); err != nil {
+					crOld := &argoproj.ArgoCD{ObjectMeta: metav1.ObjectMeta{Namespace: valOld}}
+					if err := deleteRBACsForNamespace(e.ObjectOld.GetName(), k8sClient, crOld); err != nil {
 						log.Error(err, fmt.Sprintf("failed to delete RBACs for namespace: %s", e.ObjectOld.GetName()))
 					} else {
 						log.Info(fmt.Sprintf("Successfully removed the RBACs for namespace: %s", e.ObjectOld.GetName()))
@@ -1116,7 +1117,8 @@ func (r *ReconcileArgoCD) namespaceFilterPredicate() predicate.Predicate {
 			// which were created when the label was added to the namespace.
 			if ns, ok := e.ObjectOld.GetLabels()[common.ArgoCDManagedByLabel]; ok && ns != "" {
 				k8sClient := r.K8sClient
-				if err := deleteRBACsForNamespace(e.ObjectOld.GetName(), k8sClient); err != nil {
+				crOld := &argoproj.ArgoCD{ObjectMeta: metav1.ObjectMeta{Namespace: ns}}
+				if err := deleteRBACsForNamespace(e.ObjectOld.GetName(), k8sClient, crOld); err != nil {
 					log.Error(err, fmt.Sprintf("failed to delete RBACs for namespace: %s", e.ObjectOld.GetName()))
 				} else {
 					log.Info(fmt.Sprintf("Successfully removed the RBACs for namespace: %s", e.ObjectOld.GetName()))
@@ -1191,45 +1193,225 @@ func (r *ReconcileArgoCD) imagePullSecretFilterPredicate() predicate.Predicate {
 	}
 }
 
-// deleteRBACsForNamespace deletes the RBACs when the label from the namespace is removed.
-func deleteRBACsForNamespace(sourceNS string, k8sClient kubernetes.Interface) error {
+// rbacCleanupMaxAttempts bounds how many times RBAC cleanup retries after a delete precondition
+// conflict before giving up and returning an error.
+const rbacCleanupMaxAttempts = 3
+
+// deleteEvaluatedObject deletes only the object the ownership check was run against. Pinning the
+// resource version as well as the UID also catches an in-place edit, which would otherwise keep
+// the UID while invalidating the ownership decision.
+func deleteEvaluatedObject(obj metav1.Object) metav1.DeleteOptions {
+	uid := obj.GetUID()
+	resourceVersion := obj.GetResourceVersion()
+	return metav1.DeleteOptions{
+		Preconditions: &metav1.Preconditions{
+			UID:             &uid,
+			ResourceVersion: &resourceVersion,
+		},
+	}
+}
+
+// deleteRBACsForNamespace deletes the RBACs when the label from the namespace is removed,
+// or when an ArgoCD instance stops managing the namespace.
+//
+// A delete that fails its preconditions is not a deletion: the object changed under us and the
+// ownership decision no longer applies to it. The pass is retried against freshly listed RBAC, and
+// a RoleBinding conflict additionally leaves all Roles alone, since the surviving binding may
+// still reference one.
+func deleteRBACsForNamespace(sourceNS string, k8sClient kubernetes.Interface, cr *argoproj.ArgoCD) error {
+	if sourceNS == "" || k8sClient == nil {
+		return nil
+	}
+
 	log.Info(fmt.Sprintf("Removing the RBACs created for the namespace: %s", sourceNS))
 
-	// List all the roles created for ArgoCD using the label selector
+	// Roles whose owning binding was confirmed deleted, keyed by name and holding the UID of the
+	// Role object that binding was observed to grant. Carried across attempts so a binding deleted
+	// in an earlier pass still counts as removed.
+	candidateRoles := make(map[string]types.UID)
+
+	for attempt := 1; attempt <= rbacCleanupMaxAttempts; attempt++ {
+		conflicted, err := deleteRBACsForNamespaceOnce(sourceNS, k8sClient, cr, candidateRoles)
+		if err != nil {
+			return err
+		}
+		if !conflicted {
+			return nil
+		}
+		if attempt < rbacCleanupMaxAttempts {
+			log.Info(fmt.Sprintf("RBAC in namespace %s changed during cleanup; retrying against a freshly listed set (attempt %d/%d)",
+				sourceNS, attempt, rbacCleanupMaxAttempts))
+		}
+	}
+
+	return fmt.Errorf("failed to clean up RBAC resources in namespace %s: resources kept changing after %d attempts", sourceNS, rbacCleanupMaxAttempts)
+}
+
+// deleteRBACsForNamespaceOnce performs a single RBAC cleanup pass, recording the roles whose
+// owning binding was deleted in candidateRoles. It reports whether any delete lost its
+// preconditions, in which case the caller should retry.
+func deleteRBACsForNamespaceOnce(sourceNS string, k8sClient kubernetes.Interface, cr *argoproj.ArgoCD, candidateRoles map[string]types.UID) (bool, error) {
+	// Roles are listed before any binding is deleted: a legacy Role can only be attributed to this
+	// instance through the binding that references it, so that evidence has to be read, and made
+	// durable, while the binding is still there.
 	labelSelector := metav1.LabelSelector{MatchLabels: map[string]string{common.ArgoCDKeyPartOf: common.ArgoCDAppName}}
-	roles, err := k8sClient.RbacV1().Roles(sourceNS).List(context.TODO(), metav1.ListOptions{LabelSelector: labels.Set(labelSelector.MatchLabels).String()})
+	listOpts := metav1.ListOptions{LabelSelector: labels.Set(labelSelector.MatchLabels).String()}
+	roles, err := k8sClient.RbacV1().Roles(sourceNS).List(context.TODO(), listOpts)
 	if err != nil {
+		if apierrors.IsNotFound(err) {
+			return false, nil
+		}
 		message := fmt.Sprintf("failed to list roles for namespace: %s", sourceNS)
 		log.Error(err, message)
-		return fmt.Errorf("%s error: %w", message, err)
+		return false, fmt.Errorf("%s error: %w", message, err)
 	}
 
-	// Delete all the retrieved roles
-	for _, role := range roles.Items {
-		argoutil.LogResourceDeletion(log, &role)
-		err = k8sClient.RbacV1().Roles(sourceNS).Delete(context.TODO(), role.Name, metav1.DeleteOptions{})
-		if err != nil {
-			log.Error(err, fmt.Sprintf("failed to delete roles for namespace: %s", sourceNS))
-		}
+	rolesByName := make(map[string]*v1.Role, len(roles.Items))
+	for i := range roles.Items {
+		rolesByName[roles.Items[i].Name] = &roles.Items[i]
 	}
 
-	// List all the roles bindings created for ArgoCD using the label selector
-	roleBindings, err := k8sClient.RbacV1().RoleBindings(sourceNS).List(context.TODO(), metav1.ListOptions{LabelSelector: labels.Set(labelSelector.MatchLabels).String()})
+	// List all RoleBindings in sourceNS (without label filter) to accurately track all roles that are still referenced
+	allRoleBindings, err := k8sClient.RbacV1().RoleBindings(sourceNS).List(context.TODO(), metav1.ListOptions{})
 	if err != nil {
+		if apierrors.IsNotFound(err) {
+			return false, nil
+		}
 		message := fmt.Sprintf("failed to list role bindings for namespace: %s", sourceNS)
 		log.Error(err, message)
-		return fmt.Errorf("%s error: %w", message, err)
+		return false, fmt.Errorf("%s error: %w", message, err)
 	}
 
-	// Delete all the retrieved role bindings
-	for _, roleBinding := range roleBindings.Items {
-		argoutil.LogResourceDeletion(log, &roleBinding)
-		err = k8sClient.RbacV1().RoleBindings(sourceNS).Delete(context.TODO(), roleBinding.Name, metav1.DeleteOptions{})
-		if err != nil {
-			log.Error(err, fmt.Sprintf("failed to delete role binding for namespace: %s", sourceNS))
+	remainingBoundRoles := make(map[string]struct{})
+	var deletionErrors []error
+	conflicted := false
+
+	for i := range allRoleBindings.Items {
+		rb := &allRoleBindings.Items[i]
+
+		isLabeled := rb.Labels != nil && rb.Labels[common.ArgoCDKeyPartOf] == common.ArgoCDAppName
+		if isLabeled && isRoleBindingOwnedByInstance(rb, cr) {
+			// Deleting this binding destroys the only evidence tying a legacy Role to this instance,
+			// so record that ownership on the Role itself first. Otherwise a Role delete that fails
+			// afterwards leaves the Role unattributable and the retry reports success.
+			role := rolesByName[rb.RoleRef.Name]
+			if rb.RoleRef.Kind == "Role" && role != nil && roleOwnershipDependsOnBinding(role, cr) {
+				if err := persistRoleOwnership(sourceNS, k8sClient, role, cr); err != nil {
+					log.Error(err, fmt.Sprintf("failed to record ownership of role %s in namespace %s; keeping role binding %s so the grant can be cleaned up later", role.Name, sourceNS, rb.Name))
+					deletionErrors = append(deletionErrors, err)
+					remainingBoundRoles[rb.RoleRef.Name] = struct{}{}
+					continue
+				}
+			}
+
+			argoutil.LogResourceDeletion(log, rb)
+			err := k8sClient.RbacV1().RoleBindings(sourceNS).Delete(context.TODO(), rb.Name, deleteEvaluatedObject(rb))
+			switch {
+			case err == nil, apierrors.IsNotFound(err):
+				// An absent binding does not need to protect its Role. The evidence belongs to the
+				// Role object observed here, not to its name, so a later pass cannot apply it to a
+				// different Role that has since taken the name.
+				if rb.RoleRef.Kind == "Role" && role != nil {
+					candidateRoles[role.Name] = role.UID
+				}
+			case apierrors.IsConflict(err):
+				// Not deleted, and it may still reference its Role, so no Role is touched this pass.
+				log.Info(fmt.Sprintf("role binding %s in namespace %s changed before it could be deleted", rb.Name, sourceNS))
+				conflicted = true
+			default:
+				log.Error(err, fmt.Sprintf("failed to delete role binding %s for namespace: %s", rb.Name, sourceNS))
+				deletionErrors = append(deletionErrors, err)
+				// Keep referenced role since binding deletion failed
+				if rb.RoleRef.Kind == "Role" && rb.RoleRef.Name != "" {
+					remainingBoundRoles[rb.RoleRef.Name] = struct{}{}
+				}
+			}
+			continue
+		}
+
+		// Retained binding: mark referenced role as still bound
+		if rb.RoleRef.Kind == "Role" && rb.RoleRef.Name != "" {
+			remainingBoundRoles[rb.RoleRef.Name] = struct{}{}
 		}
 	}
 
+	// A replaced binding may still reference a Role that cleanup would otherwise consider orphaned.
+	// Stop here and let the caller retry with a fresh binding list before any Role is deleted.
+	if conflicted {
+		if len(deletionErrors) > 0 {
+			return false, fmt.Errorf("failed to delete one or more RBAC resources in namespace %s: %v", sourceNS, deletionErrors[0])
+		}
+		return true, nil
+	}
+
+	for i := range roles.Items {
+		role := &roles.Items[i]
+		if _, stillBound := remainingBoundRoles[role.Name]; stillBound {
+			continue
+		}
+		// Legacy evidence applies only to the Role object the deleted binding actually granted.
+		candidateUID, isCandidate := candidateRoles[role.Name]
+		referencedByDeletedBinding := isCandidate && candidateUID == role.UID
+		if !isRoleOwnedByInstance(role, cr, referencedByDeletedBinding) {
+			continue
+		}
+		argoutil.LogResourceDeletion(log, role)
+		if err := k8sClient.RbacV1().Roles(sourceNS).Delete(context.TODO(), role.Name, deleteEvaluatedObject(role)); err != nil {
+			switch {
+			case apierrors.IsNotFound(err):
+				// Already gone, nothing to do.
+			case apierrors.IsConflict(err):
+				// Retry rather than skip: the next pass re-checks ownership against the stored
+				// object. Skipping would strand an owned Role that merely changed.
+				log.Info(fmt.Sprintf("role %s in namespace %s changed before it could be deleted; re-evaluating it on the next pass", role.Name, sourceNS))
+				conflicted = true
+			default:
+				log.Error(err, fmt.Sprintf("failed to delete role %s for namespace: %s", role.Name, sourceNS))
+				deletionErrors = append(deletionErrors, err)
+			}
+		}
+	}
+
+	if len(deletionErrors) > 0 {
+		return false, fmt.Errorf("failed to delete one or more RBAC resources in namespace %s: %v", sourceNS, deletionErrors[0])
+	}
+
+	// Only the Role phase can have set this by now; report it so the caller runs another pass.
+	return conflicted, nil
+}
+
+// roleOwnershipDependsOnBinding reports whether role can only be attributed to cr with help from a
+// RoleBinding that references it, as legacy Roles can: they carry the managed-by label but none of
+// the namespace-qualifying metadata that makes ownership verifiable on its own.
+func roleOwnershipDependsOnBinding(role *v1.Role, cr *argoproj.ArgoCD) bool {
+	return !isRoleOwnedByInstance(role, cr, false) && isRoleOwnedByInstance(role, cr, true)
+}
+
+// persistRoleOwnership stamps cr's ownership metadata onto role so that it survives the deletion
+// of the RoleBinding that currently proves it, updating role in place on success. The update
+// carries the resource version from the preceding list, so a Role that changed in the meantime is
+// rejected rather than overwritten.
+func persistRoleOwnership(sourceNS string, k8sClient kubernetes.Interface, role *v1.Role, cr *argoproj.ArgoCD) error {
+	updated := role.DeepCopy()
+	if updated.Annotations == nil {
+		updated.Annotations = map[string]string{}
+	}
+	updated.Annotations[common.AnnotationName] = cr.Name
+	updated.Annotations[common.AnnotationNamespace] = cr.Namespace
+
+	log.Info(fmt.Sprintf("Recording ownership of role %s in namespace %s by Argo CD instance %s/%s before removing its role binding",
+		role.Name, sourceNS, cr.Namespace, cr.Name))
+
+	result, err := k8sClient.RbacV1().Roles(sourceNS).Update(context.TODO(), updated, metav1.UpdateOptions{})
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			// The Role is already gone, so there is nothing left to attribute.
+			return nil
+		}
+		return fmt.Errorf("failed to record ownership of role %s in namespace %s error: %w", role.Name, sourceNS, err)
+	}
+
+	*role = *result
 	return nil
 }
 
@@ -2027,6 +2209,10 @@ func (r *ReconcileArgoCD) argoCDNamespaceManagementFilterPredicate() predicate.P
 }
 
 func (r *ReconcileArgoCD) handleArgoCDNamespaceManagementUpdate(valNew, valOld *argoproj.ArgoCD, k8sClient kubernetes.Interface) bool {
+	if valNew == nil || valOld == nil || k8sClient == nil {
+		return true
+	}
+
 	if !reflect.DeepEqual(valOld.Spec.NamespaceManagement, valNew.Spec.NamespaceManagement) {
 		// Fetch all namespaces from the cluster
 		namespaceList := &corev1.NamespaceList{}
@@ -2046,6 +2232,10 @@ func (r *ReconcileArgoCD) handleArgoCDNamespaceManagementUpdate(valNew, valOld *
 
 		if len(namespacesToDelete) > 0 {
 			for _, nsEntry := range namespacesToDelete {
+				if nsEntry == "" || nsEntry == valNew.Namespace {
+					continue
+				}
+
 				ns := &corev1.Namespace{}
 				if err := r.Get(context.TODO(), types.NamespacedName{Name: nsEntry}, ns); err != nil {
 					continue // Could not fetch namespace; skip cleanup
@@ -2058,12 +2248,17 @@ func (r *ReconcileArgoCD) handleArgoCDNamespaceManagementUpdate(valNew, valOld *
 				}
 
 				log.Info(fmt.Sprintf("Cleaning up RBACs for namespace %s", nsEntry))
-				if err := cleanupRBACsForNamespaceManagement(valOld.Namespace, nsEntry, k8sClient); err != nil {
+				if err := deleteRBACsForNamespace(nsEntry, k8sClient, valNew); err != nil {
+					return false
+				}
+				if err := deleteManagedNamespaceFromClusterSecret(valNew.Namespace, nsEntry, k8sClient); err != nil {
+					log.Error(err, fmt.Sprintf("unable to delete namespace %s from cluster secret", nsEntry))
 					return false
 				}
 			}
 		}
 	}
+
 	return true
 }
 
@@ -2081,7 +2276,7 @@ func (r *ReconcileArgoCD) handleNamespaceManagementUpdate(oldNSMgmt, newNSMgmt *
 
 	// If `.spec.managedBy` changes, trigger reconciliation
 	if oldNSMgmt.Spec.ManagedBy != newNSMgmt.Spec.ManagedBy {
-		if err := cleanupRBACsForNamespaceManagement(oldNSMgmt.Spec.ManagedBy, oldNSMgmt.Namespace, k8sClient); err != nil {
+		if err := r.cleanupRBACsForNamespaceManagement(oldNSMgmt.Spec.ManagedBy, oldNSMgmt.Namespace, k8sClient); err != nil {
 			return false
 		}
 		return true
@@ -2109,24 +2304,228 @@ func (r *ReconcileArgoCD) handleNamespaceManagementDelete(nsMgmt *argoproj.Names
 		return false
 	}
 
-	if err := cleanupRBACsForNamespaceManagement(argocdNamespace, nsMgmt.Namespace, k8sClient); err != nil {
+	if err := r.cleanupRBACsForNamespaceManagement(argocdNamespace, nsMgmt.Namespace, k8sClient); err != nil {
 		return false
 	}
 	return false
 }
 
-func cleanupRBACsForNamespaceManagement(argocdNamespace, nms string, k8sClient kubernetes.Interface) error {
-	if err := deleteRBACsForNamespace(nms, k8sClient); err != nil {
-		log.Error(err, fmt.Sprintf("failed to delete RBACs for namespace: %s", nms))
-		return err
-	} else {
-		log.Info(fmt.Sprintf("Successfully removed the RBACs for namespace: %s", nms))
+func (r *ReconcileArgoCD) cleanupRBACsForNamespaceManagement(crNamespace, targetNS string, k8sClient kubernetes.Interface) error {
+	if crNamespace == "" || targetNS == "" || targetNS == crNamespace || k8sClient == nil {
+		return nil
 	}
-	if err := deleteManagedNamespaceFromClusterSecret(argocdNamespace, nms, k8sClient); err != nil {
-		log.Error(err, fmt.Sprintf("unable to delete namespace %s from cluster secret", nms))
+
+	// Identify the owning instance before touching anything. A failed lookup must not be confused
+	// with "no instance found": without the instance name the ownership checks are asymmetric,
+	// matching a legacy RoleBinding on its ServiceAccount subjects while skipping that binding's
+	// label-only Role, so acting on one would delete the binding and strand the Role.
+	argoCDList := &argoproj.ArgoCDList{}
+	if err := r.List(context.TODO(), argoCDList, client.InNamespace(crNamespace)); err != nil {
+		message := fmt.Sprintf("failed to list Argo CD instances in namespace %s; skipping RBAC cleanup for namespace %s", crNamespace, targetNS)
+		log.Error(err, message)
+		return fmt.Errorf("%s error: %w", message, err)
+	}
+
+	// A namespace-only identity is the right fallback when the lookup succeeded but found no single
+	// owner: the instance is gone, or several share the namespace and none can be singled out.
+	cr := &argoproj.ArgoCD{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: crNamespace,
+		},
+	}
+	switch len(argoCDList.Items) {
+	case 1:
+		cr = &argoCDList.Items[0]
+	case 0:
+		log.Info(fmt.Sprintf("no Argo CD instance found in namespace %s; cleaning up RBACs for namespace %s using the namespace alone", crNamespace, targetNS))
+	default:
+		log.Info(fmt.Sprintf("found %d Argo CD instances in namespace %s; cleaning up RBACs for namespace %s using the namespace alone", len(argoCDList.Items), crNamespace, targetNS))
+	}
+
+	if err := deleteRBACsForNamespace(targetNS, k8sClient, cr); err != nil {
+		log.Error(err, fmt.Sprintf("failed to cleanup RBACs for namespace: %s", targetNS))
 		return err
 	}
+
+	if err := deleteManagedNamespaceFromClusterSecret(crNamespace, targetNS, k8sClient); err != nil {
+		log.Error(err, fmt.Sprintf("unable to delete namespace %s from cluster secret", targetNS))
+		return err
+	}
+
 	return nil
+}
+
+func hasConflictingNamespaceMetadata(annotations, labels map[string]string, expectedNS string) bool {
+	if expectedNS == "" {
+		return false
+	}
+	if ns, ok := annotations[common.AnnotationNamespace]; ok && ns != "" && ns != expectedNS {
+		return true
+	}
+	if ns, ok := annotations["argocd.argoproj.io/namespace"]; ok && ns != "" && ns != expectedNS {
+		return true
+	}
+	if ns, ok := labels["argocd.argoproj.io/namespace"]; ok && ns != "" && ns != expectedNS {
+		return true
+	}
+	return false
+}
+
+func isRoleBindingOwnedByInstance(rb *v1.RoleBinding, cr *argoproj.ArgoCD) bool {
+	if rb == nil {
+		return false
+	}
+	if cr == nil {
+		return true
+	}
+	if cr.Namespace == "" && cr.Name == "" {
+		return false
+	}
+
+	// Reject any resource with conflicting namespace metadata
+	if hasConflictingNamespaceMetadata(rb.Annotations, rb.Labels, cr.Namespace) {
+		return false
+	}
+
+	// Reject if any ServiceAccount subject belongs to a different namespace
+	if cr.Namespace != "" {
+		for _, subj := range rb.Subjects {
+			if subj.Kind == v1.ServiceAccountKind && subj.Namespace != "" && subj.Namespace != cr.Namespace {
+				return false
+			}
+		}
+	}
+
+	// Check annotations: require namespace-qualified ownership
+	if name, ok := rb.Annotations[common.AnnotationName]; ok && (cr.Name == "" || name == cr.Name) {
+		if ns, ok := rb.Annotations[common.AnnotationNamespace]; ok && ns != "" {
+			if cr.Namespace == "" || ns == cr.Namespace {
+				return true
+			}
+		} else if cr.Namespace == "" {
+			return true
+		}
+	}
+
+	// Check labels: require namespace-qualified ownership
+	if instance, ok := rb.Labels["argocd.argoproj.io/instance"]; ok && (cr.Name == "" || instance == cr.Name) {
+		if ns, ok := rb.Labels["argocd.argoproj.io/namespace"]; ok && ns != "" {
+			if cr.Namespace == "" || ns == cr.Namespace {
+				return true
+			}
+		} else if cr.Namespace == "" {
+			return true
+		}
+	}
+
+	// Managed-by label check
+	if cr.Name != "" {
+		if managedBy, ok := rb.Labels[common.ArgoCDKeyManagedBy]; ok && managedBy == cr.Name {
+			if cr.Namespace == "" {
+				return true
+			}
+			if ns, ok := rb.Annotations[common.AnnotationNamespace]; ok && ns == cr.Namespace {
+				return true
+			}
+			if ns, ok := rb.Labels["argocd.argoproj.io/namespace"]; ok && ns == cr.Namespace {
+				return true
+			}
+			// When matching on managed-by label, verify ServiceAccount subjects match cr.Namespace and instance name
+			if len(rb.Subjects) > 0 {
+				allSubjectsMatch := true
+				for _, subj := range rb.Subjects {
+					if subj.Kind != v1.ServiceAccountKind || subj.Namespace != cr.Namespace ||
+						(!strings.HasPrefix(subj.Name, cr.Name+"-") && subj.Name != cr.Name) {
+						allSubjectsMatch = false
+						break
+					}
+				}
+				if allSubjectsMatch {
+					return true
+				}
+			}
+		}
+	}
+
+	// For legacy bindings created by older operator versions where managed-by may be missing:
+	// only accept if ALL subjects are ServiceAccounts belonging exclusively to this instance in cr.Namespace.
+	if cr.Namespace != "" && len(rb.Subjects) > 0 {
+		allSubjectsMatch := true
+		for _, subj := range rb.Subjects {
+			if subj.Kind != v1.ServiceAccountKind || subj.Namespace != cr.Namespace ||
+				(cr.Name != "" && !strings.HasPrefix(subj.Name, cr.Name+"-") && subj.Name != cr.Name) {
+				allSubjectsMatch = false
+				break
+			}
+		}
+		if allSubjectsMatch {
+			return true
+		}
+	}
+
+	return false
+}
+
+func isRoleOwnedByInstance(role *v1.Role, cr *argoproj.ArgoCD, referencedByDeletedBinding bool) bool {
+	if role == nil {
+		return false
+	}
+	if cr == nil {
+		return true
+	}
+	if cr.Namespace == "" && cr.Name == "" {
+		return false
+	}
+
+	// Reject any resource with conflicting namespace metadata
+	if hasConflictingNamespaceMetadata(role.Annotations, role.Labels, cr.Namespace) {
+		return false
+	}
+
+	// Check annotations: require namespace-qualified ownership
+	if name, ok := role.Annotations[common.AnnotationName]; ok && (cr.Name == "" || name == cr.Name) {
+		if ns, ok := role.Annotations[common.AnnotationNamespace]; ok && ns != "" {
+			if cr.Namespace == "" || ns == cr.Namespace {
+				return true
+			}
+		} else if cr.Namespace == "" {
+			return true
+		}
+	}
+
+	// Check labels: require namespace-qualified ownership
+	if instance, ok := role.Labels["argocd.argoproj.io/instance"]; ok && (cr.Name == "" || instance == cr.Name) {
+		if ns, ok := role.Labels["argocd.argoproj.io/namespace"]; ok && ns != "" {
+			if cr.Namespace == "" || ns == cr.Namespace {
+				return true
+			}
+		} else if cr.Namespace == "" {
+			return true
+		}
+	}
+
+	// Managed-by label check
+	if cr.Name != "" {
+		if managedBy, ok := role.Labels[common.ArgoCDKeyManagedBy]; ok && managedBy == cr.Name {
+			if cr.Namespace == "" {
+				return true
+			}
+			if ns, ok := role.Annotations[common.AnnotationNamespace]; ok && ns == cr.Namespace {
+				return true
+			}
+			if ns, ok := role.Labels["argocd.argoproj.io/namespace"]; ok && ns == cr.Namespace {
+				return true
+			}
+			// Legacy grant fallback: Roles created by older operator versions carry managed-by
+			// but lack namespace annotations. If referenced by an instance-owned deleted binding
+			// and carrying no conflicting annotations, it is verified as part of this instance's grant.
+			if referencedByDeletedBinding {
+				return true
+			}
+		}
+	}
+
+	return false
 }
 
 // updateStatusConditionOfArgoCD calls Set Condition of NamespaceManagement status
