@@ -63,18 +63,6 @@ export default defineConfig({
       },
     },
 
-    //observe specs open the console
-    {
-      name: 'monitoring',
-      dependencies: ['setup'],
-      testMatch: '**/monitoring/**/*.spec.ts',
-      use: {
-        ...devices['Desktop Chrome'],
-        storageState: '.auth/storageState.json',
-        baseURL: process.env.CONSOLE_URL,
-      },
-    },
-
     {
       name: 'firefox',
       use: { 

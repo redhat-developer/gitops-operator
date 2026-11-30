@@ -59,7 +59,7 @@ The username defaults to `x-access-token` for token-based authentication and doe
 
 All executions are driven via the `./run-ui-tests.sh` wrapper script. This wrapper syncs your local oc CLI context to match your `.env` configuration, discovers the Console and Argo CD routes, and starts Playwright.
 
-Run the suite on Chrome with `--project=chromium`. That project is the full set: the Argo CD specs and `tests/monitoring/`. A local `.env` in this directory is loaded for local runs. If it points at another cluster, move it aside before a run that should use a different login.
+`--project` is the browser. It defaults to `chromium`, which runs every spec. `--suite=argocd` is the Day 1 and Day 2 specs. `--suite=monitoring` is Observe. Pass `--project=firefox` only when you want Firefox. A local `.env` in this directory is loaded for local runs. If it points at another cluster, move it aside before a run that should use a different login.
 
 > **IMPORTANT: Sequential Execution (`--workers=1`)**
 > The specs share the `openshift-gitops` namespace. **Always append `--workers=1` when running the suite** so they do not fight over it.
@@ -70,17 +70,21 @@ From `test/ui-e2e`:
 
 | Target | Command |
 | --- | --- |
-| **All tests (headless)** | `./run-ui-tests.sh --project=chromium --workers=1` |
-| **All tests (headed + trace)** | `./run-ui-tests.sh --project=chromium --workers=1 --headed --trace on` |
-| **All tests (CI-style)** | `./run-ui-tests.sh --env=ci --project=chromium --workers=1` |
-| **One Argo CD spec** | `./run-ui-tests.sh --project=chromium tests/resource-tree.spec.ts --workers=1 --headed` |
-| **Observe harness only** | `./run-ui-tests.sh --project=chromium tests/monitoring/observe-harness.spec.ts --workers=1 --trace on --headed` |
-| **Observe specs only** | `./run-ui-tests.sh --project=monitoring --workers=1` |
+| **All tests (headless)** | `./run-ui-tests.sh --workers=1` |
+| **All tests (headed + trace)** | `./run-ui-tests.sh --workers=1 --headed --trace on` |
+| **All tests (CI-style)** | `./run-ui-tests.sh --env=ci --workers=1` |
+| **Day 1 and Day 2 only** | `./run-ui-tests.sh --suite=argocd --workers=1` |
+| **One Argo CD spec** | `./run-ui-tests.sh tests/argocd/resource-tree.spec.ts --workers=1 --headed` |
+| **Observe harness only** | `./run-ui-tests.sh tests/monitoring/observe-harness.spec.ts --workers=1 --trace on --headed` |
+| **Observe specs only** | `./run-ui-tests.sh --suite=monitoring --workers=1` |
 
 ### Playwright Flags Reference
 
 | Flag | Purpose |
 | --- | --- |
+| `--project=chromium` | Browser. Defaults to Chrome when omitted. `--project=firefox` runs Firefox instead. |
+| `--suite=argocd` | Day 1 and Day 2 specs only. |
+| `--suite=monitoring` | Observe specs only. |
 | `--workers=1` | Forces tests to run sequentially (one at a time). Essential for preventing cluster resource race conditions when running multiple files. |
 | `--headed` | Launches the visible Chromium browser UI. Excellent for local debugging. |
 | `--trace on` | Records a granular execution trace (DOM snapshots, network calls, actions) for visual triage. |
@@ -102,23 +106,23 @@ npx playwright show-trace test-results/create-application-chromium/trace.zip
 
 ## Monitoring (Observe)
 
-`tests/monitoring/observe-harness.spec.ts` is included in the full `--project=chromium` run. It uses the same console login as the other specs and opens **Observe → Dashboards** and **Observe → Metrics**. Cluster monitoring needs to be enabled, with the GitOps operator installed.
+`tests/monitoring/observe-harness.spec.ts` is included in the default Chrome run. It uses the same console login as the other specs and opens **Observe → Dashboards** and **Observe → Metrics**. Cluster monitoring needs to be enabled, with the GitOps operator installed.
 
 Run that spec on its own:
 
 ```bash
 cd test/ui-e2e
-./run-ui-tests.sh --project=chromium tests/monitoring/observe-harness.spec.ts --workers=1 --trace on --headed
+./run-ui-tests.sh tests/monitoring/observe-harness.spec.ts --workers=1 --trace on --headed
 ```
 
 Headless:
 
 ```bash
-./run-ui-tests.sh --project=chromium tests/monitoring/observe-harness.spec.ts --workers=1
-./run-ui-tests.sh --env=ci --project=chromium tests/monitoring/observe-harness.spec.ts --workers=1
+./run-ui-tests.sh tests/monitoring/observe-harness.spec.ts --workers=1
+./run-ui-tests.sh --env=ci tests/monitoring/observe-harness.spec.ts --workers=1
 ```
 
-`--project=monitoring` runs every spec under `tests/monitoring/` and leaves the Argo CD specs out. A version matrix that already passes `--project=chromium` can target this file with `--test tests/monitoring/observe-harness.spec.ts`.
+`--suite=monitoring` runs every spec under `tests/monitoring/`. `--suite=argocd` runs `tests/argocd/` and leaves Observe out. A version matrix that already passes `--project=chromium` can target this file with `--test tests/monitoring/observe-harness.spec.ts`.
 
 The harness checks that those pages open and that a dashboard can be chosen from the dropdown. It does not create an Argo CD instance.
 
@@ -151,13 +155,9 @@ When `MONITORING_ARGOCD_NAMESPACE` is set, the fixture leaves that namespace in 
 │   └── utils/
 │       └── argocd-instance.ts
 ├── tests/
-│   ├── monitoring/       # part of --project=chromium
-│   │   └── observe-harness.spec.ts
-│   ├── admin-login.spec.ts
-│   ├── create-application.spec.ts
-│   ├── resource-tree.spec.ts
-│   ├── auto-sync-self-heal.spec.ts
-│   └── private-repo.spec.ts
+│   ├── argocd/           # --suite=argocd
+│   └── monitoring/       # --suite=monitoring
+│       └── observe-harness.spec.ts
 ├── .env                  # Local runtime environment overrides (Git ignored)
 └── run-ui-tests.sh       # Context-aware orchestrator & URL discovery engine
 ```

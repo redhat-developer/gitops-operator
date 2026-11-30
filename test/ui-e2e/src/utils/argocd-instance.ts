@@ -131,7 +131,6 @@ function deleteNamespace(namespace: string) {
   }
 }
 
-//MONITORING_ARGOCD_NAMESPACE means reuse that one
 export async function resolveArgoCDInstance(): Promise<ArgoCDInstance> {
   const instance = selectedInstance() ?? createInstance();
 
