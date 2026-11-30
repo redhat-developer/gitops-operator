@@ -34,15 +34,9 @@ while [[ "$#" -gt 0 ]]; do
             TEST_ARGS+=("$1" "$2")
             shift
             ;;
-        --trace|--reporter|--workers|--grep|--timeout|--retries)
-            TEST_ARGS+=("$1")
-            if [[ -n "${2:-}" && "$2" != --* ]]; then
-                TEST_ARGS+=("$2")
-                shift
-            fi
-            ;;
         *)
-            if [[ "$1" != --* ]]; then
+            #only a test path counts as a spec
+            if [[ "$1" != --* && ( "$1" == */* || "$1" == *.ts || "$1" == *.js ) ]]; then
                 HAS_SPEC=true
             fi
             TEST_ARGS+=("$1")
