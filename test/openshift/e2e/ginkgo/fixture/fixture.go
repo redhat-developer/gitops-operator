@@ -610,11 +610,13 @@ func RestoreSubscriptionToDefault() {
 
 		depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-operator-controller-manager", Namespace: "openshift-gitops-operator"}}
 
-		for _, envKey := range optionalEnvVarsToRemove {
+		// ARGOCD_IMAGE is removed only here. On OLM the CSV keeps it on the Deployment, so waiting for it to disappear fails BeforeEach.
+		envVarsToRemove := append(append([]string{}, optionalEnvVarsToRemove...), "ARGOCD_IMAGE")
+		for _, envKey := range envVarsToRemove {
 			deploymentFixture.RemoveEnv(depl, "manager", envKey)
 		}
 
-		waitForAllEnvVarsToBeRemovedFromDeployments(depl.Namespace, optionalEnvVarsToRemove, k8sClient)
+		waitForAllEnvVarsToBeRemovedFromDeployments(depl.Namespace, envVarsToRemove, k8sClient)
 
 		Eventually(depl, "3m", "1s").Should(deploymentFixture.HaveReadyReplicas(1))
 
