@@ -65,6 +65,8 @@ export default defineConfig({
 
     {
       name: 'firefox',
+      //chrome only. firefox has no console login
+      testIgnore: '**/monitoring/**',
       use: { 
         ...devices['Desktop Firefox'],
       },

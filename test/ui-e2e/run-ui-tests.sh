@@ -4,6 +4,7 @@
 ENV="local"
 SUITE=""
 HAS_PROJECT=false
+HAS_SPEC=false
 TEST_ARGS=()
 
 while [[ "$#" -gt 0 ]]; do
@@ -33,7 +34,19 @@ while [[ "$#" -gt 0 ]]; do
             TEST_ARGS+=("$1" "$2")
             shift
             ;;
-        *) TEST_ARGS+=("$1") ;;
+        --trace|--reporter|--workers|--grep|--timeout|--retries)
+            TEST_ARGS+=("$1")
+            if [[ -n "${2:-}" && "$2" != --* ]]; then
+                TEST_ARGS+=("$2")
+                shift
+            fi
+            ;;
+        *)
+            if [[ "$1" != --* ]]; then
+                HAS_SPEC=true
+            fi
+            TEST_ARGS+=("$1")
+            ;;
     esac
     shift
 done
@@ -135,18 +148,17 @@ if [[ "$HAS_PROJECT" != true ]]; then
     TEST_ARGS+=(--project=chromium)
 fi
 
-#argocd is tests/argocd. monitoring is tests/monitoring. no suite runs both
+#spec file wins over the suite folder
 SUITE_ARGS=()
-case "$SUITE" in
-    monitoring)
-        SUITE_ARGS+=(tests/monitoring)
-        ;;
-    argocd)
-        SUITE_ARGS+=(tests/argocd)
-        ;;
-esac
-
-if [[ -n "$SUITE" ]]; then
+if [[ -n "$SUITE" && "$HAS_SPEC" != true ]]; then
+    case "$SUITE" in
+        monitoring)
+            SUITE_ARGS+=(tests/monitoring)
+            ;;
+        argocd)
+            SUITE_ARGS+=(tests/argocd)
+            ;;
+    esac
     echo "Suite: $SUITE"
 fi
 

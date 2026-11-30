@@ -59,7 +59,7 @@ The username defaults to `x-access-token` for token-based authentication and doe
 
 All executions are driven via the `./run-ui-tests.sh` wrapper script. This wrapper syncs your local oc CLI context to match your `.env` configuration, discovers the Console and Argo CD routes, and starts Playwright.
 
-`--project` is the browser. It defaults to `chromium`, which runs every spec. `--suite=argocd` is the Day 1 and Day 2 specs. `--suite=monitoring` is Observe. Pass `--project=firefox` only when you want Firefox. A local `.env` in this directory is loaded for local runs. If it points at another cluster, move it aside before a run that should use a different login.
+`--project` is the browser. It defaults to `chromium`, which runs every spec. These tests are validated on Chrome only. `--suite=argocd` is the Day 1 and Day 2 specs. `--suite=monitoring` is Observe. A local `.env` in this directory is loaded for local runs. If it points at another cluster, move it aside before a run that should use a different login.
 
 > **IMPORTANT: Sequential Execution (`--workers=1`)**
 > The specs share the `openshift-gitops` namespace. **Always append `--workers=1` when running the suite** so they do not fight over it.
@@ -82,9 +82,9 @@ From `test/ui-e2e`:
 
 | Flag | Purpose |
 | --- | --- |
-| `--project=chromium` | Browser. Defaults to Chrome when omitted. `--project=firefox` runs Firefox instead. |
-| `--suite=argocd` | Day 1 and Day 2 specs only. |
-| `--suite=monitoring` | Observe specs only. |
+| `--project=chromium` | Browser. Defaults to Chrome when omitted. These tests are validated on Chrome only. |
+| `--suite=argocd` | Day 1 and Day 2 specs only. A spec path on the same command runs that file only. |
+| `--suite=monitoring` | Observe specs only. A spec path on the same command runs that file only. |
 | `--workers=1` | Forces tests to run sequentially (one at a time). Essential for preventing cluster resource race conditions when running multiple files. |
 | `--headed` | Launches the visible Chromium browser UI. Excellent for local debugging. |
 | `--trace on` | Records a granular execution trace (DOM snapshots, network calls, actions) for visual triage. |
