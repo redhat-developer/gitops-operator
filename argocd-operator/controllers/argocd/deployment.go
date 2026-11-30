@@ -647,7 +647,7 @@ func (r *ReconcileArgoCD) reconcileRedisDeployment(cr *argoproj.ArgoCD, useTLS b
 			existing.Spec.Template.Spec.AutomountServiceAccountToken = deploy.Spec.Template.Spec.AutomountServiceAccountToken
 			changes = append(changes, "automountServiceAccountToken")
 		}
-		if !reflect.DeepEqual(deploy.Spec.Replicas, existing.Spec.Replicas) {
+		if !ptr.Equal(deploy.Spec.Replicas, existing.Spec.Replicas) {
 			existing.Spec.Replicas = deploy.Spec.Replicas
 			changes = append(changes, "replicas")
 		}
@@ -1313,6 +1313,11 @@ func (r *ReconcileArgoCD) reconcileServerDeployment(cr *argoproj.ArgoCD, useTLSF
 		if !reflect.DeepEqual(deploy.Spec.Replicas, existing.Spec.Replicas) {
 			if !cr.Spec.Server.Autoscale.Enabled || isIdled(cr) {
 				existing.Spec.Replicas = deploy.Spec.Replicas
+				changes = append(changes, "replicas")
+			} else if existing.Spec.Replicas != nil && *existing.Spec.Replicas == 0 {
+				// Unidling with autoscaling enabled: bump off zero so the CPU-based HPA can
+				// resume scaling it, since it can't measure utilization on a 0-replica Deployment.
+				existing.Spec.Replicas = new(int32(1))
 				changes = append(changes, "replicas")
 			}
 		}

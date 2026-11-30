@@ -141,16 +141,16 @@ func TestReconcileArgoCD_Idled_ServerDeployment(t *testing.T) {
 	err := r.Get(context.TODO(), types.NamespacedName{Name: "argocd-server", Namespace: a.Namespace}, hpa)
 	assert.True(t, apierrors.IsNotFound(err))
 
-	// Un-idle: HPA should come back. With autoscale enabled the operator deliberately avoids touching
-	// .Spec.Replicas once un-idled (same as it always does when autoscale owns the Deployment) - the
-	// K8s HPA controller is responsible for scaling it back up from here.
+	// Un-idle: HPA should come back. With autoscale enabled, a 0-replica Deployment is bumped to a
+	// positive replica count so the K8s HPA controller can resume scaling it from here (an HPA does
+	// not scale a 0-replica Deployment back up on its own).
 	unidle(a)
 	assert.NoError(t, r.reconcileServerDeployment(a, false))
 	assert.NoError(t, r.reconcileServerHPA(a))
 
 	assert.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: "argocd-server", Namespace: a.Namespace}, deployment))
 	assert.NotNil(t, deployment.Spec.Replicas)
-	assert.Equal(t, int32(0), *deployment.Spec.Replicas)
+	assert.Greater(t, *deployment.Spec.Replicas, int32(0))
 
 	assert.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: "argocd-server", Namespace: a.Namespace}, hpa))
 }
