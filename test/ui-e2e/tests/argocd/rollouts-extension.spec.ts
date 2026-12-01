@@ -1,7 +1,7 @@
-import { test } from '../src/fixtures';
+import { test } from '../../src/fixtures';
 import { execFileSync } from 'child_process';
-import { ApplicationsPage } from '../src/pages/ApplicationsPage';
-import { ApplicationDetailsPage } from '../src/pages/ApplicationDetailsPage';
+import { ApplicationsPage } from '../../src/pages/ApplicationsPage';
+import { ApplicationDetailsPage } from '../../src/pages/ApplicationDetailsPage';
 
 //gitops 1.20–1.23 (argo 3.3–3.6): locators have to stay on shared ui hooks
 test.describe('Argo Rollouts UI extension', () => {
