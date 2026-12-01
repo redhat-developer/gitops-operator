@@ -134,8 +134,9 @@ func buildClusterRole(compName, name string, cr *argoproj.ArgoCD) *rbacv1.Cluste
 
 	return &rbacv1.ClusterRole{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:   name,
-			Labels: labels,
+			Name:        name,
+			Labels:      labels,
+			Annotations: argoutil.AnnotationsForCluster(cr),
 		},
 	}
 }
