@@ -20,7 +20,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	corev1 "k8s.io/api/core/v1"
+	rbacv1 "k8s.io/api/rbac/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	argoproj "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 	"github.com/redhat-developer/gitops-operator/argocd-operator/common"
@@ -447,4 +450,298 @@ func TestAnnotationsForCluster_DoesNotPropagateCRAnnotations(t *testing.T) {
 		"CR annotations must not be propagated to operator-managed resources")
 
 	assert.Len(t, annotations, 2, "only the two default annotations should be present")
+}
+
+func TestAnnotationsForCluster_IncludesUIDWhenSet(t *testing.T) {
+	cr := &argoproj.ArgoCD{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "shared-name",
+			Namespace: "victim",
+			UID:       types.UID("victim-uid-123"),
+		},
+	}
+
+	annotations := AnnotationsForCluster(cr)
+	assert.Equal(t, "shared-name", annotations[common.AnnotationName])
+	assert.Equal(t, "victim", annotations[common.AnnotationNamespace])
+	assert.Equal(t, "victim-uid-123", annotations[common.AnnotationUID])
+	assert.Len(t, annotations, 3)
+}
+
+func TestIsOwnedByArgoCD(t *testing.T) {
+	victimCR := &argoproj.ArgoCD{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "shared-name",
+			Namespace: "victim",
+			UID:       types.UID("uid-victim"),
+		},
+	}
+	tenantCR := &argoproj.ArgoCD{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "shared-name",
+			Namespace: "tenant",
+			UID:       types.UID("uid-tenant"),
+		},
+	}
+	recreatedVictimCR := &argoproj.ArgoCD{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "shared-name",
+			Namespace: "victim",
+			UID:       types.UID("uid-victim-v2"),
+		},
+	}
+
+	tests := []struct {
+		name     string
+		obj      client.Object
+		cr       *argoproj.ArgoCD
+		expected bool
+	}{
+		{
+			name: "ClusterRole with matching name, namespace, and UID annotations",
+			obj: &rbacv1.ClusterRole{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:        "shared-name-victim-argocd-server",
+					Labels:      LabelsForCluster(victimCR),
+					Annotations: AnnotationsForCluster(victimCR),
+				},
+			},
+			cr:       victimCR,
+			expected: true,
+		},
+		{
+			name: "ClusterRole owned by victim rejected by same-named tenant CR",
+			obj: &rbacv1.ClusterRole{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:        "shared-name-victim-argocd-server",
+					Labels:      LabelsForCluster(victimCR),
+					Annotations: AnnotationsForCluster(victimCR),
+				},
+			},
+			cr:       tenantCR,
+			expected: false,
+		},
+		{
+			name: "ClusterRole rejected when UID annotation mismatches same name and namespace",
+			obj: &rbacv1.ClusterRole{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:        "shared-name-victim-argocd-server",
+					Labels:      LabelsForCluster(victimCR),
+					Annotations: AnnotationsForCluster(victimCR),
+				},
+			},
+			cr:       recreatedVictimCR,
+			expected: false,
+		},
+		{
+			name: "Pre-upgrade ClusterRole with name and namespace annotations but no UID matches owner",
+			obj: &rbacv1.ClusterRole{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:   "shared-name-victim-argocd-server",
+					Labels: LabelsForCluster(victimCR),
+					Annotations: map[string]string{
+						common.AnnotationName:      "shared-name",
+						common.AnnotationNamespace: "victim",
+					},
+				},
+			},
+			cr:       victimCR,
+			expected: true,
+		},
+		{
+			name: "Pre-upgrade ClusterRole with name and namespace annotations rejected by tenant CR",
+			obj: &rbacv1.ClusterRole{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:   "shared-name-victim-argocd-server",
+					Labels: LabelsForCluster(victimCR),
+					Annotations: map[string]string{
+						common.AnnotationName:      "shared-name",
+						common.AnnotationNamespace: "victim",
+					},
+				},
+			},
+			cr:       tenantCR,
+			expected: false,
+		},
+		{
+			name: "RoleBinding with OwnerReference matches owner in same namespace",
+			obj: &rbacv1.RoleBinding{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "shared-name-argocd-server",
+					Namespace: "victim",
+					Labels:    LabelsForCluster(victimCR),
+					OwnerReferences: []metav1.OwnerReference{
+						{
+							APIVersion: "argoproj.io/v1beta1",
+							Kind:       "ArgoCD",
+							Name:       "shared-name",
+							UID:        types.UID("uid-victim"),
+						},
+					},
+				},
+			},
+			cr:       victimCR,
+			expected: true,
+		},
+		{
+			name: "RoleBinding with OwnerReference in victim rejected by tenant CR",
+			obj: &rbacv1.RoleBinding{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "shared-name-argocd-server",
+					Namespace: "victim",
+					Labels:    LabelsForCluster(victimCR),
+					OwnerReferences: []metav1.OwnerReference{
+						{
+							APIVersion: "argoproj.io/v1beta1",
+							Kind:       "ArgoCD",
+							Name:       "shared-name",
+							UID:        types.UID("uid-victim"),
+						},
+					},
+				},
+			},
+			cr:       tenantCR,
+			expected: false,
+		},
+		{
+			name: "RoleBinding with OwnerReference rejected when UID mismatches",
+			obj: &rbacv1.RoleBinding{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "shared-name-argocd-server",
+					Namespace: "victim",
+					Labels:    LabelsForCluster(victimCR),
+					OwnerReferences: []metav1.OwnerReference{
+						{
+							APIVersion: "argoproj.io/v1beta1",
+							Kind:       "ArgoCD",
+							Name:       "shared-name",
+							UID:        types.UID("uid-victim"),
+						},
+					},
+				},
+			},
+			cr:       recreatedVictimCR,
+			expected: false,
+		},
+		{
+			name: "Legacy ClusterRoleBinding without annotations uses ServiceAccount subject namespace",
+			obj: &rbacv1.ClusterRoleBinding{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:   "shared-name-victim-agent-principal",
+					Labels: LabelsForCluster(victimCR),
+				},
+				Subjects: []rbacv1.Subject{
+					{
+						Kind:      rbacv1.ServiceAccountKind,
+						Name:      "shared-name-agent-principal",
+						Namespace: "victim",
+					},
+				},
+			},
+			cr:       tenantCR,
+			expected: false,
+		},
+		{
+			name: "Legacy RoleBinding in kube-system without annotations matches owning ServiceAccount namespace",
+			obj: &rbacv1.RoleBinding{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "shared-name-victim-promoter-apiserver-extension-auth-reader",
+					Namespace: "kube-system",
+					Labels:    LabelsForCluster(victimCR),
+				},
+				Subjects: []rbacv1.Subject{
+					{
+						Kind:      rbacv1.ServiceAccountKind,
+						Name:      "shared-name-promoter-apiserver",
+						Namespace: "victim",
+					},
+				},
+			},
+			cr:       victimCR,
+			expected: true,
+		},
+		{
+			name: "Legacy agent ClusterRole rejects namespace prefix collision (team vs team-a)",
+			obj: &rbacv1.ClusterRole{
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "shared-name-team-a-agent-principal",
+					Labels: map[string]string{
+						common.ArgoCDKeyManagedBy: "shared-name",
+						common.ArgoCDKeyPartOf:    "argocd-agent",
+						common.ArgoCDKeyComponent: "principal",
+					},
+				},
+			},
+			cr: &argoproj.ArgoCD{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "shared-name",
+					Namespace: "team",
+				},
+			},
+			expected: false,
+		},
+		{
+			name: "Unannotated generic ClusterRole fails closed",
+			obj: &rbacv1.ClusterRole{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:   "some-custom-role",
+					Labels: LabelsForCluster(victimCR),
+				},
+			},
+			cr:       victimCR,
+			expected: false,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.expected, IsOwnedByArgoCD(tc.obj, tc.cr))
+		})
+	}
+}
+
+func TestCheckClusterRoleAndBindingOwnership_NamespaceAndUID(t *testing.T) {
+	victimCR := &argoproj.ArgoCD{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "shared-name",
+			Namespace: "victim",
+			UID:       types.UID("uid-victim"),
+		},
+	}
+	tenantCR := &argoproj.ArgoCD{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "shared-name",
+			Namespace: "tenant",
+			UID:       types.UID("uid-tenant"),
+		},
+	}
+	recreatedVictimCR := &argoproj.ArgoCD{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "shared-name",
+			Namespace: "victim",
+			UID:       types.UID("uid-victim-v2"),
+		},
+	}
+
+	cr := &rbacv1.ClusterRole{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:        "shared-name-victim-argocd-server",
+			Labels:      LabelsForCluster(victimCR),
+			Annotations: AnnotationsForCluster(victimCR),
+		},
+	}
+	assert.True(t, CheckClusterRoleOwnership(cr, victimCR))
+	assert.False(t, CheckClusterRoleOwnership(cr, tenantCR))
+	assert.False(t, CheckClusterRoleOwnership(cr, recreatedVictimCR))
+
+	crb := &rbacv1.ClusterRoleBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:        "shared-name-victim-argocd-server",
+			Labels:      LabelsForCluster(victimCR),
+			Annotations: AnnotationsForCluster(victimCR),
+		},
+	}
+	assert.True(t, CheckClusterRoleBindingOwnership(crb, victimCR))
+	assert.False(t, CheckClusterRoleBindingOwnership(crb, tenantCR))
+	assert.False(t, CheckClusterRoleBindingOwnership(crb, recreatedVictimCR))
 }

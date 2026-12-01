@@ -193,9 +193,10 @@ func buildRoleRef(name, kind string) v1.RoleRef {
 func buildRoleBinding(compName string, cr *argoproj.ArgoCD) *v1.RoleBinding {
 	return &v1.RoleBinding{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, compName),
-			Labels:    buildLabelsForAgentPrincipal(cr.Name, compName),
-			Namespace: cr.Namespace,
+			Name:        generateAgentResourceName(cr.Name, compName),
+			Labels:      buildLabelsForAgentPrincipal(cr.Name, compName),
+			Annotations: argoutil.AnnotationsForCluster(cr),
+			Namespace:   cr.Namespace,
 		},
 	}
 }
@@ -203,8 +204,9 @@ func buildRoleBinding(compName string, cr *argoproj.ArgoCD) *v1.RoleBinding {
 func buildClusterRoleBinding(compName string, cr *argoproj.ArgoCD) *v1.ClusterRoleBinding {
 	return &v1.ClusterRoleBinding{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, compName),
-			Labels: buildLabelsForAgentPrincipal(cr.Name, compName),
+			Name:        generateAgentResourceName(cr.Name+"-"+cr.Namespace, compName),
+			Labels:      buildLabelsForAgentPrincipal(cr.Name, compName),
+			Annotations: argoutil.AnnotationsForCluster(cr),
 		},
 	}
 }

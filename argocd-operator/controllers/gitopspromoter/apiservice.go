@@ -30,6 +30,7 @@ import (
 	"k8s.io/utils/ptr"
 
 	argoproj "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/common"
 	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
 )
 
@@ -117,8 +118,9 @@ func ReconcilePromoterAPIServerAPIService(client client.Client, compName string,
 func buildAPIService(compName string, cr *argoproj.ArgoCD) *apiregistrationv1.APIService {
 	return &apiregistrationv1.APIService{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:   "v1alpha1.view.promoter.argoproj.io",
-			Labels: buildLabelsForPromoterResources(compName, cr),
+			Name:        "v1alpha1.view.promoter.argoproj.io",
+			Labels:      buildLabelsForPromoterResources(compName, cr),
+			Annotations: argoutil.AnnotationsForCluster(cr),
 		},
 	}
 }
@@ -179,5 +181,11 @@ func DeleteAPIServices(c client.Client, apiSvcList *apiregistrationv1.APIService
 }
 
 func ownsAPISvc(compName string, cr *argoproj.ArgoCD, apiSvc *apiregistrationv1.APIService) bool {
-	return apiSvc.Spec.Service != nil && cr.Namespace == apiSvc.Spec.Service.Namespace && generatePromoterResourceName(compName, cr) == apiSvc.Spec.Service.Name
+	if apiSvc.Spec.Service == nil || cr.Namespace != apiSvc.Spec.Service.Namespace || generatePromoterResourceName(compName, cr) != apiSvc.Spec.Service.Name {
+		return false
+	}
+	if annUID := apiSvc.Annotations[common.AnnotationUID]; annUID != "" && annUID != string(cr.UID) {
+		return false
+	}
+	return true
 }

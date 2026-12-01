@@ -91,11 +91,8 @@ func ReconcilePromoterAPIServerRoleBindings(client client.Client, compName strin
 	enabled := cr.Spec.Promoter == nil || cr.Spec.Promoter.APIServer.IsEnabled()
 	allowed := argoutil.IsNamespaceClusterConfigNamespace(cr.Namespace)
 	// As of right now the Promoter requires a RoleBinding to the extension-apiserver-authentication-reader role in the kube-system namespace
-	// Because of this a copy of the CR is needed with the kube-system namespace
-	crCopy := cr.DeepCopy()
-	crCopy.SetNamespace("kube-system")
 	bindingName := fmt.Sprintf("%s-%s", generatePromoterResourceNameWithNamespace(compName, cr), "extension-auth-reader")
-	roleBinding, err := ReconcilePromoterRoleBinding(client, compName, bindingName, "extension-apiserver-authentication-reader", sa, crCopy, enabled, allowed)
+	roleBinding, err := reconcilePromoterRoleBindingInNamespace(client, compName, bindingName, "extension-apiserver-authentication-reader", "kube-system", sa, cr, enabled, allowed)
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +174,11 @@ func ReconcilePromoterClusterRoleBinding(client client.Client, compName, binding
 
 // ReconcilePromoterRoleBinding is a generic reconcilation function for RoleBindings based on the provided name and role reference
 func ReconcilePromoterRoleBinding(client client.Client, compName, bindingName, roleRefName string, sa *corev1.ServiceAccount, cr *argoproj.ArgoCD, enabled, allowed bool) (*rbacv1.RoleBinding, error) {
-	roleBinding := buildRoleBinding(compName, bindingName, cr)
+	return reconcilePromoterRoleBindingInNamespace(client, compName, bindingName, roleRefName, cr.Namespace, sa, cr, enabled, allowed)
+}
+
+func reconcilePromoterRoleBindingInNamespace(client client.Client, compName, bindingName, roleRefName, targetNamespace string, sa *corev1.ServiceAccount, cr *argoproj.ArgoCD, enabled, allowed bool) (*rbacv1.RoleBinding, error) {
+	roleBinding := buildRoleBinding(compName, bindingName, targetNamespace, cr)
 	expectedSubjects := buildSubject(sa)
 	expectedRoleRef := buildRoleRef(roleRefName, "Role")
 
@@ -233,7 +234,7 @@ func ReconcilePromoterRoleBinding(client client.Client, compName, bindingName, r
 	}
 
 	// create a new RoleBinding to avoid resourceVersion issues
-	newRoleBinding := buildRoleBinding(compName, bindingName, cr)
+	newRoleBinding := buildRoleBinding(compName, bindingName, targetNamespace, cr)
 	newRoleBinding.Subjects = buildSubject(sa)
 	newRoleBinding.RoleRef = buildRoleRef(roleRefName, "Role")
 
@@ -251,19 +252,21 @@ func buildClusterRoleBinding(compName, name string, cr *argoproj.ArgoCD) *rbacv1
 
 	return &rbacv1.ClusterRoleBinding{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:   name,
-			Labels: labels,
+			Name:        name,
+			Labels:      labels,
+			Annotations: argoutil.AnnotationsForCluster(cr),
 		},
 	}
 }
 
 // buildRoleBinding creates a RoleBinding object with metadata
-func buildRoleBinding(compName, name string, cr *argoproj.ArgoCD) *rbacv1.RoleBinding {
+func buildRoleBinding(compName, name, targetNamespace string, cr *argoproj.ArgoCD) *rbacv1.RoleBinding {
 	return &rbacv1.RoleBinding{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForPromoterResources(compName, cr),
+			Name:        name,
+			Namespace:   targetNamespace,
+			Labels:      buildLabelsForPromoterResources(compName, cr),
+			Annotations: argoutil.AnnotationsForCluster(cr),
 		},
 	}
 }
