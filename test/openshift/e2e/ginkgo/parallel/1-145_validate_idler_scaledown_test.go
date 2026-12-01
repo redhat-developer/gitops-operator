@@ -31,6 +31,7 @@ import (
 	statefulsetFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/statefulset"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -62,8 +63,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			}
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name:      "example-argocd",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "example-argocd",
+					Namespace: ns.Name,
+				},
 				Spec: argov1beta1api.ArgoCDSpec{
 					// Enable ApplicationSet, SSO/Dex, and Image Updater so their Deployments are also
 					// created and can be verified below, matching the components present on a default instance.
@@ -88,13 +91,13 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("waiting for ArgoCD CR to be reconciled and the instance to be ready")
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
-			serverDepl := &appsv1.Deployment{Name: "example-argocd-server", Namespace: ns.Name}
-			repoDepl := &appsv1.Deployment{Name: "example-argocd-repo-server", Namespace: ns.Name}
-			redisDepl := &appsv1.Deployment{Name: "example-argocd-redis", Namespace: ns.Name}
-			appSetDepl := &appsv1.Deployment{Name: "example-argocd-applicationset-controller", Namespace: ns.Name}
-			dexDepl := &appsv1.Deployment{Name: "example-argocd-dex-server", Namespace: ns.Name}
-			imageUpdaterDepl := &appsv1.Deployment{Name: "example-argocd-argocd-image-updater-controller", Namespace: ns.Name}
-			appControllerSS := &appsv1.StatefulSet{Name: "example-argocd-application-controller", Namespace: ns.Name}
+			serverDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-server", Namespace: ns.Name}}
+			repoDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-repo-server", Namespace: ns.Name}}
+			redisDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-redis", Namespace: ns.Name}}
+			appSetDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-applicationset-controller", Namespace: ns.Name}}
+			dexDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-dex-server", Namespace: ns.Name}}
+			imageUpdaterDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-argocd-image-updater-controller", Namespace: ns.Name}}
+			appControllerSS := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-application-controller", Namespace: ns.Name}}
 
 			deployments := []*appsv1.Deployment{serverDepl, repoDepl, redisDepl, appSetDepl, dexDepl, imageUpdaterDepl}
 
@@ -143,8 +146,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name:      "example-argocd",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "example-argocd",
+					Namespace: ns.Name,
+				},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Replicas: new(int32(2)),
@@ -165,9 +170,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("waiting for ArgoCD CR to be reconciled and the instance to be ready")
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
-			serverDepl := &appsv1.Deployment{Name: "example-argocd-server", Namespace: ns.Name}
-			repoDepl := &appsv1.Deployment{Name: "example-argocd-repo-server", Namespace: ns.Name}
-			appControllerSS := &appsv1.StatefulSet{Name: "example-argocd-application-controller", Namespace: ns.Name}
+			serverDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-server", Namespace: ns.Name}}
+			repoDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-repo-server", Namespace: ns.Name}}
+			appControllerSS := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-application-controller", Namespace: ns.Name}}
 
 			By("verifying the Server, Repo Server, and Application Controller workloads start at the CR-configured replica count of 2")
 			Eventually(serverDepl).Should(k8sFixture.ExistByName())
