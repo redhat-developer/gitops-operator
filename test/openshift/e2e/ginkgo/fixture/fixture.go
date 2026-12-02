@@ -604,17 +604,19 @@ func RestoreSubscriptionToDefault() {
 	Expect(err).ToNot(HaveOccurred())
 
 	// optionalEnvVarsToRemove is a non-exhaustive list of environment variables that are known to be added to Subscription or operator Deployment by tests
-	optionalEnvVarsToRemove := []string{"DISABLE_DEFAULT_ARGOCD_CONSOLELINK", "CONTROLLER_CLUSTER_ROLE", "SERVER_CLUSTER_ROLE", "ARGOCD_LABEL_SELECTOR", "ALLOW_NAMESPACE_MANAGEMENT_IN_NAMESPACE_SCOPED_INSTANCES", "IMAGE_PULL_POLICY", "ARGOCD_IMAGE"}
+	optionalEnvVarsToRemove := []string{"DISABLE_DEFAULT_ARGOCD_CONSOLELINK", "CONTROLLER_CLUSTER_ROLE", "SERVER_CLUSTER_ROLE", "ARGOCD_LABEL_SELECTOR", "ALLOW_NAMESPACE_MANAGEMENT_IN_NAMESPACE_SCOPED_INSTANCES", "IMAGE_PULL_POLICY"}
 
 	if EnvNonOLM() {
 
 		depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-operator-controller-manager", Namespace: "openshift-gitops-operator"}}
 
-		for _, envKey := range optionalEnvVarsToRemove {
+		// ARGOCD_IMAGE is removed only here. On OLM the CSV keeps it on the Deployment, so waiting for it to disappear fails BeforeEach.
+		envVarsToRemove := append(append([]string{}, optionalEnvVarsToRemove...), "ARGOCD_IMAGE")
+		for _, envKey := range envVarsToRemove {
 			deploymentFixture.RemoveEnv(depl, "manager", envKey)
 		}
 
-		waitForAllEnvVarsToBeRemovedFromDeployments(depl.Namespace, optionalEnvVarsToRemove, k8sClient)
+		waitForAllEnvVarsToBeRemovedFromDeployments(depl.Namespace, envVarsToRemove, k8sClient)
 
 		Eventually(depl, "3m", "1s").Should(deploymentFixture.HaveReadyReplicas(1))
 
