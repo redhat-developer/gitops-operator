@@ -43,8 +43,8 @@ github.com/argoproj-labs/argo-rollouts-manager v0.0.9 h1:pGlp3GzIxJVhzqfCraH2eVo
 github.com/argoproj-labs/argo-rollouts-manager v0.0.9/go.mod h1:Ouqjtkj48SPJhW6r00CYqJ4uM7QDy3D4tinKIK9Y69Q=
 github.com/argoproj-labs/argocd-image-updater v1.2.4 h1:tQu5IDV/J1iH3A2zJRXb+jkM6bNxfkSzLeIXYh0BE0A=
 github.com/argoproj-labs/argocd-image-updater v1.2.4/go.mod h1:m7YVD8YHRomfD75oLYmKmF2ZKvFMyZgoHA+dRwIFz/M=
-github.com/argoproj-labs/argocd-operator v0.19.0-rc2.0.20260928130249-ebbd281a5634 h1:glXzT7SIxBv+SguzXEePxi9/D23amcVDyh9RiBE1eoA=
-github.com/argoproj-labs/argocd-operator v0.19.0-rc2.0.20260928130249-ebbd281a5634/go.mod h1:PY9eHeSeYKdgskdfk4URjcIZgdRrgr1pVle2qpevjMM=
+github.com/argoproj-labs/argocd-operator v0.19.0-rc2.0.20261123015913-7df8c7c69b75 h1:lUdRaBAlS/weAMHQqDaZEkqOSksaDidlKtKx8qhKNbU=
+github.com/argoproj-labs/argocd-operator v0.19.0-rc2.0.20261123015913-7df8c7c69b75/go.mod h1:hpNN4PLQafXCItTufo7ilVyHv9Ravdyzxkqy0jwP9vU=
 github.com/argoproj/argo-cd/gitops-engine v0.0.0-20261118185517-887d45a96165 h1:y3/u3YCPCVQYsncyHQo/RHDRBXVHd7ajqCS4C3itA3o=
 github.com/argoproj/argo-cd/gitops-engine v0.0.0-20261118185517-887d45a96165/go.mod h1:6Q1KZzkeKlnCpzzZ1Fu72+WPMAt+ZeMD9KOO6aMjW68=
 github.com/argoproj/argo-cd/v3 v3.4.14 h1:n/8NPXwNsHQXD3Mq8lIhnqBEOambPTAV0Mm8f+kzOqo=
