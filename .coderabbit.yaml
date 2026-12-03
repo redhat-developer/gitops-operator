@@ -3,6 +3,7 @@ reviews:
   auto_review:
     base_branches:
       - "^v[1-9][.].*$"
+      - "^release-.*$"
   path_instructions:
     - path: "argocd-operator/**"
       instructions: >
