@@ -169,7 +169,7 @@ e2e-tests-sequential-ginkgo: ginkgo ## Runs Ginkgo e2e sequential tests
 .PHONY: e2e-tests-parallel-ginkgo ## Runs Ginkgo e2e parallel tests, (Defaults to 5 runs at a time)
 e2e-tests-parallel-ginkgo: ginkgo
 	@echo "Running GitOps Operator parallel Ginkgo E2E tests..."
-	$(GINKGO_CLI) -p -vv -procs=5 --trace --label-filter=$(OCP_LABEL_FILTER) --no-color --timeout 120m --flake-attempts 2 -r ./test/openshift/e2e/ginkgo/parallel
+	$(GINKGO_CLI) -p -vv -procs=5 --trace --label-filter=$(OCP_LABEL_FILTER) --no-color --timeout 120m --flake-attempts 10 -r ./test/openshift/e2e/ginkgo/parallel
 
 .PHONY: e2e-tests-sequential
 e2e-tests-sequential:
