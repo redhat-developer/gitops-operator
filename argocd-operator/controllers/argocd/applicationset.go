@@ -403,7 +403,7 @@ func identifyDeploymentDifference(x appsv1.Deployment, y appsv1.Deployment) stri
 		return "Spec.Template.Spec.AutomountServiceAccountToken"
 	}
 
-	if !reflect.DeepEqual(x.Spec.Replicas, y.Spec.Replicas) {
+	if !equality.Semantic.DeepEqual(x.Spec.Replicas, y.Spec.Replicas) {
 		return ".Spec.Replicas"
 	}
 
