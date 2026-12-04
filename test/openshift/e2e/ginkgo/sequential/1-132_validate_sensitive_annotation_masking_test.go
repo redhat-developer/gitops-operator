@@ -49,12 +49,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 		const sensitiveToken = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.fake-openshift-service-account-token"
 
 		var (
-			k8sClient       client.Client
-			ctx             context.Context
-			argoCDNS        *corev1.Namespace
-			cleanupArgoCDNS func()
-			appNS           *corev1.Namespace
-			cleanupAppNS    func()
+			k8sClient client.Client
+			ctx       context.Context
+			argoCDNS  *corev1.Namespace
+			appNS     *corev1.Namespace
 		)
 
 		BeforeEach(func() {
@@ -66,13 +64,6 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 		AfterEach(func() {
 
 			fixture.OutputDebugOnFail(argoCDNS, appNS)
-
-			if cleanupAppNS != nil {
-				cleanupAppNS()
-			}
-			if cleanupArgoCDNS != nil {
-				cleanupArgoCDNS()
-			}
 		})
 
 		It("verifies that resource.sensitive.mask.annotations is set in argocd-cm and that the openshift.io/token-secret.value annotation is hidden from diff computation so the app stays Synced and the token is never visible in CLI output", func() {
@@ -80,7 +71,9 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			fixture.EnsureRunningOnOpenShift()
 
 			By("creating namespace for the ArgoCD instance")
-			argoCDNS, cleanupArgoCDNS = fixture.CreateNamespaceWithCleanupFunc("test-1-132-argocd")
+			var cleanupFunc func()
+			argoCDNS, cleanupFunc = fixture.CreateNamespaceWithCleanupFunc("test-1-132-argocd")
+			DeferCleanup(cleanupFunc)
 
 			By("creating a namespace-scoped ArgoCD instance with the server Route enabled")
 			argoCD := &argov1beta1api.ArgoCD{
@@ -102,7 +95,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Eventually(argocdCM).Should(configmapFixture.HaveStringDataKeyValue("resource.sensitive.mask.annotations", tokenAnnotationKey))
 
 			By("creating a managed namespace for app deployment")
-			appNS, cleanupAppNS = fixture.CreateManagedNamespaceWithCleanupFunc("test-1-132-apps", argoCDNS.Name)
+			appNS, cleanupFunc = fixture.CreateManagedNamespaceWithCleanupFunc("test-1-132-apps", argoCDNS.Name)
+			DeferCleanup(cleanupFunc)
 
 			By("creating an isolated Argo CD CLI session to prevent parallel-test login context conflicts")
 			cliSession, err := argocdFixture.NewArgoCDCLISession()
