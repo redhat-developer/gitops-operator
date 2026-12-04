@@ -276,7 +276,10 @@ ServerRoot "/etc/httpd"
 		httpdConfigBase += fmt.Sprintf("\n\tSSLCipherSuite %s", strings.Join(r.CentralTLSProfile.Ciphers, ":"))
 	}
 	if groups := argocdutil.MapOpenShiftTLSGroupsToOpenSSL(r.CentralTLSProfile.CurvePreferences, "gitops-plugin httpd"); groups != "" {
-		httpdConfigBase += fmt.Sprintf("\n\tSSLOpenSSLConfCmd Groups %s", groups)
+		// Prefix each group with '?' so OpenSSL skips groups it cannot use instead of rejecting the whole
+		// list. In FIPS mode X25519 and X25519MLKEM768 are unavailable, and without the prefix httpd exits
+		// with AH02407 on every FIPS cluster using the default (Intermediate) profile.
+		httpdConfigBase += fmt.Sprintf("\n\tSSLOpenSSLConfCmd Groups ?%s", strings.ReplaceAll(groups, ":", ":?"))
 	}
 	// Close VirtualHost
 	httpdConfigBase += "\n</VirtualHost>"

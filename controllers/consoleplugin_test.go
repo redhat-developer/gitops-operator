@@ -1945,7 +1945,7 @@ func TestBuildHttpdConfig(t *testing.T) {
 			wantCipherSuite: false,
 			wantGroups:      true,
 			protocol:        "-all +TLSv1.2 +TLSv1.3",
-			groups:          "X25519MLKEM768:X25519:secp256r1:secp384r1",
+			groups:          "?X25519MLKEM768:?X25519:?secp256r1:?secp384r1",
 		},
 		{
 			name: "TLS 1.3 with groups",
@@ -1960,7 +1960,7 @@ func TestBuildHttpdConfig(t *testing.T) {
 			wantCipherSuite: false,
 			wantGroups:      true,
 			protocol:        "-all +TLSv1.3",
-			groups:          "X25519:secp256r1",
+			groups:          "?X25519:?secp256r1",
 		},
 		{
 			name: "unknown groups are filtered out",
@@ -1976,7 +1976,7 @@ func TestBuildHttpdConfig(t *testing.T) {
 			wantCipherSuite: false,
 			wantGroups:      true,
 			protocol:        "-all +TLSv1.2 +TLSv1.3",
-			groups:          "X25519:secp384r1",
+			groups:          "?X25519:?secp384r1",
 		},
 		{
 			name: "only unknown groups omits SSLOpenSSLConfCmd",
