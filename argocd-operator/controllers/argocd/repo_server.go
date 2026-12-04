@@ -547,7 +547,7 @@ func (r *ReconcileArgoCD) injectCATrustToContainers(cr *argocdoperatorv1beta1.Ar
 		return
 	}
 
-	sources, sourceNames, sourcesChecksum := r.caTrustVolumes(cr)
+	sources, sourceNames, sourcesChecksum := r.caTrustVolumes(cr.Namespace, cr.Spec.Repo.SystemCATrust)
 
 	// Update pod checksum so eventual update to sources causes deployment rollout
 	if deploy.Spec.Template.Annotations == nil {
@@ -620,7 +620,7 @@ func (r *ReconcileArgoCD) injectCATrustToContainers(cr *argocdoperatorv1beta1.Ar
 	deploy.Spec.Template.Spec.Volumes = append(deploy.Spec.Template.Spec.Volumes, repoServerVolumes...)
 }
 
-func (r *ReconcileArgoCD) caTrustVolumes(cr *argocdoperatorv1beta1.ArgoCD) (sources []corev1.VolumeProjection, sourceNames []string, checksum string) {
+func (r *ReconcileArgoCD) caTrustVolumes(namespace string, caTrust *argocdoperatorv1beta1.ArgoCDSystemCATrustSpec) (sources []corev1.VolumeProjection, sourceNames []string, checksum string) {
 	// The projected file needs to have the `.crt` suffix for the update-ca-certificates to work correctly. Add it if not present.
 	ensureValidPath := func(path string) string {
 		if strings.HasSuffix(path, ".crt") {
@@ -643,14 +643,14 @@ func (r *ReconcileArgoCD) caTrustVolumes(cr *argocdoperatorv1beta1.ArgoCD) (sour
 
 	// Relevant bundles cannot be queried independently and need to be looked up through `isRelevantCtb`, so pulled as a list ahead of time
 	bundles := certificatesv1beta1.ClusterTrustBundleList{}
-	if len(cr.Spec.Repo.SystemCATrust.ClusterTrustBundles) > 0 {
+	if len(caTrust.ClusterTrustBundles) > 0 {
 		err := r.List(context.TODO(), &bundles)
 		if err != nil {
 			log.Error(err, "failed querying ClusterTrustBundles for System CA Trust checksum")
 		}
 	}
 
-	for i, bundleProjection := range cr.Spec.Repo.SystemCATrust.ClusterTrustBundles {
+	for i, bundleProjection := range caTrust.ClusterTrustBundles {
 		bundleProjection = *bundleProjection.DeepCopy()
 		// Using .Path, because .Name might not be specified
 		trackSource("ClusterTrustBundle", bundleProjection.Path, bundleProjection.Optional)
@@ -663,7 +663,7 @@ func (r *ReconcileArgoCD) caTrustVolumes(cr *argocdoperatorv1beta1.ArgoCD) (sour
 			objectChecksum.writeObject(&bundle)
 		}
 	}
-	for i, secretProjection := range cr.Spec.Repo.SystemCATrust.Secrets {
+	for i, secretProjection := range caTrust.Secrets {
 		secretProjection = *secretProjection.DeepCopy()
 		trackSource("Secret", secretProjection.Name, secretProjection.Optional)
 
@@ -674,13 +674,13 @@ func (r *ReconcileArgoCD) caTrustVolumes(cr *argocdoperatorv1beta1.ArgoCD) (sour
 
 		objectChecksum.sprintf("secret:%d:%s", i, secretProjection.Name)
 		var secret corev1.Secret
-		err := r.Get(context.TODO(), types.NamespacedName{Namespace: cr.Namespace, Name: secretProjection.Name}, &secret)
+		err := r.Get(context.TODO(), types.NamespacedName{Namespace: namespace, Name: secretProjection.Name}, &secret)
 		if err != nil && !errors.IsNotFound(err) {
-			log.Error(err, "failed querying Secret for System CA Trust checksum", "name", secretProjection.Name, "namespace", cr.Namespace)
+			log.Error(err, "failed querying Secret for System CA Trust checksum", "name", secretProjection.Name, "namespace", namespace)
 		}
 		objectChecksum.writeObject(&secret)
 	}
-	for i, cmProjection := range cr.Spec.Repo.SystemCATrust.ConfigMaps {
+	for i, cmProjection := range caTrust.ConfigMaps {
 		cmProjection = *cmProjection.DeepCopy()
 		trackSource("ConfigMap", cmProjection.Name, cmProjection.Optional)
 
@@ -691,9 +691,9 @@ func (r *ReconcileArgoCD) caTrustVolumes(cr *argocdoperatorv1beta1.ArgoCD) (sour
 
 		objectChecksum.sprintf("cm:%d:%s", i, cmProjection.Name)
 		var cm corev1.ConfigMap
-		err := r.Get(context.TODO(), types.NamespacedName{Namespace: cr.Namespace, Name: cmProjection.Name}, &cm)
+		err := r.Get(context.TODO(), types.NamespacedName{Namespace: namespace, Name: cmProjection.Name}, &cm)
 		if err != nil && !errors.IsNotFound(err) {
-			log.Error(err, "failed querying ConfigMap for System CA Trust checksum", "name", cmProjection.Name, "namespace", cr.Namespace)
+			log.Error(err, "failed querying ConfigMap for System CA Trust checksum", "name", cmProjection.Name, "namespace", namespace)
 		}
 		objectChecksum.writeObject(&cm)
 	}
@@ -964,13 +964,19 @@ func (r *ReconcileArgoCD) systemCATrustMapper(ctx context.Context, o client.Obje
 	}
 
 	for _, argocd := range argoCDs.Items {
-		if argocd.Spec.Repo.SystemCATrust == nil {
-			continue
+		caTrust := argocdoperatorv1beta1.ArgoCDSystemCATrustSpec{}
+		if argocd.Spec.Repo.SystemCATrust != nil {
+			caTrust = *argocd.Spec.Repo.SystemCATrust.DeepCopy()
+		}
+		if argocd.Spec.Promoter != nil && argocd.Spec.Promoter.SystemCATrust != nil {
+			caTrust.Secrets = append(caTrust.Secrets, argocd.Spec.Promoter.SystemCATrust.Secrets...)
+			caTrust.ConfigMaps = append(caTrust.ConfigMaps, argocd.Spec.Promoter.SystemCATrust.ConfigMaps...)
+			caTrust.ClusterTrustBundles = append(caTrust.ClusterTrustBundles, argocd.Spec.Promoter.SystemCATrust.ClusterTrustBundles...)
 		}
 
 		switch obj := o.(type) {
 		case *corev1.Secret:
-			for _, trustSource := range argocd.Spec.Repo.SystemCATrust.Secrets {
+			for _, trustSource := range caTrust.Secrets {
 				if trustSource.Name == obj.Name {
 					toReconcile = append(toReconcile, reconcile.Request{
 						NamespacedName: types.NamespacedName{
@@ -982,7 +988,7 @@ func (r *ReconcileArgoCD) systemCATrustMapper(ctx context.Context, o client.Obje
 				}
 			}
 		case *corev1.ConfigMap:
-			for _, trustSource := range argocd.Spec.Repo.SystemCATrust.ConfigMaps {
+			for _, trustSource := range caTrust.ConfigMaps {
 				if trustSource.Name == obj.Name {
 					toReconcile = append(toReconcile, reconcile.Request{
 						NamespacedName: types.NamespacedName{
@@ -994,7 +1000,7 @@ func (r *ReconcileArgoCD) systemCATrustMapper(ctx context.Context, o client.Obje
 				}
 			}
 		case *certificatesv1beta1.ClusterTrustBundle:
-			for _, trustSource := range argocd.Spec.Repo.SystemCATrust.ClusterTrustBundles {
+			for _, trustSource := range caTrust.ClusterTrustBundles {
 				if isRelevantCtb(trustSource, obj) {
 					toReconcile = append(toReconcile, reconcile.Request{
 						NamespacedName: types.NamespacedName{

@@ -174,7 +174,7 @@ func TestReconcilePromoterControllerDeployment_BYO_SkipsCertRotationArgs(t *test
 	sch := makeTestReconcilerScheme()
 	cl := makeTestReconcilerClient(sch, []client.Object{cr})
 
-	deployment, err := ReconcilePromoterControllerDeployment(cl, testCompName, sa, cr, sch, tlsProfile.TLSConfigProfile{})
+	deployment, err := ReconcilePromoterControllerDeployment(cl, testCompName, sa, cr, sch, tlsProfile.TLSConfigProfile{}, nil, "")
 	assert.NoError(t, err)
 	assert.NotNil(t, deployment)
 
