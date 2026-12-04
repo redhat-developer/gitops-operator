@@ -2147,6 +2147,37 @@ func TestReconcileArgoCD_reconcileArgoCmdParamsConfigMap_tokenRefStrictDefault(t
 	}
 }
 
+// Without the namespace list, the default of tokenRef strict mode is unknown. The reconcile has to fail and keep the
+// previous mode, rather than write "false", which would let tokenRef use any Secret.
+func TestReconcileArgoCD_reconcileArgoCmdParamsConfigMap_tokenRefStrictNamespaceListError(t *testing.T) {
+	logf.SetLogger(ZapLogger(true))
+
+	a := makeTestArgoCD(func(ac *argoproj.ArgoCD) {
+		ac.Spec.ApplicationSet = &argoproj.ArgoCDApplicationSet{SourceNamespaces: []string{"foo"}}
+	})
+
+	resObjs := []client.Object{a, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "foo"}}}
+	subresObjs := []client.Object{a}
+	runtimeObjs := []runtime.Object{}
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme)
+	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, runtimeObjs)
+	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+
+	require.NoError(t, r.reconcileArgoCmdParamsConfigMap(a))
+
+	listErr := failNamespaceList(r)
+
+	require.ErrorIs(t, r.reconcileArgoCmdParamsConfigMap(a), listErr)
+
+	cm := &corev1.ConfigMap{}
+	require.NoError(t, r.Get(context.TODO(), types.NamespacedName{
+		Name:      common.ArgoCDCmdParamsConfigMapName,
+		Namespace: a.Namespace,
+	}, cm))
+	assert.Equal(t, "true", cm.Data[common.ArgoCDApplicationSetControllerTokenRefStrictModeCmdParamKey],
+		"argocd-cmd-params-cm has to keep the previous mode")
+}
+
 func TestReconcileArgoCD_reconcileArgoConfigMap_sensitiveAnnotations(t *testing.T) {
 	logf.SetLogger(ZapLogger(true))
 
