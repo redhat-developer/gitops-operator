@@ -1,7 +1,7 @@
-import { test, expect } from '../src/fixtures';
+import { test, expect } from '../../src/fixtures';
 import { execFileSync } from 'child_process';
-import { ApplicationsPage } from '../src/pages/ApplicationsPage';
-import { ApplicationDetailsPage } from '../src/pages/ApplicationDetailsPage';
+import { ApplicationsPage } from '../../src/pages/ApplicationsPage';
+import { ApplicationDetailsPage } from '../../src/pages/ApplicationDetailsPage';
 
 test.describe('Auto-Sync and Self-Healing', () => {
   const stamp = Date.now();

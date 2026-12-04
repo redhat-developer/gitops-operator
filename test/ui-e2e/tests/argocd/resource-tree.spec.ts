@@ -1,6 +1,6 @@
-import { test } from '../src/fixtures';
-import { ApplicationDetailsPage } from '../src/pages/ApplicationDetailsPage';
-import { ApplicationsPage } from '../src/pages/ApplicationsPage';
+import { test } from '../../src/fixtures';
+import { ApplicationDetailsPage } from '../../src/pages/ApplicationDetailsPage';
+import { ApplicationsPage } from '../../src/pages/ApplicationsPage';
 
 test.describe('Argo CD Resource Tree and Pod Logs', () => {
 
