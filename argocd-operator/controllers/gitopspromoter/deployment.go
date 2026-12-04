@@ -103,6 +103,12 @@ func addControllerCATrust(cfg *deploymentConfig, cr *argoproj.ArgoCD, sources []
 		corev1.Volume{Name: "ca-trust", VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}},
 	)
 	cfg.volumeMounts = append(cfg.volumeMounts, corev1.VolumeMount{Name: "ca-trust", MountPath: caTrustTargetDir, ReadOnly: true})
+	if cr.Spec.Promoter.SystemCATrust.DropImageCertificates {
+		// Hide the image's certificate directories, Go and git also load CAs from there in addition to the bundle file
+		for _, dir := range []string{"/etc/ssl/certs", "/etc/pki/tls/certs"} {
+			cfg.volumeMounts = append(cfg.volumeMounts, corev1.VolumeMount{Name: "ca-trust", MountPath: dir, ReadOnly: true})
+		}
+	}
 	cfg.extraEnv = []corev1.EnvVar{
 		{Name: "SSL_CERT_FILE", Value: caTrustBundleFile},
 		{Name: "GIT_SSL_CAINFO", Value: caTrustBundleFile},
@@ -118,9 +124,12 @@ func addControllerCATrust(cfg *deploymentConfig, cr *argoproj.ArgoCD, sources []
 for f in ` + imageBundles + `; do
   if [ -f "$f" ]; then cat "$f" >> ` + caTrustBundleFile + `; break; fi
 done
-for f in ` + caTrustSourceDir + `/*; do
-  if [ -f "$f" ]; then cat "$f" >> ` + caTrustBundleFile + `; echo >> ` + caTrustBundleFile + `; fi
-done`},
+add() {
+  for f in "$1"/*; do
+    if [ -d "$f" ]; then add "$f"; elif [ -f "$f" ]; then cat "$f" >> ` + caTrustBundleFile + `; echo >> ` + caTrustBundleFile + `; fi
+  done
+}
+add ` + caTrustSourceDir},
 		Resources:                getResources(cr),
 		SecurityContext:          buildControllerSecurityContext(),
 		TerminationMessagePath:   corev1.TerminationMessagePathDefault,
