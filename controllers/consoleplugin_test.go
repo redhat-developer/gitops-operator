@@ -10,6 +10,7 @@ import (
 	consolev1 "github.com/openshift/api/console/v1"
 	pipelinesv1alpha1 "github.com/redhat-developer/gitops-operator/api/v1alpha1"
 	argocommon "github.com/redhat-developer/gitops-operator/argocd-operator/common"
+	argocdutil "github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
 	"github.com/redhat-developer/gitops-operator/argocd-operator/pkg/tlsprofile"
 	"github.com/redhat-developer/gitops-operator/common"
 	"gotest.tools/assert"
@@ -1864,10 +1865,20 @@ func TestReconcileDeployment_UpdateWhenActualChange(t *testing.T) {
 		"ResourceVersion SHOULD change when actual change is made")
 }
 
+type mockFipsChecker struct {
+	enabled bool
+	err     error
+}
+
+func (m *mockFipsChecker) IsFipsEnabled() (bool, error) {
+	return m.enabled, m.err
+}
+
 func TestBuildHttpdConfig(t *testing.T) {
 	tests := []struct {
 		name              string
 		CentralTLSProfile tlsprofile.TLSConfigProfile
+		fipsChecker       argocdutil.FipsConfigChecker
 		wantProtocol      bool
 		wantCipherSuite   bool
 		wantGroups        bool
@@ -1991,12 +2002,46 @@ func TestBuildHttpdConfig(t *testing.T) {
 			wantGroups:      false,
 			protocol:        "-all +TLSv1.2 +TLSv1.3",
 		},
+		{
+			name: "FIPS mode filters non-compliant OpenSSL groups",
+			CentralTLSProfile: tlsprofile.TLSConfigProfile{
+				MinVersion: "VersionTLS12",
+				CurvePreferences: []configv1.TLSGroup{
+					configv1.TLSGroupX25519MLKEM768,
+					configv1.TLSGroupX25519,
+					configv1.TLSGroupSecP256r1,
+					configv1.TLSGroupSecP384r1,
+				},
+			},
+			fipsChecker:     &mockFipsChecker{enabled: true},
+			wantProtocol:    true,
+			wantCipherSuite: false,
+			wantGroups:      true,
+			protocol:        "-all +TLSv1.2 +TLSv1.3",
+			groups:          "secp256r1:secp384r1",
+		},
+		{
+			name: "FIPS mode omits Groups when all curves are non-compliant",
+			CentralTLSProfile: tlsprofile.TLSConfigProfile{
+				MinVersion: "VersionTLS13",
+				CurvePreferences: []configv1.TLSGroup{
+					configv1.TLSGroupX25519MLKEM768,
+					configv1.TLSGroupX25519,
+				},
+			},
+			fipsChecker:     &mockFipsChecker{enabled: true},
+			wantProtocol:    true,
+			wantCipherSuite: false,
+			wantGroups:      false,
+			protocol:        "-all +TLSv1.3",
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			r := &ReconcileGitopsService{
 				CentralTLSProfile: tt.CentralTLSProfile,
+				FipsConfigChecker: tt.fipsChecker,
 			}
 
 			cfg := r.buildHttpdConfig()
