@@ -238,9 +238,10 @@ func TestAgentTLSProtocolVersionString(t *testing.T) {
 
 func TestMapOpenShiftTLSGroupsToOpenSSL(t *testing.T) {
 	tests := []struct {
-		name     string
-		input    []configv1.TLSGroup
-		expected string
+		name        string
+		input       []configv1.TLSGroup
+		fipsEnabled bool
+		expected    string
 	}{
 		{
 			name:     "empty",
@@ -275,11 +276,33 @@ func TestMapOpenShiftTLSGroupsToOpenSSL(t *testing.T) {
 			},
 			expected: "X25519",
 		},
+		{
+			name: "FIPS mode keeps only NIST curves and NIST-based hybrids",
+			input: []configv1.TLSGroup{
+				configv1.TLSGroupX25519MLKEM768,
+				configv1.TLSGroupX25519,
+				configv1.TLSGroupSecP256r1,
+				configv1.TLSGroupSecP384r1,
+				configv1.TLSGroupSecP256r1MLKEM768,
+				configv1.TLSGroupSecP384r1MLKEM1024,
+			},
+			fipsEnabled: true,
+			expected:    "secp256r1:secp384r1:SecP256r1MLKEM768:SecP384r1MLKEM1024",
+		},
+		{
+			name: "FIPS mode omits Groups when only non-compliant groups remain",
+			input: []configv1.TLSGroup{
+				configv1.TLSGroupX25519MLKEM768,
+				configv1.TLSGroupX25519,
+			},
+			fipsEnabled: true,
+			expected:    "",
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := MapOpenShiftTLSGroupsToOpenSSL(tt.input, "test")
+			got := MapOpenShiftTLSGroupsToOpenSSL(tt.input, "test", tt.fipsEnabled)
 			if got != tt.expected {
 				t.Fatalf("expected %s got %s", tt.expected, got)
 			}
