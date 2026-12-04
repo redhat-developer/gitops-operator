@@ -43,10 +43,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			k8sClient                    client.Client
 			ctx                          context.Context
 			ns                           *corev1.Namespace
-			cleanupFunc                  func()
 			testPriorityClassName        string
 			testPriorityClassNameUpdated string
-			createdPriorityClassNames    []string
 		)
 
 		// allDeploymentPriorityClasses returns the sorted, deduplicated set of
@@ -99,7 +97,13 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				PreemptionPolicy: &preemptionPolicy,
 			}
 			Expect(k8sClient.Create(ctx, pc)).To(Succeed())
-			createdPriorityClassNames = append(createdPriorityClassNames, name)
+			// Delete only PriorityClasses created by this spec; never sweep fixed
+			// cluster-scoped names that another parallel test might own.
+			DeferCleanup(func() {
+				if err := k8sClient.Delete(ctx, pc); err != nil && !apierrors.IsNotFound(err) {
+					GinkgoWriter.Printf("Failed to delete PriorityClass %s: %v\n", name, err)
+				}
+			})
 		}
 
 		BeforeEach(func() {
@@ -107,8 +111,6 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			k8sClient, _ = fixtureUtils.GetE2ETestKubeClient()
 			ctx = context.Background()
 			ns = nil
-			cleanupFunc = nil
-			createdPriorityClassNames = nil
 
 			// PriorityClasses are cluster-scoped, so give each spec run unique
 			// names to avoid collisions with other parallel workers.
@@ -121,19 +123,6 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			if ns != nil {
 				fixture.OutputDebugOnFail(ns)
 			}
-			if cleanupFunc != nil {
-				cleanupFunc()
-			}
-
-			// Delete only PriorityClasses created by this spec; never sweep fixed
-			// cluster-scoped names that another parallel test might own.
-			for _, pcName := range createdPriorityClassNames {
-				pc := &schedulingv1.PriorityClass{ObjectMeta: metav1.ObjectMeta{Name: pcName}}
-				if err := k8sClient.Delete(ctx, pc); err != nil && !apierrors.IsNotFound(err) {
-					GinkgoWriter.Printf("Failed to delete PriorityClass %s: %v\n", pcName, err)
-				}
-			}
-			createdPriorityClassNames = nil
 		})
 
 		It("verifies spec.priorityClassName is applied to all operator-managed workloads", func() {
@@ -143,7 +132,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			ensureTestPriorityClass(testPriorityClassNameUpdated, 500000)
 
 			By("creating a namespace-scoped ArgoCD instance with priorityClassName and all optional components enabled")
+			var cleanupFunc func()
 			ns, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			DeferCleanup(cleanupFunc)
 
 			enabled := true
 			argoCD := &argov1beta1api.ArgoCD{
@@ -195,7 +186,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 		It("verifies that workloads without priorityClassName set use empty string (default behaviour)", func() {
 			By("creating a namespace-scoped ArgoCD instance without priorityClassName")
+			var cleanupFunc func()
 			ns, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			DeferCleanup(cleanupFunc)
 
 			enabled := true
 			argoCD := &argov1beta1api.ArgoCD{

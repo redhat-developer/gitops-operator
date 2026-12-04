@@ -76,10 +76,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 	Context("1-144_validate_image_updater_webhook", func() {
 
 		var (
-			ctx         context.Context
-			k8sClient   client.Client
-			ns          *corev1.Namespace
-			cleanupFunc func()
+			ctx       context.Context
+			k8sClient client.Client
+			ns        *corev1.Namespace
 		)
 
 		BeforeEach(func() {
@@ -91,17 +90,15 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		AfterEach(func() {
 			// Output debug information before the namespace is deleted, so that it includes the namespace contents.
 			fixture.OutputDebugOnFail(ns)
-
-			if cleanupFunc != nil {
-				cleanupFunc()
-			}
 		})
 
 		It("ensures that the Image Updater webhook Service, Route and pod configuration follow the ArgoCD CR", Label("openshift"), func() {
 
 			fixture.EnsureRunningOnOpenShift()
 
+			var cleanupFunc func()
 			ns, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			DeferCleanup(cleanupFunc)
 
 			By("creating a Secret holding the Quay webhook secret")
 			quaySecret := &corev1.Secret{
