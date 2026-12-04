@@ -205,8 +205,8 @@ const (
 	// ArgoCDDefaultRedisHAProxyVersion is the default Redis HAProxy image tag to use when not specified.
 	ArgoCDDefaultRedisHAProxyVersion = "sha256:09b826a755db651927a63ec73c5d98e9f68883665169d3911053e2146e0584fe" // 3.3.17-alpine (3.3.17, OpenSSL 3.5)
 
-	// ArgoCDDefaultRedisImage is the Redis container image to use when not specified.
-	ArgoCDDefaultRedisImage = "quay.io/akuity/redis"
+	// ArgoCDDefaultValkeyImage is the Redis container image to use when not specified.
+	ArgoCDDefaultValkeyImage = "registry.redhat.io/rhel9/valkey"
 
 	// ArgoCDDefaultRedisPort is the default listen port for Redis.
 	ArgoCDDefaultRedisPort = 6379
@@ -217,11 +217,15 @@ const (
 	// ArgoCDDefaultRedisSuffix is the default suffix to use for Redis resources.
 	ArgoCDDefaultRedisSuffix = "redis"
 
-	// ArgoCDDefaultRedisVersion is the Redis container image tag to use when not specified.
-	ArgoCDDefaultRedisVersion = "sha256:4ed22bc23e35e4c2315b365ed63355f48eca31edbc5f17e8e54b7859645ef14d" // 8.2.3-alpine
+	// ArgoCDDefaultValkeyVersion is the Valkey container image tag to use when not specified.
 
-	// ArgoCDDefaultRedisVersionHA is the Redis container image tag to use when not specified in HA mode.
-	ArgoCDDefaultRedisVersionHA = "sha256:4ed22bc23e35e4c2315b365ed63355f48eca31edbc5f17e8e54b7859645ef14d" // 8.2.3-alpine
+	// TODO: CHECK IF ALPINE
+	// we should endup with somethihng like this: registry.redhat.io/rhel9/valkey-8@sha256:b02e72d0e1e5dc1438c46797db5d102b23e8d3c63adfb372b908d93364c55a39
+	ArgoCDDefaultValkeyVersion = "sha256:b02e72d0e1e5dc1438c46797db5d102b23e8d3c63adfb372b908d93364c55a39" // 8.9.9
+
+	// ArgoCDDefaultValkeyVersionHA is the Valkey container image tag to use when not specified in HA mode.
+	// TODO: CHECK IF ALPINE
+	ArgoCDDefaultValkeyVersionHA = "sha256:b02e72d0e1e5dc1438c46797db5d102b23e8d3c63adfb372b908d93364c55a39" // 8.9.9
 
 	// ArgoCDDefaultRepoMetricsPort is the default listen port for the Argo CD repo server metrics.
 	ArgoCDDefaultRepoMetricsPort = 8084
