@@ -36,7 +36,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating and checking ArgoCD instance is available")
 			namespace, cleanup := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			defer cleanup()
+			DeferCleanup(cleanup)
 			argocd := &v1beta1.ArgoCD{
 				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: namespace.Name},
 			}
