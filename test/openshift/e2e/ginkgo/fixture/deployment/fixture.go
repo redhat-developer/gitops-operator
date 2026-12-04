@@ -288,6 +288,22 @@ func HaveAvailableReplicas(availableReplicas int) matcher.GomegaMatcher {
 	})
 }
 
+// HaveCompletedRollout checks that the latest Deployment spec has been rolled out to all replicas
+// and that they are ready, i.e. that no old pod is still standing in for a new one that cannot start.
+func HaveCompletedRollout(replicas int) matcher.GomegaMatcher {
+	return fetchDeployment(func(depl *appsv1.Deployment) bool {
+		GinkgoWriter.Println("Deployment", depl.Name, "- HaveCompletedRollout:", "expected:", replicas,
+			"replicas:", depl.Status.Replicas, "updated:", depl.Status.UpdatedReplicas,
+			"ready:", depl.Status.ReadyReplicas, "available:", depl.Status.AvailableReplicas,
+			"gen:", depl.Generation, "observed:", depl.Status.ObservedGeneration)
+		return int(depl.Status.Replicas) == replicas &&
+			int(depl.Status.UpdatedReplicas) == replicas &&
+			int(depl.Status.ReadyReplicas) == replicas &&
+			int(depl.Status.AvailableReplicas) == replicas &&
+			depl.Generation == depl.Status.ObservedGeneration
+	})
+}
+
 func HaveContainerCommandSubstring(expectedCommandSubstring string, containerIndex int) matcher.GomegaMatcher {
 	return fetchDeployment(func(depl *appsv1.Deployment) bool {
 
