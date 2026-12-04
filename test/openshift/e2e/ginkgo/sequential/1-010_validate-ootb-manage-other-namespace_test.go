@@ -45,7 +45,6 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			ctx                context.Context
 			k8sClient          client.Client
 			nsTest_1_10_custom *corev1.Namespace
-			nsCleanupFunc      func()
 			app                *argocdv1alpha1.Application
 		)
 
@@ -57,19 +56,14 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 		AfterEach(func() {
 			fixture.OutputDebugOnFail(nsTest_1_10_custom, "openshift-gitops")
-
-			if nsCleanupFunc != nil {
-				nsCleanupFunc()
-			}
-			if app != nil {
-				_ = k8sClient.Delete(ctx, app)
-			}
 		})
 
 		It("verifies Argo CD RoleBindings for managed namespaces and openshift-gitops management", Label("openshift"), func() {
 
 			By("creating a new namespace that is managed by openshift-gitops Argo CD instance")
+			var nsCleanupFunc func()
 			nsTest_1_10_custom, nsCleanupFunc = fixture.CreateManagedNamespaceWithCleanupFunc("test-1-10-custom", "openshift-gitops")
+			DeferCleanup(nsCleanupFunc)
 
 			openshiftgitopsArgoCD, err := argocdFixture.GetOpenShiftGitOpsNSArgoCD()
 			Expect(err).ToNot(HaveOccurred())
@@ -136,6 +130,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				},
 			}
 			Expect(k8sClient.Create(ctx, app)).To(Succeed())
+			DeferCleanup(func() { _ = k8sClient.Delete(ctx, app) })
 
 			By("verifying that Argo CD is able to deploy to that other namespace")
 			Eventually(app, "4m", "5s").Should(appFixture.HaveHealthStatusCode(health.HealthStatusHealthy))

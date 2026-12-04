@@ -48,10 +48,9 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 		})
 
 		var (
-			k8sClient   client.Client
-			ctx         context.Context
-			cleanupFunc func()
-			ns          *corev1.Namespace
+			k8sClient client.Client
+			ctx       context.Context
+			ns        *corev1.Namespace
 		)
 
 		BeforeEach(func() {
@@ -63,9 +62,6 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 		AfterEach(func() {
 			fixture.OutputDebugOnFail(ns)
-			if ns != nil {
-				cleanupFunc()
-			}
 		})
 
 		It("validates Redis HA and Non-HA", func() {
@@ -74,7 +70,9 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			nodeFixture.ExpectHasAtLeastXNodes(3)
 
 			By("creating simple namespace-scoped Argo CD instance")
+			var cleanupFunc func()
 			ns, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			DeferCleanup(cleanupFunc)
 
 			argoCDInstance := &argov1beta1api.ArgoCD{
 				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name,

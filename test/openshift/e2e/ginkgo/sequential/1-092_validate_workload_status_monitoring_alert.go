@@ -30,7 +30,6 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			ctx          context.Context
 			nsCluster    *corev1.Namespace
 			nsNamespaced *corev1.Namespace
-			cleanupFunc  func()
 		)
 
 		BeforeEach(func() {
@@ -39,11 +38,12 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			ctx = context.Background()
 
 			nsCluster = &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops"}}
+			var cleanupFunc func()
 			nsNamespaced, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			DeferCleanup(cleanupFunc)
 		})
 
 		AfterEach(func() {
-			defer cleanupFunc()
 			fixture.OutputDebugOnFail(nsNamespaced)
 		})
 
