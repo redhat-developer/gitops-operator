@@ -31,6 +31,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	testclient "k8s.io/client-go/kubernetes/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -1437,6 +1438,45 @@ func TestArgoCDApplicationSetEnv_tokenRefStrictModeChanged(t *testing.T) {
 	a.Spec.ApplicationSet.SourceNamespaces = nil
 	assert.NoError(t, r.reconcileApplicationSetDeployment(a, &v1.ServiceAccount{}))
 	assert.Equal(t, strictMode("false"), appSetTokenRefStrictModeEnv(t, r, a))
+}
+
+// failNamespaceList makes every List of namespaces through r fail, and returns the error it fails with.
+func failNamespaceList(r *ReconcileArgoCD) error {
+	listErr := apierrors.NewServiceUnavailable("namespaces cannot be listed")
+	r.Client = interceptor.NewClient(r.Client.(client.WithWatch), interceptor.Funcs{
+		List: func(ctx context.Context, cl client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+			if _, ok := list.(*v1.NamespaceList); ok {
+				return listErr
+			}
+			return cl.List(ctx, list, opts...)
+		},
+	})
+	return listErr
+}
+
+// Without the namespace list, the default of tokenRef strict mode is unknown. The reconcile has to fail and keep the
+// previous mode, rather than fall back to "false", which would let tokenRef use any Secret.
+func TestArgoCDApplicationSetEnv_tokenRefStrictModeNamespaceListError(t *testing.T) {
+	strictModeTrue := []v1.EnvVar{{Name: "ARGOCD_APPLICATIONSET_CONTROLLER_TOKENREF_STRICT_MODE", Value: "true"}}
+
+	a := makeTestArgoCD(func(ac *argoproj.ArgoCD) {
+		ac.Spec.ApplicationSet = &argoproj.ArgoCDApplicationSet{SourceNamespaces: []string{"foo"}}
+	})
+
+	resObjs := []client.Object{a, &v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "foo"}}}
+	subresObjs := []client.Object{a}
+	runtimeObjs := []runtime.Object{}
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme)
+	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, runtimeObjs)
+	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+
+	assert.NoError(t, r.reconcileApplicationSetDeployment(a, &v1.ServiceAccount{}))
+	assert.Equal(t, strictModeTrue, appSetTokenRefStrictModeEnv(t, r, a))
+
+	listErr := failNamespaceList(r)
+
+	assert.ErrorIs(t, r.reconcileApplicationSetDeployment(a, &v1.ServiceAccount{}), listErr)
+	assert.Equal(t, strictModeTrue, appSetTokenRefStrictModeEnv(t, r, a), "the Deployment has to keep the previous mode")
 }
 
 func TestArgoCDApplicationSet_getApplicationSetSourceNamespaces(t *testing.T) {
