@@ -251,9 +251,10 @@ func securityContextForPlugin() *corev1.SecurityContext {
 }
 
 // isFipsEnabled reports whether the operator host is running in FIPS mode.
-// Returns false when the checker is unset or cannot be read.
+// Logs an error and returns false when the checker is unset or cannot be read.
 func (r *ReconcileGitopsService) isFipsEnabled() bool {
 	if r.FipsConfigChecker == nil {
+		logs.Error(fmt.Errorf("FIPS config checker is not configured"), "FIPS config checker cannot be nil")
 		return false
 	}
 	enabled, err := r.FipsConfigChecker.IsFipsEnabled()
