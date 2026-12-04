@@ -2000,6 +2000,9 @@ type PromoterSpec struct {
 
 	// ArgoCDUIExtensionEnabled defines whether the Argo CD UI extension is enabled
 	ArgoCDUIExtensionEnabled bool `json:"argoCDUIExtensionEnabled,omitempty"`
+
+	// SystemCATrust defines custom certificates the Promoter's controller trusts when connecting to SCM providers and Git hosts
+	SystemCATrust *ArgoCDSystemCATrustSpec `json:"systemCATrust,omitempty"`
 }
 
 // PromoterAPIServerSpec defines the desired state for the GitOps Promoter's API server

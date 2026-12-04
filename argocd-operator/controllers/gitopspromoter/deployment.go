@@ -51,6 +51,9 @@ const (
 	// binaryAPIServerCmd is the command for the API Server in the GitOps Promoter's binary
 	binaryAPIServerCmd     = "apiserver"
 	apiServerTLSVolumeName = "serving-cert"
+	caTrustSourceDir       = "/ca-trust-source"
+	caTrustTargetDir       = "/ca-trust"
+	caTrustBundleFile      = caTrustTargetDir + "/ca-bundle.crt"
 )
 
 // deploymentReconciler represents the functions to fill in spots in the deployment spec that differ between the components
@@ -64,11 +67,14 @@ type deploymentConfig struct {
 	startupProbe    *corev1.Probe
 	volumes         []corev1.Volume
 	volumeMounts    []corev1.VolumeMount
+	extraEnv        []corev1.EnvVar
+	initContainers  []corev1.Container
+	annotations     map[string]string
 }
 
 // createControllerConfig creates the deploymentConfig that is to be used with the Controller
-func createControllerConfig(cr *argoproj.ArgoCD, centralTLSProfile tlsProfile.TLSConfigProfile) deploymentConfig {
-	return deploymentConfig{
+func createControllerConfig(cr *argoproj.ArgoCD, centralTLSProfile tlsProfile.TLSConfigProfile, caTrustSources []corev1.VolumeProjection, caTrustChecksum string) deploymentConfig {
+	cfg := deploymentConfig{
 		command:         buildContainerCommand(binaryControllerCmd),
 		args:            buildControllerArgs(cr, centralTLSProfile),
 		securityContext: buildControllerSecurityContext(),
@@ -77,6 +83,62 @@ func createControllerConfig(cr *argoproj.ArgoCD, centralTLSProfile tlsProfile.TL
 		volumes:         buildControllerVolumes(),
 		volumeMounts:    buildControllerVolumeMounts(),
 	}
+	if cr.Spec.Promoter != nil && cr.Spec.Promoter.SystemCATrust != nil {
+		addControllerCATrust(&cfg, cr, caTrustSources, caTrustChecksum)
+	}
+	return cfg
+}
+
+// addControllerCATrust merges the image's CA bundle with the user provided CAs in an init container and points
+// the controller (SSL_CERT_FILE) and its git subprocesses (GIT_SSL_CAINFO) to the merged bundle.
+func addControllerCATrust(cfg *deploymentConfig, cr *argoproj.ArgoCD, sources []corev1.VolumeProjection, checksum string) {
+	// Debian based upstream image and UBI based downstream image keep their CA bundle in different locations
+	imageBundles := "/etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt"
+	if cr.Spec.Promoter.SystemCATrust.DropImageCertificates {
+		imageBundles = ""
+	}
+
+	cfg.volumes = append(cfg.volumes,
+		corev1.Volume{Name: "ca-trust-source", VolumeSource: corev1.VolumeSource{Projected: &corev1.ProjectedVolumeSource{Sources: sources, DefaultMode: ptr.To(int32(0o444))}}},
+		corev1.Volume{Name: "ca-trust", VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}},
+	)
+	cfg.volumeMounts = append(cfg.volumeMounts, corev1.VolumeMount{Name: "ca-trust", MountPath: caTrustTargetDir, ReadOnly: true})
+	if cr.Spec.Promoter.SystemCATrust.DropImageCertificates {
+		// Hide the image's certificate directories, Go and git also load CAs from there in addition to the bundle file
+		for _, dir := range []string{"/etc/ssl/certs", "/etc/pki/tls/certs"} {
+			cfg.volumeMounts = append(cfg.volumeMounts, corev1.VolumeMount{Name: "ca-trust", MountPath: dir, ReadOnly: true})
+		}
+	}
+	cfg.extraEnv = []corev1.EnvVar{
+		{Name: "SSL_CERT_FILE", Value: caTrustBundleFile},
+		{Name: "GIT_SSL_CAINFO", Value: caTrustBundleFile},
+	}
+	cfg.annotations = map[string]string{common.ArgoCDCATrustChecksum: checksum}
+	cfg.initContainers = []corev1.Container{{
+		Name:            "merge-ca-bundle",
+		Image:           selectImage(cr),
+		ImagePullPolicy: argoutil.GetImagePullPolicy(cr.Spec.ImagePullPolicy),
+		Command:         []string{"/bin/sh", "-c"},
+		Args: []string{`set -eu
+: > ` + caTrustBundleFile + `
+for f in ` + imageBundles + `; do
+  if [ -f "$f" ]; then cat "$f" >> ` + caTrustBundleFile + `; break; fi
+done
+add() {
+  for f in "$1"/*; do
+    if [ -d "$f" ]; then add "$f"; elif [ -f "$f" ]; then cat "$f" >> ` + caTrustBundleFile + `; echo >> ` + caTrustBundleFile + `; fi
+  done
+}
+add ` + caTrustSourceDir},
+		Resources:                getResources(cr),
+		SecurityContext:          buildControllerSecurityContext(),
+		TerminationMessagePath:   corev1.TerminationMessagePathDefault,
+		TerminationMessagePolicy: corev1.TerminationMessageReadFile,
+		VolumeMounts: []corev1.VolumeMount{
+			{Name: "ca-trust-source", MountPath: caTrustSourceDir, ReadOnly: true},
+			{Name: "ca-trust", MountPath: caTrustTargetDir},
+		},
+	}}
 }
 
 // createAPIServerConfig creates the deploymentConfig that is to be used with the API Server
@@ -101,8 +163,8 @@ func createAPIServerConfig(cr *argoproj.ArgoCD) deploymentConfig {
 
 // ReconcilePromoterControllerDeployment reconciles the Promoter's Controller Deployment
 // Calls the generic ReconcilePromoterDeployment function with the settings for the Controller
-func ReconcilePromoterControllerDeployment(client client.Client, compName string, sa *corev1.ServiceAccount, cr *argoproj.ArgoCD, scheme *runtime.Scheme, centralTLSProfile tlsProfile.TLSConfigProfile) (*appsv1.Deployment, error) {
-	cfg := createControllerConfig(cr, centralTLSProfile)
+func ReconcilePromoterControllerDeployment(client client.Client, compName string, sa *corev1.ServiceAccount, cr *argoproj.ArgoCD, scheme *runtime.Scheme, centralTLSProfile tlsProfile.TLSConfigProfile, caTrustSources []corev1.VolumeProjection, caTrustChecksum string) (*appsv1.Deployment, error) {
+	cfg := createControllerConfig(cr, centralTLSProfile, caTrustSources, caTrustChecksum)
 	deployment, err := ReconcilePromoterDeployment(client, compName, sa, cr, scheme, cfg, true)
 	if err != nil {
 		return nil, err
@@ -181,9 +243,28 @@ func ReconcilePromoterDeployment(client client.Client, compName string, sa *core
 		}
 
 		actualEnv := sliceEmptyToNil(deployment.Spec.Template.Spec.Containers[0].Env)
-		desiredEnv := sliceEmptyToNil(cr.Spec.Promoter.Env)
+		desiredEnv := sliceEmptyToNil(buildEnv(cr, cfg))
 		if !reflect.DeepEqual(actualEnv, desiredEnv) {
-			deployment.Spec.Template.Spec.Containers[0].Env = cr.Spec.Promoter.Env
+			deployment.Spec.Template.Spec.Containers[0].Env = desiredEnv
+			changed = true
+		}
+
+		actualInitContainers := sliceEmptyToNil(deployment.Spec.Template.Spec.InitContainers)
+		desiredInitContainers := sliceEmptyToNil(cfg.initContainers)
+		if !reflect.DeepEqual(actualInitContainers, desiredInitContainers) {
+			deployment.Spec.Template.Spec.InitContainers = cfg.initContainers
+			changed = true
+		}
+
+		if deployment.Spec.Template.Annotations[common.ArgoCDCATrustChecksum] != cfg.annotations[common.ArgoCDCATrustChecksum] {
+			if deployment.Spec.Template.Annotations == nil {
+				deployment.Spec.Template.Annotations = map[string]string{}
+			}
+			if checksum, ok := cfg.annotations[common.ArgoCDCATrustChecksum]; ok {
+				deployment.Spec.Template.Annotations[common.ArgoCDCATrustChecksum] = checksum
+			} else {
+				delete(deployment.Spec.Template.Annotations, common.ArgoCDCATrustChecksum)
+			}
 			changed = true
 		}
 
@@ -287,7 +368,8 @@ func buildDeploymentSpec(compName string, sa *corev1.ServiceAccount, cr *argopro
 		Selector: buildSelector(compName, cr),
 		Template: corev1.PodTemplateSpec{
 			ObjectMeta: metav1.ObjectMeta{
-				Labels: buildLabelsForPromoterResources(compName, cr),
+				Labels:      buildLabelsForPromoterResources(compName, cr),
+				Annotations: cfg.annotations,
 			},
 			Spec: corev1.PodSpec{
 				AutomountServiceAccountToken: new(true),
@@ -298,7 +380,7 @@ func buildDeploymentSpec(compName string, sa *corev1.ServiceAccount, cr *argopro
 						ImagePullPolicy: argoutil.GetImagePullPolicy(cr.Spec.ImagePullPolicy),
 						Name:            generatePromoterResourceName(compName, cr),
 						Args:            cfg.args,
-						Env:             cr.Spec.Promoter.Env,
+						Env:             buildEnv(cr, cfg),
 						SecurityContext: cfg.securityContext,
 						Resources:       getResources(cr),
 						Ports:           cfg.ports,
@@ -308,6 +390,7 @@ func buildDeploymentSpec(compName string, sa *corev1.ServiceAccount, cr *argopro
 						VolumeMounts:    cfg.volumeMounts,
 					},
 				},
+				InitContainers:                cfg.initContainers,
 				ServiceAccountName:            sa.Name,
 				TerminationGracePeriodSeconds: ptr.To(int64(10)),
 				Volumes:                       cfg.volumes,
@@ -369,6 +452,11 @@ func buildAPIServerSecurityContext() *corev1.SecurityContext {
 			Drop: []corev1.Capability{"ALL"},
 		},
 	}
+}
+
+// buildEnv appends the component specific environment variables to the user provided ones
+func buildEnv(cr *argoproj.ArgoCD, cfg deploymentConfig) []corev1.EnvVar {
+	return append(append([]corev1.EnvVar{}, cr.Spec.Promoter.Env...), cfg.extraEnv...)
 }
 
 // getResources gets the resources value to be used for the Deployment's container
