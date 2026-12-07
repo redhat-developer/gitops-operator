@@ -287,6 +287,38 @@ func TestReconcileArgoCD_reconcileArgoConfigMap(t *testing.T) {
 			},
 		},
 		{
+			"with-status-badge-root-url",
+			[]argoCDOpt{func(a *argoproj.ArgoCD) {
+				a.Spec.StatusBadgeEnabled = true
+				a.Spec.StatusBadgeRootUrl = "https://custom-argo-cd-hostname.com/"
+			}},
+			map[string]string{
+				"statusbadge.enabled": "true",
+				"statusbadge.url":     "https://custom-argo-cd-hostname.com/",
+			},
+		},
+		{
+			"with-empty-status-badge-root-url",
+			[]argoCDOpt{func(a *argoproj.ArgoCD) {
+				a.Spec.StatusBadgeEnabled = true
+				a.Spec.StatusBadgeRootUrl = ""
+			}},
+			map[string]string{
+				"statusbadge.enabled": "true",
+			},
+		},
+		{
+			"with-status-badge-root-url-but-disabled", // status badge values are written independently
+			[]argoCDOpt{func(a *argoproj.ArgoCD) {
+				a.Spec.StatusBadgeEnabled = false
+				a.Spec.StatusBadgeRootUrl = "https://custom-argo-cd-hostname.com/"
+			}},
+			map[string]string{
+				"statusbadge.enabled": "false",
+				"statusbadge.url":     "https://custom-argo-cd-hostname.com/",
+			},
+		},
+		{
 			"with-banner",
 			[]argoCDOpt{func(a *argoproj.ArgoCD) {
 				a.Spec.Banner = &argoproj.Banner{
