@@ -29,8 +29,8 @@ import (
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	argov1beta1api "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/common"
+	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/common"
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
 	argocdFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/argocd"
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
@@ -228,13 +228,13 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			afterReconcileClusterRole := &rbacv1.ClusterRole{}
 			Eventually(func() error {
 				return k8sClient.Get(ctx, client.ObjectKey{Name: clusterRoleName}, afterReconcileClusterRole)
-			}).Should(Succeed(), "ClusterRole should exist and be fetchable")
+			}).Should(Succeed())
 			afterReconcileClusterRoleUid := afterReconcileClusterRole.GetUID()
 
 			afterReconcileClusterRB := &rbacv1.ClusterRoleBinding{}
 			Eventually(func() error {
 				return k8sClient.Get(ctx, client.ObjectKey{Name: clusterRoleBindingName}, afterReconcileClusterRB)
-			}).Should(Succeed(), "ClusterRoleBinding should exist and be fetchable")
+			}).Should(Succeed())
 			afterReconcileClusterRBUid := afterReconcileClusterRB.GetUID()
 
 			Expect(afterReconcileClusterRoleUid).To(Equal(initialClusterRoleUid))

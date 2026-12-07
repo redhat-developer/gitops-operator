@@ -18,10 +18,10 @@ package sequential
 import (
 	"context"
 
-	argov1beta1api "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
-	argocdFixture "github.com/argoproj-labs/gitops-operator/argocd-operator/tests/ginkgo/fixture/argocd"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
+	argocdFixture "github.com/redhat-developer/gitops-operator/argocd-operator/tests/ginkgo/fixture/argocd"
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
@@ -30,7 +30,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
+var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 	Context("1-125_validate_role_ownership", func() {
 
@@ -187,9 +187,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			afterReconcileServerRBUid := afterReconcileServerCRB.GetUID()
 
 			By("comparing the UID to ensure that the ClusterRole and ClusterRoleBinding are not recreated")
-			Expect(initialControllerUid).To(Equal(afterReconcileControllerUid), "the ClusterRole was recreated")
-			Expect(initialApplicationSetControllerUid).To(Equal(afterReconcileApplicationSetControllerUid), "the ClusterRole was recreated")
-			Expect(initialServerUid).To(Equal(afterReconcileServerUid), "the ClusterRole was recreated")
+			Expect(initialControllerUid).To(Equal(afterReconcileControllerUid))
+			Expect(initialApplicationSetControllerUid).To(Equal(afterReconcileApplicationSetControllerUid))
+			Expect(initialServerUid).To(Equal(afterReconcileServerUid))
 
 			Expect(initialControllerRoleBindingUid).To(Equal(afterReconcileControllerRBUid))
 			Expect(initialApplicationSetControllerRoleBindingUid).To(Equal(afterReconcileApplicationSetControllerRBUid))

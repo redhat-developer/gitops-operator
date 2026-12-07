@@ -30,7 +30,7 @@ import (
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	argov1beta1api "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
+	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
 	agentFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/agent"
 	argocdFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/argocd"
@@ -282,19 +282,19 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verify that deployment is in Ready state")
 
-			Eventually(principalDeployment, "120s", "5s").Should(deploymentFixture.HaveReadyReplicas(1), "Principal deployment should become ready")
+			Eventually(principalDeployment, "120s", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
 
 			By("Fetch Uid of clusterrole and clusterrolebinding")
 			clusterRole = &rbacv1.ClusterRole{}
 			Eventually(func() error {
 				return k8sClient.Get(ctx, client.ObjectKey{Name: clusterRoleName}, clusterRole)
-			}).Should(Succeed(), "ClusterRole should exist")
+			}).Should(Succeed())
 			initialClusterRoleUid := clusterRole.GetUID()
 
 			clusterRoleBinding = &rbacv1.ClusterRoleBinding{}
 			Eventually(func() error {
 				return k8sClient.Get(ctx, client.ObjectKey{Name: clusterRoleBindingName}, clusterRoleBinding)
-			}).Should(Succeed(), "ClusterRoleBinding should exist")
+			}).Should(Succeed())
 			initialClusterRoleBindingUid := clusterRoleBinding.GetUID()
 
 			By("Create namespace-scoped ArgoCD instance namespace")
@@ -326,13 +326,13 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			afterReconcileClusterRole := &rbacv1.ClusterRole{}
 			Eventually(func() error {
 				return k8sClient.Get(ctx, client.ObjectKey{Name: clusterRoleName}, afterReconcileClusterRole)
-			}).Should(Succeed(), "ClusterRole should exist and be fetchable")
+			}).Should(Succeed())
 			afterReconcileClusterRoleUid := afterReconcileClusterRole.GetUID()
 
 			afterReconcileClusterRB := &rbacv1.ClusterRoleBinding{}
 			Eventually(func() error {
 				return k8sClient.Get(ctx, client.ObjectKey{Name: clusterRoleBindingName}, afterReconcileClusterRB)
-			}).Should(Succeed(), "ClusterRoleBinding should exist and be fetchable")
+			}).Should(Succeed())
 			afterReconcileClusterRBUid := afterReconcileClusterRB.GetUID()
 
 			By("Verifying UID of ClusterRole and ClusterRoleBinding to ensure they are not deleted by namespaced scoped resources")

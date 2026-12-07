@@ -18,10 +18,10 @@ package sequential
 import (
 	"context"
 
-	argov1beta1api "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
-	argocdFixture "github.com/argoproj-labs/gitops-operator/argocd-operator/tests/ginkgo/fixture/argocd"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
+	argocdFixture "github.com/redhat-developer/gitops-operator/argocd-operator/tests/ginkgo/fixture/argocd"
 
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
 	deplFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/deployment"
@@ -34,7 +34,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
+var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 	Context("1-125_validate_image_updater_role_ownership", func() {
 
@@ -90,20 +90,20 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying image updater workload has started argocd-image-updater-controller")
 			depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "image-updater-argocd-image-updater-controller", Namespace: "image-updater"}}
-			Eventually(depl, "2m", "5s").Should(k8sFixture.ExistByName(), "Deployment image-updater-argocd-image-updater-controller did not exist within timeout")
-			Eventually(depl, "2m", "5s").Should(deplFixture.HaveReplicas(1), "Deployment image-updater-argocd-image-updater-controller did not have correct replicas within timeout")
-			Eventually(depl, "3m", "5s").Should(deplFixture.HaveReadyReplicas(1), "Deployment image-updater-argocd-image-updater-controller was not ready within timeout")
+			Eventually(depl, "2m", "5s").Should(k8sFixture.ExistByName())
+			Eventually(depl, "2m", "5s").Should(deplFixture.HaveReplicas(1))
+			Eventually(depl, "3m", "5s").Should(deplFixture.HaveReadyReplicas(1))
 
 			By("Verify ClusterRole and ClusterRoleBinding for ArgoCD Image Updater Controller")
 			clusterRole := &rbacv1.ClusterRole{}
 			Eventually(func() error {
 				return k8sClient.Get(ctx, client.ObjectKey{Name: imageUpdaterControllerClusterRoleName}, clusterRole)
-			}).Should(Succeed(), "ClusterRole should exist and be fetchable")
+			}).Should(Succeed())
 
 			clusterRoleBinding := &rbacv1.ClusterRoleBinding{}
 			Eventually(func() error {
 				return k8sClient.Get(ctx, client.ObjectKey{Name: imageUpdaterControllerClusterRoleBindingName}, clusterRoleBinding)
-			}).Should(Succeed(), "ClusterRoleBinding should exist and be fetchable")
+			}).Should(Succeed())
 			initialClusterRoleUid := clusterRole.GetUID()
 			initialClusterRoleBindingUid := clusterRoleBinding.GetUID()
 
@@ -137,18 +137,18 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			afterReconcileClusterRole := &rbacv1.ClusterRole{}
 			Eventually(func() error {
 				return k8sClient.Get(ctx, client.ObjectKey{Name: imageUpdaterControllerClusterRoleName}, afterReconcileClusterRole)
-			}).Should(Succeed(), "ClusterRole should exist and be fetchable")
+			}).Should(Succeed())
 			afterReconcileClusterRoleUid := afterReconcileClusterRole.GetUID()
 
 			afterReconcileClusterRB := &rbacv1.ClusterRoleBinding{}
 			Eventually(func() error {
 				return k8sClient.Get(ctx, client.ObjectKey{Name: imageUpdaterControllerClusterRoleBindingName}, afterReconcileClusterRB)
-			}).Should(Succeed(), "ClusterRoleBinding should exist and be fetchable")
+			}).Should(Succeed())
 
 			afterReconcileClusterRBUid := afterReconcileClusterRB.GetUID()
 
-			Expect(afterReconcileClusterRoleUid).To(Equal(initialClusterRoleUid), "ClusterRole UID should remain the same after creating namespace-scoped ArgoCD instance")
-			Expect(afterReconcileClusterRBUid).To(Equal(initialClusterRoleBindingUid), "ClusterRoleBinding UID should remain the same after creating namespace-scoped ArgoCD instance")
+			Expect(afterReconcileClusterRoleUid).To(Equal(initialClusterRoleUid))
+			Expect(afterReconcileClusterRBUid).To(Equal(initialClusterRoleBindingUid))
 		})
 	})
 })
