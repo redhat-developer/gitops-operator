@@ -11136,6 +11136,13 @@ spec:
               statusBadgeEnabled:
                 description: StatusBadgeEnabled toggles application status badge feature.
                 type: boolean
+              statusBadgeRootUrl:
+                description: |-
+                  StatusBadgeRootUrl overrides the Argo CD hostname root URL for both the project and the application status badges.
+                  Here is an example of the application status badge for the app `myapp` to see what is replaced.
+                     <statusbadge.url>api/badge?name=myapp&revision=true
+                  Provide custom URL to override. You must include the trailing forward slash.
+                type: string
               tls:
                 description: TLS defines the TLS options for ArgoCD.
                 properties:
@@ -38676,6 +38683,13 @@ spec:
               statusBadgeEnabled:
                 description: StatusBadgeEnabled toggles application status badge feature.
                 type: boolean
+              statusBadgeRootUrl:
+                description: |-
+                  StatusBadgeRootUrl overrides the Argo CD hostname root URL for both the project and the application status badges.
+                  Here is an example of the application status badge for the app `myapp` to see what is replaced.
+                     <statusbadge.url>api/badge?name=myapp&revision=true
+                  Provide custom URL to override. You must include the trailing forward slash.
+                type: string
               tls:
                 description: TLS defines the TLS options for ArgoCD.
                 properties:
