@@ -3,6 +3,7 @@ package argocd
 import (
 	"context"
 	b64 "encoding/base64"
+	"fmt"
 	"os"
 	"reflect"
 	"strings"
@@ -11,6 +12,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
 	argoproj "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
@@ -18,10 +21,15 @@ import (
 	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
 
 	corev1 "k8s.io/api/core/v1"
+	rbacv1 "k8s.io/api/rbac/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
 	testclient "k8s.io/client-go/kubernetes/fake"
+	k8stesting "k8s.io/client-go/testing"
 )
 
 const (
@@ -869,7 +877,7 @@ func TestDeleteRBACsForNamespace(t *testing.T) {
 	assert.NoError(t, err)
 
 	// run deleteRBACsForNamespace
-	assert.NoError(t, deleteRBACsForNamespace(testNameSpace, testClient))
+	assert.NoError(t, deleteRBACsForNamespace(testNameSpace, testClient, a))
 
 	// role with the label should be deleted
 	_, err = testClient.RbacV1().Roles(testNameSpace).Get(context.TODO(), role.Name, metav1.GetOptions{})
@@ -2070,4 +2078,1058 @@ func TestGetRepoServerAddressWithCustomDomain(t *testing.T) {
 			assert.Equal(t, tt.expectedAddr, result)
 		})
 	}
+}
+
+func TestHandleArgoCDNamespaceManagementUpdate_PreservesUnrelatedRBAC(t *testing.T) {
+	tenantArgoOld := &argoproj.ArgoCD{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "tenant-argocd",
+			Namespace: "tenant",
+		},
+		Spec: argoproj.ArgoCDSpec{
+			NamespaceManagement: []argoproj.ManagedNamespaces{
+				{Name: "victim", AllowManagedBy: true},
+			},
+		},
+	}
+	tenantArgoNew := &argoproj.ArgoCD{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "tenant-argocd",
+			Namespace: "tenant",
+		},
+		Spec: argoproj.ArgoCDSpec{
+			NamespaceManagement: []argoproj.ManagedNamespaces{},
+		},
+	}
+
+	tenantNSObj := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "tenant"}}
+	victimNSObj := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "victim"}}
+
+	resObjs := []client.Object{tenantArgoNew, tenantNSObj, victimNSObj}
+	subresObjs := []client.Object{tenantArgoNew, tenantNSObj, victimNSObj}
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme)
+	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, []runtime.Object{})
+	k8sClient := testclient.NewSimpleClientset()
+	r := makeTestReconciler(cl, sch, k8sClient)
+
+	// Create victim-argocd-role and victim-argocd-rolebinding (unrelated to tenant, must NOT be deleted)
+	victimRole := &rbacv1.Role{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "victim-argocd-role",
+			Namespace: "victim",
+			Labels: map[string]string{
+				"app.kubernetes.io/part-of": "argocd",
+			},
+		},
+		Rules: []rbacv1.PolicyRule{
+			{
+				APIGroups: []string{""},
+				Resources: []string{"pods"},
+				Verbs:     []string{"get", "list"},
+			},
+		},
+	}
+	_, err := k8sClient.RbacV1().Roles("victim").Create(context.TODO(), victimRole, metav1.CreateOptions{})
+	assert.NoError(t, err)
+
+	victimRB := &rbacv1.RoleBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "victim-argocd-rolebinding",
+			Namespace: "victim",
+			Labels: map[string]string{
+				"app.kubernetes.io/part-of": "argocd",
+			},
+		},
+		Subjects: []rbacv1.Subject{
+			{
+				Kind:      "ServiceAccount",
+				Name:      "default",
+				Namespace: "victim",
+			},
+		},
+		RoleRef: rbacv1.RoleRef{
+			APIGroup: "rbac.authorization.k8s.io",
+			Kind:     "Role",
+			Name:     "victim-argocd-role",
+		},
+	}
+	_, err = k8sClient.RbacV1().RoleBindings("victim").Create(context.TODO(), victimRB, metav1.CreateOptions{})
+	assert.NoError(t, err)
+
+	// Create tenant-owned Role and RoleBinding in victim namespace (belonging to tenant-argocd, SHOULD be deleted)
+	tenantRole := &rbacv1.Role{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "tenant-argocd-application-controller",
+			Namespace: "victim",
+			Labels: map[string]string{
+				"app.kubernetes.io/part-of":    "argocd",
+				"app.kubernetes.io/managed-by": "tenant-argocd",
+			},
+			Annotations: map[string]string{
+				"argocds.argoproj.io/name":      "tenant-argocd",
+				"argocds.argoproj.io/namespace": "tenant",
+			},
+		},
+	}
+	_, err = k8sClient.RbacV1().Roles("victim").Create(context.TODO(), tenantRole, metav1.CreateOptions{})
+	assert.NoError(t, err)
+
+	tenantRB := &rbacv1.RoleBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "tenant-argocd-application-controller",
+			Namespace: "victim",
+			Labels: map[string]string{
+				"app.kubernetes.io/part-of":    "argocd",
+				"app.kubernetes.io/managed-by": "tenant-argocd",
+			},
+			Annotations: map[string]string{
+				"argocds.argoproj.io/name":      "tenant-argocd",
+				"argocds.argoproj.io/namespace": "tenant",
+			},
+		},
+		Subjects: []rbacv1.Subject{
+			{
+				Kind:      "ServiceAccount",
+				Name:      "tenant-argocd-argocd-application-controller",
+				Namespace: "tenant",
+			},
+		},
+		RoleRef: rbacv1.RoleRef{
+			APIGroup: "rbac.authorization.k8s.io",
+			Kind:     "Role",
+			Name:     "tenant-argocd-application-controller",
+		},
+	}
+	_, err = k8sClient.RbacV1().RoleBindings("victim").Create(context.TODO(), tenantRB, metav1.CreateOptions{})
+	assert.NoError(t, err)
+
+	// Create an unrelated unbound Role named "tenant-argocd-readers" (has cr.Name prefix, labeled part-of: argocd,
+	// but without managed-by label / ownership annotations). It must NOT be deleted based on name prefix alone!
+	unrelatedPrefixedRole := &rbacv1.Role{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "tenant-argocd-readers",
+			Namespace: "victim",
+			Labels: map[string]string{
+				"app.kubernetes.io/part-of": "argocd",
+			},
+		},
+	}
+	_, err = k8sClient.RbacV1().Roles("victim").Create(context.TODO(), unrelatedPrefixedRole, metav1.CreateOptions{})
+	assert.NoError(t, err)
+
+	// Create legacy tenant Role (has managed-by and part-of labels, but NO annotations)
+	// and a tenant RoleBinding referencing it. It SHOULD be cleaned up!
+	tenantLegacyRole := &rbacv1.Role{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "tenant-legacy-role",
+			Namespace: "victim",
+			Labels: map[string]string{
+				"app.kubernetes.io/part-of":    "argocd",
+				"app.kubernetes.io/managed-by": "tenant-argocd",
+			},
+		},
+	}
+	_, err = k8sClient.RbacV1().Roles("victim").Create(context.TODO(), tenantLegacyRole, metav1.CreateOptions{})
+	assert.NoError(t, err)
+
+	tenantLegacyRB := &rbacv1.RoleBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "tenant-legacy-rolebinding",
+			Namespace: "victim",
+			Labels: map[string]string{
+				"app.kubernetes.io/part-of":    "argocd",
+				"app.kubernetes.io/managed-by": "tenant-argocd",
+			},
+		},
+		Subjects: []rbacv1.Subject{
+			{
+				Kind:      "ServiceAccount",
+				Name:      "tenant-argocd-argocd-application-controller",
+				Namespace: "tenant",
+			},
+		},
+		RoleRef: rbacv1.RoleRef{
+			APIGroup: "rbac.authorization.k8s.io",
+			Kind:     "Role",
+			Name:     "tenant-legacy-role",
+		},
+	}
+	_, err = k8sClient.RbacV1().RoleBindings("victim").Create(context.TODO(), tenantLegacyRB, metav1.CreateOptions{})
+	assert.NoError(t, err)
+
+	// Create tenant Role that is also referenced by an unlabeled user RoleBinding.
+	// It should NOT be deleted because an unlabeled RoleBinding still references it!
+	tenantRoleWithUserBinding := &rbacv1.Role{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "tenant-bound-by-user-role",
+			Namespace: "victim",
+			Labels: map[string]string{
+				"app.kubernetes.io/part-of":    "argocd",
+				"app.kubernetes.io/managed-by": "tenant-argocd",
+			},
+			Annotations: map[string]string{
+				"argocds.argoproj.io/name":      "tenant-argocd",
+				"argocds.argoproj.io/namespace": "tenant",
+			},
+		},
+	}
+	_, err = k8sClient.RbacV1().Roles("victim").Create(context.TODO(), tenantRoleWithUserBinding, metav1.CreateOptions{})
+	assert.NoError(t, err)
+
+	userUnlabeledRB := &rbacv1.RoleBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "user-unlabeled-rolebinding",
+			Namespace: "victim",
+		},
+		Subjects: []rbacv1.Subject{
+			{
+				Kind:      "User",
+				Name:      "alice",
+				Namespace: "victim",
+			},
+		},
+		RoleRef: rbacv1.RoleRef{
+			APIGroup: "rbac.authorization.k8s.io",
+			Kind:     "Role",
+			Name:     "tenant-bound-by-user-role",
+		},
+	}
+	_, err = k8sClient.RbacV1().RoleBindings("victim").Create(context.TODO(), userUnlabeledRB, metav1.CreateOptions{})
+	assert.NoError(t, err)
+
+	// Create a shared Role (labeled with part-of: argocd, but not owned by tenant-argocd)
+	// and a tenant RoleBinding referencing it. The tenant RoleBinding should be deleted on cleanup,
+	// but the shared Role must NOT be deleted.
+	sharedRole := &rbacv1.Role{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "shared-argocd-role",
+			Namespace: "victim",
+			Labels: map[string]string{
+				"app.kubernetes.io/part-of": "argocd",
+			},
+		},
+	}
+	_, err = k8sClient.RbacV1().Roles("victim").Create(context.TODO(), sharedRole, metav1.CreateOptions{})
+	assert.NoError(t, err)
+
+	tenantSharedRB := &rbacv1.RoleBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "tenant-argocd-shared-binding",
+			Namespace: "victim",
+			Labels: map[string]string{
+				"app.kubernetes.io/part-of":    "argocd",
+				"app.kubernetes.io/managed-by": "tenant-argocd",
+			},
+		},
+		Subjects: []rbacv1.Subject{
+			{
+				Kind:      "ServiceAccount",
+				Name:      "tenant-argocd-argocd-application-controller",
+				Namespace: "tenant",
+			},
+		},
+		RoleRef: rbacv1.RoleRef{
+			APIGroup: "rbac.authorization.k8s.io",
+			Kind:     "Role",
+			Name:     "shared-argocd-role",
+		},
+	}
+	_, err = k8sClient.RbacV1().RoleBindings("victim").Create(context.TODO(), tenantSharedRB, metav1.CreateOptions{})
+	assert.NoError(t, err)
+
+	// Trigger handleArgoCDNamespaceManagementUpdate
+	changed := r.handleArgoCDNamespaceManagementUpdate(tenantArgoNew, tenantArgoOld, k8sClient)
+	assert.True(t, changed)
+
+	// Check that victim role and rolebinding survived!
+	_, err = k8sClient.RbacV1().Roles("victim").Get(context.TODO(), "victim-argocd-role", metav1.GetOptions{})
+	assert.NoError(t, err, "victim-argocd-role should NOT be deleted!")
+
+	_, err = k8sClient.RbacV1().RoleBindings("victim").Get(context.TODO(), "victim-argocd-rolebinding", metav1.GetOptions{})
+	assert.NoError(t, err, "victim-argocd-rolebinding should NOT be deleted!")
+
+	// Check that unrelated role with matching name prefix survived!
+	_, err = k8sClient.RbacV1().Roles("victim").Get(context.TODO(), "tenant-argocd-readers", metav1.GetOptions{})
+	assert.NoError(t, err, "tenant-argocd-readers should NOT be deleted based on name prefix alone!")
+
+	// Check that shared role survived even though tenant's binding referenced it!
+	_, err = k8sClient.RbacV1().Roles("victim").Get(context.TODO(), "shared-argocd-role", metav1.GetOptions{})
+	assert.NoError(t, err, "shared-argocd-role should NOT be deleted even though tenant binding referenced it!")
+
+	_, err = k8sClient.RbacV1().RoleBindings("victim").Get(context.TODO(), "tenant-argocd-shared-binding", metav1.GetOptions{})
+	assert.ErrorContains(t, err, "not found")
+
+	// Check that tenant-owned role and rolebinding were cleaned up!
+	_, err = k8sClient.RbacV1().Roles("victim").Get(context.TODO(), "tenant-argocd-application-controller", metav1.GetOptions{})
+	assert.ErrorContains(t, err, "not found")
+
+	_, err = k8sClient.RbacV1().RoleBindings("victim").Get(context.TODO(), "tenant-argocd-application-controller", metav1.GetOptions{})
+	assert.ErrorContains(t, err, "not found")
+
+	// Check that legacy role and rolebinding were cleaned up!
+	_, err = k8sClient.RbacV1().Roles("victim").Get(context.TODO(), "tenant-legacy-role", metav1.GetOptions{})
+	assert.ErrorContains(t, err, "not found")
+
+	_, err = k8sClient.RbacV1().RoleBindings("victim").Get(context.TODO(), "tenant-legacy-rolebinding", metav1.GetOptions{})
+	assert.ErrorContains(t, err, "not found")
+
+	// Check that tenant role bound by unlabeled user binding was KEPT!
+	_, err = k8sClient.RbacV1().Roles("victim").Get(context.TODO(), "tenant-bound-by-user-role", metav1.GetOptions{})
+	assert.NoError(t, err, "tenant-bound-by-user-role must NOT be deleted because user binding still references it!")
+}
+
+func TestHandleArgoCDNamespaceManagementUpdate_SameNameDifferentNamespaces(t *testing.T) {
+	tenantNSObj := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "tenant-ns"}}
+	managedNSObj := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "managed-target"}}
+
+	// Instance 1: victim-ns/argocd
+	// Instance 2: tenant-ns/argocd
+	// Both named "argocd", but in different namespaces!
+	tenantArgoOld := &argoproj.ArgoCD{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "argocd",
+			Namespace: "tenant-ns",
+		},
+		Spec: argoproj.ArgoCDSpec{
+			NamespaceManagement: []argoproj.ManagedNamespaces{
+				{Name: "managed-target"},
+			},
+		},
+	}
+	tenantArgoNew := &argoproj.ArgoCD{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "argocd",
+			Namespace: "tenant-ns",
+		},
+		Spec: argoproj.ArgoCDSpec{
+			NamespaceManagement: []argoproj.ManagedNamespaces{},
+		},
+	}
+
+	resObjs := []client.Object{tenantArgoNew, tenantNSObj, managedNSObj}
+	subresObjs := []client.Object{tenantArgoNew, tenantNSObj, managedNSObj}
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme)
+	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, []runtime.Object{})
+	k8sClient := testclient.NewSimpleClientset()
+	r := makeTestReconciler(cl, sch, k8sClient)
+
+	// In "managed-target", victim-ns/argocd has created a Role and RoleBinding with managed-by=argocd
+	victimRole := &rbacv1.Role{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "argocd-application-controller",
+			Namespace: "managed-target",
+			Labels: map[string]string{
+				"app.kubernetes.io/part-of":    "argocd",
+				"app.kubernetes.io/managed-by": "argocd",
+			},
+			Annotations: map[string]string{
+				"argocds.argoproj.io/name":      "argocd",
+				"argocds.argoproj.io/namespace": "victim-ns",
+			},
+		},
+	}
+	_, err := k8sClient.RbacV1().Roles("managed-target").Create(context.TODO(), victimRole, metav1.CreateOptions{})
+	assert.NoError(t, err)
+
+	victimRB := &rbacv1.RoleBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "argocd-application-controller",
+			Namespace: "managed-target",
+			Labels: map[string]string{
+				"app.kubernetes.io/part-of":    "argocd",
+				"app.kubernetes.io/managed-by": "argocd",
+			},
+			Annotations: map[string]string{
+				"argocds.argoproj.io/name":      "argocd",
+				"argocds.argoproj.io/namespace": "victim-ns",
+			},
+		},
+		Subjects: []rbacv1.Subject{
+			{
+				Kind:      "ServiceAccount",
+				Name:      "argocd-application-controller",
+				Namespace: "victim-ns",
+			},
+		},
+		RoleRef: rbacv1.RoleRef{
+			APIGroup: "rbac.authorization.k8s.io",
+			Kind:     "Role",
+			Name:     "argocd-application-controller",
+		},
+	}
+	_, err = k8sClient.RbacV1().RoleBindings("managed-target").Create(context.TODO(), victimRB, metav1.CreateOptions{})
+	assert.NoError(t, err)
+
+	// In "managed-target", tenant-ns/argocd has created a Role and RoleBinding with managed-by=argocd
+	tenantRole := &rbacv1.Role{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "argocd-server",
+			Namespace: "managed-target",
+			Labels: map[string]string{
+				"app.kubernetes.io/part-of":    "argocd",
+				"app.kubernetes.io/managed-by": "argocd",
+			},
+			Annotations: map[string]string{
+				"argocds.argoproj.io/name":      "argocd",
+				"argocds.argoproj.io/namespace": "tenant-ns",
+			},
+		},
+	}
+	_, err = k8sClient.RbacV1().Roles("managed-target").Create(context.TODO(), tenantRole, metav1.CreateOptions{})
+	assert.NoError(t, err)
+
+	tenantRB := &rbacv1.RoleBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "argocd-server",
+			Namespace: "managed-target",
+			Labels: map[string]string{
+				"app.kubernetes.io/part-of":    "argocd",
+				"app.kubernetes.io/managed-by": "argocd",
+			},
+			Annotations: map[string]string{
+				"argocds.argoproj.io/name":      "argocd",
+				"argocds.argoproj.io/namespace": "tenant-ns",
+			},
+		},
+		Subjects: []rbacv1.Subject{
+			{
+				Kind:      "ServiceAccount",
+				Name:      "argocd-server",
+				Namespace: "tenant-ns",
+			},
+		},
+		RoleRef: rbacv1.RoleRef{
+			APIGroup: "rbac.authorization.k8s.io",
+			Kind:     "Role",
+			Name:     "argocd-server",
+		},
+	}
+	_, err = k8sClient.RbacV1().RoleBindings("managed-target").Create(context.TODO(), tenantRB, metav1.CreateOptions{})
+	assert.NoError(t, err)
+
+	// Now tenant-ns/argocd removes managed-target from its managed namespaces
+	changed := r.handleArgoCDNamespaceManagementUpdate(tenantArgoNew, tenantArgoOld, k8sClient)
+	assert.True(t, changed)
+
+	// victim-ns/argocd RBAC MUST survive despite having managed-by=argocd!
+	_, err = k8sClient.RbacV1().Roles("managed-target").Get(context.TODO(), "argocd-application-controller", metav1.GetOptions{})
+	assert.NoError(t, err, "victim-ns/argocd role must NOT be deleted!")
+
+	_, err = k8sClient.RbacV1().RoleBindings("managed-target").Get(context.TODO(), "argocd-application-controller", metav1.GetOptions{})
+	assert.NoError(t, err, "victim-ns/argocd rolebinding must NOT be deleted!")
+
+	// tenant-ns/argocd RBAC must be deleted
+	_, err = k8sClient.RbacV1().Roles("managed-target").Get(context.TODO(), "argocd-server", metav1.GetOptions{})
+	assert.ErrorContains(t, err, "not found")
+
+	_, err = k8sClient.RbacV1().RoleBindings("managed-target").Get(context.TODO(), "argocd-server", metav1.GetOptions{})
+	assert.ErrorContains(t, err, "not found")
+}
+
+// addDeletePreconditionReactor makes the fake clientset honour delete preconditions, which it
+// otherwise ignores: a real API server rejects the delete with a Conflict when the stored object's
+// UID or resource version differs from the precondition.
+func addDeletePreconditionReactor(t *testing.T, clientset *testclient.Clientset, resource string) {
+	t.Helper()
+	clientset.PrependReactor("delete", resource, func(action k8stesting.Action) (bool, runtime.Object, error) {
+		del, ok := action.(k8stesting.DeleteActionImpl)
+		if !ok || del.DeleteOptions.Preconditions == nil {
+			return false, nil, nil
+		}
+		preconditions := del.DeleteOptions.Preconditions
+		stored, err := clientset.Tracker().Get(action.GetResource(), action.GetNamespace(), del.Name)
+		if err != nil {
+			// Let the default reactor report NotFound.
+			return false, nil, nil
+		}
+		accessor, err := meta.Accessor(stored)
+		if err != nil {
+			t.Fatalf("unexpected object in tracker for %s/%s: %v", action.GetNamespace(), del.Name, err)
+		}
+		conflict := func(format string, args ...interface{}) (bool, runtime.Object, error) {
+			return true, nil, apierrors.NewConflict(action.GetResource().GroupResource(), del.Name, fmt.Errorf(format, args...))
+		}
+		if preconditions.UID != nil && accessor.GetUID() != *preconditions.UID {
+			return conflict("UID in precondition: %s, UID in object meta: %s", *preconditions.UID, accessor.GetUID())
+		}
+		if preconditions.ResourceVersion != nil && accessor.GetResourceVersion() != *preconditions.ResourceVersion {
+			return conflict("resource version in precondition: %s, resource version in object meta: %s",
+				*preconditions.ResourceVersion, accessor.GetResourceVersion())
+		}
+		return false, nil, nil
+	})
+}
+
+// replaceRoleBindingOnDelete simulates another controller replacing a RoleBinding (same name and
+// RoleRef, new UID) just before our delete lands, for the first `times` attempts.
+// Must be registered after addDeletePreconditionReactor, so that it runs before it.
+func replaceRoleBindingOnDelete(t *testing.T, clientset *testclient.Clientset, name string, times int, mutate func(*rbacv1.RoleBinding)) {
+	t.Helper()
+	replacements := 0
+	clientset.PrependReactor("delete", "rolebindings", func(action k8stesting.Action) (bool, runtime.Object, error) {
+		del, ok := action.(k8stesting.DeleteActionImpl)
+		if !ok || del.Name != name || replacements >= times {
+			return false, nil, nil
+		}
+		// Go through the tracker rather than the clientset: a reactor runs while the fake holds its
+		// own lock, so calling back into the clientset from here deadlocks.
+		stored, err := clientset.Tracker().Get(action.GetResource(), action.GetNamespace(), name)
+		if err != nil {
+			t.Fatalf("failed to read role binding %s to replace it: %v", name, err)
+		}
+		storedRB, ok := stored.(*rbacv1.RoleBinding)
+		if !ok {
+			t.Fatalf("unexpected object type in tracker for role binding %s: %T", name, stored)
+		}
+		replacements++
+		replacement := storedRB.DeepCopy()
+		replacement.UID = types.UID(fmt.Sprintf("%s-replacement-%d", name, replacements))
+		if mutate != nil {
+			mutate(replacement)
+		}
+		if err := clientset.Tracker().Update(action.GetResource(), replacement, action.GetNamespace()); err != nil {
+			t.Fatalf("failed to replace role binding %s: %v", name, err)
+		}
+		return false, nil, nil
+	})
+}
+
+// newOwnedRBACForTest returns a Role plus a RoleBinding referencing it, both labelled and annotated
+// as belonging to the given ArgoCD instance.
+func newOwnedRBACForTest(cr *argoproj.ArgoCD, targetNS, name string) (*rbacv1.Role, *rbacv1.RoleBinding) {
+	ownershipLabels := map[string]string{
+		common.ArgoCDKeyPartOf:    common.ArgoCDAppName,
+		common.ArgoCDKeyManagedBy: cr.Name,
+	}
+	ownershipAnnotations := map[string]string{
+		common.AnnotationName:      cr.Name,
+		common.AnnotationNamespace: cr.Namespace,
+	}
+
+	role := &rbacv1.Role{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:        name,
+			Namespace:   targetNS,
+			UID:         types.UID(name + "-role-uid"),
+			Labels:      ownershipLabels,
+			Annotations: ownershipAnnotations,
+		},
+		Rules: []rbacv1.PolicyRule{{APIGroups: []string{""}, Resources: []string{"pods"}, Verbs: []string{"get", "list"}}},
+	}
+
+	roleBinding := &rbacv1.RoleBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:        name,
+			Namespace:   targetNS,
+			UID:         types.UID(name + "-rolebinding-uid"),
+			Labels:      ownershipLabels,
+			Annotations: ownershipAnnotations,
+		},
+		Subjects: []rbacv1.Subject{{
+			Kind:      rbacv1.ServiceAccountKind,
+			Name:      cr.Name + "-argocd-application-controller",
+			Namespace: cr.Namespace,
+		}},
+		RoleRef: rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: name},
+	}
+
+	return role, roleBinding
+}
+
+// TestDeleteRBACsForNamespaceRoleBindingDeleteConflict asserts that a delete conflict is not
+// mistaken for a deletion: the replacement binding may still need the Role.
+func TestDeleteRBACsForNamespaceRoleBindingDeleteConflict(t *testing.T) {
+	const targetNS = "victim"
+	const rbacName = "tenant-argocd-application-controller"
+
+	cr := &argoproj.ArgoCD{ObjectMeta: metav1.ObjectMeta{Name: "tenant-argocd", Namespace: "tenant"}}
+
+	setup := func(t *testing.T) *testclient.Clientset {
+		t.Helper()
+		role, roleBinding := newOwnedRBACForTest(cr, targetNS, rbacName)
+		k8sClient := testclient.NewSimpleClientset(role, roleBinding)
+		addDeletePreconditionReactor(t, k8sClient, "rolebindings")
+		addDeletePreconditionReactor(t, k8sClient, "roles")
+		return k8sClient
+	}
+
+	t.Run("replacement that is not owned by the instance keeps its Role", func(t *testing.T) {
+		k8sClient := setup(t)
+		// The replacement keeps the same RoleRef but now belongs to a different instance, so cleanup
+		// must leave both the replacement and the Role it grants in place.
+		replaceRoleBindingOnDelete(t, k8sClient, rbacName, 1, func(rb *rbacv1.RoleBinding) {
+			rb.Labels[common.ArgoCDKeyManagedBy] = "other-argocd"
+			rb.Annotations[common.AnnotationName] = "other-argocd"
+			rb.Annotations[common.AnnotationNamespace] = "other"
+			rb.Subjects = []rbacv1.Subject{{
+				Kind:      rbacv1.ServiceAccountKind,
+				Name:      "other-argocd-argocd-application-controller",
+				Namespace: "other",
+			}}
+		})
+
+		assert.NoError(t, deleteRBACsForNamespace(targetNS, k8sClient, cr))
+
+		// The Role must survive: the replacement binding still grants it.
+		_, err := k8sClient.RbacV1().Roles(targetNS).Get(context.TODO(), rbacName, metav1.GetOptions{})
+		assert.NoError(t, err)
+
+		rb, err := k8sClient.RbacV1().RoleBindings(targetNS).Get(context.TODO(), rbacName, metav1.GetOptions{})
+		assert.NoError(t, err)
+		assert.Equal(t, "other-argocd", rb.Labels[common.ArgoCDKeyManagedBy])
+	})
+
+	t.Run("replacement that is still owned by the instance is cleaned up on retry", func(t *testing.T) {
+		k8sClient := setup(t)
+		// The replacement is indistinguishable from the original apart from its UID, so the retry
+		// deletes it and the Role becomes an orphan that cleanup can remove.
+		replaceRoleBindingOnDelete(t, k8sClient, rbacName, 1, nil)
+
+		assert.NoError(t, deleteRBACsForNamespace(targetNS, k8sClient, cr))
+
+		_, err := k8sClient.RbacV1().RoleBindings(targetNS).Get(context.TODO(), rbacName, metav1.GetOptions{})
+		assert.ErrorContains(t, err, "not found")
+
+		_, err = k8sClient.RbacV1().Roles(targetNS).Get(context.TODO(), rbacName, metav1.GetOptions{})
+		assert.ErrorContains(t, err, "not found")
+	})
+
+	t.Run("repeated replacement returns an error and never deletes the Role", func(t *testing.T) {
+		k8sClient := setup(t)
+		replaceRoleBindingOnDelete(t, k8sClient, rbacName, rbacCleanupMaxAttempts+1, nil)
+
+		err := deleteRBACsForNamespace(targetNS, k8sClient, cr)
+		assert.ErrorContains(t, err, "resources kept changing")
+
+		_, err = k8sClient.RbacV1().Roles(targetNS).Get(context.TODO(), rbacName, metav1.GetOptions{})
+		assert.NoError(t, err)
+
+		_, err = k8sClient.RbacV1().RoleBindings(targetNS).Get(context.TODO(), rbacName, metav1.GetOptions{})
+		assert.NoError(t, err)
+	})
+
+	t.Run("role binding that is already gone does not protect its Role", func(t *testing.T) {
+		k8sClient := setup(t)
+		// Delete the binding behind cleanup's back, after it has been listed: the delete call then
+		// returns NotFound, which - unlike a conflict - leaves nothing that needs the Role.
+		k8sClient.PrependReactor("delete", "rolebindings", func(action k8stesting.Action) (bool, runtime.Object, error) {
+			del, ok := action.(k8stesting.DeleteActionImpl)
+			if !ok || del.Name != rbacName {
+				return false, nil, nil
+			}
+			return true, nil, apierrors.NewNotFound(action.GetResource().GroupResource(), del.Name)
+		})
+
+		assert.NoError(t, deleteRBACsForNamespace(targetNS, k8sClient, cr))
+
+		_, err := k8sClient.RbacV1().Roles(targetNS).Get(context.TODO(), rbacName, metav1.GetOptions{})
+		assert.ErrorContains(t, err, "not found")
+	})
+}
+
+// TestCleanupRBACsForNamespaceManagementOwnerLookupFails asserts that a failed owner lookup defers
+// the cleanup instead of falling back to a namespace-only identity, which would delete a legacy
+// RoleBinding on its subjects alone while skipping its Role.
+func TestCleanupRBACsForNamespaceManagementOwnerLookupFails(t *testing.T) {
+	const crNamespace = "tenant"
+	const targetNS = "managed-target"
+
+	cr := &argoproj.ArgoCD{ObjectMeta: metav1.ObjectMeta{Name: "tenant-argocd", Namespace: crNamespace}}
+
+	// A legacy grant: both objects carry only the part-of/managed-by labels, no ownership
+	// annotations, and the binding's subject is this instance's ServiceAccount.
+	legacyRole := &rbacv1.Role{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "tenant-legacy-role",
+			Namespace: targetNS,
+			UID:       "tenant-legacy-role-uid",
+			Labels: map[string]string{
+				common.ArgoCDKeyPartOf:    common.ArgoCDAppName,
+				common.ArgoCDKeyManagedBy: cr.Name,
+			},
+		},
+	}
+	legacyRB := &rbacv1.RoleBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "tenant-legacy-rolebinding",
+			Namespace: targetNS,
+			UID:       "tenant-legacy-rolebinding-uid",
+			Labels: map[string]string{
+				common.ArgoCDKeyPartOf:    common.ArgoCDAppName,
+				common.ArgoCDKeyManagedBy: cr.Name,
+			},
+		},
+		Subjects: []rbacv1.Subject{{
+			Kind:      rbacv1.ServiceAccountKind,
+			Name:      cr.Name + "-argocd-application-controller",
+			Namespace: crNamespace,
+		}},
+		RoleRef: rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: legacyRole.Name},
+	}
+
+	clusterSecret := argoutil.NewSecretWithSuffix(cr, "cluster")
+	clusterSecret.Labels = map[string]string{common.ArgoCDSecretTypeLabel: "cluster"}
+	clusterSecret.Data = map[string][]byte{
+		"server":     []byte(common.ArgoCDDefaultServer),
+		"namespaces": []byte(strings.Join([]string{targetNS, "other-namespace"}, ",")),
+	}
+
+	newK8sClient := func() *testclient.Clientset {
+		return testclient.NewSimpleClientset(legacyRole.DeepCopy(), legacyRB.DeepCopy(), clusterSecret.DeepCopy())
+	}
+
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme)
+
+	t.Run("owner lookup error leaves every resource untouched", func(t *testing.T) {
+		k8sClient := newK8sClient()
+		listErr := fmt.Errorf("etcdserver: request timed out")
+		cl := fake.NewClientBuilder().WithScheme(sch).WithObjects(cr.DeepCopy()).
+			WithInterceptorFuncs(interceptor.Funcs{
+				List: func(_ context.Context, _ client.WithWatch, list client.ObjectList, _ ...client.ListOption) error {
+					if _, ok := list.(*argoproj.ArgoCDList); ok {
+						return listErr
+					}
+					return fmt.Errorf("unexpected list call for %T", list)
+				},
+			}).Build()
+		r := makeTestReconciler(cl, sch, k8sClient)
+
+		err := r.cleanupRBACsForNamespaceManagement(crNamespace, targetNS, k8sClient)
+		assert.ErrorContains(t, err, "failed to list Argo CD instances")
+		assert.ErrorIs(t, err, listErr)
+
+		// Nothing may be deleted on the back of an unknown owner.
+		_, err = k8sClient.RbacV1().RoleBindings(targetNS).Get(context.TODO(), legacyRB.Name, metav1.GetOptions{})
+		assert.NoError(t, err)
+		_, err = k8sClient.RbacV1().Roles(targetNS).Get(context.TODO(), legacyRole.Name, metav1.GetOptions{})
+		assert.NoError(t, err)
+
+		// The cluster secret must still list the target namespace.
+		s, err := k8sClient.CoreV1().Secrets(crNamespace).Get(context.TODO(), clusterSecret.Name, metav1.GetOptions{})
+		assert.NoError(t, err)
+		assert.Equal(t, strings.Join([]string{targetNS, "other-namespace"}, ","), string(s.Data["namespaces"]))
+	})
+
+	t.Run("successful lookup cleans up the whole legacy grant", func(t *testing.T) {
+		k8sClient := newK8sClient()
+		cl := makeTestReconcilerClient(sch, []client.Object{cr.DeepCopy()}, nil, nil)
+		r := makeTestReconciler(cl, sch, k8sClient)
+
+		assert.NoError(t, r.cleanupRBACsForNamespaceManagement(crNamespace, targetNS, k8sClient))
+
+		// Both halves of the grant go, which is what the failed lookup could not achieve.
+		_, err := k8sClient.RbacV1().RoleBindings(targetNS).Get(context.TODO(), legacyRB.Name, metav1.GetOptions{})
+		assert.ErrorContains(t, err, "not found")
+		_, err = k8sClient.RbacV1().Roles(targetNS).Get(context.TODO(), legacyRole.Name, metav1.GetOptions{})
+		assert.ErrorContains(t, err, "not found")
+
+		s, err := k8sClient.CoreV1().Secrets(crNamespace).Get(context.TODO(), clusterSecret.Name, metav1.GetOptions{})
+		assert.NoError(t, err)
+		assert.Equal(t, "other-namespace", string(s.Data["namespaces"]))
+	})
+
+}
+
+// TestDeleteRBACsForNamespaceLegacyRoleSurvivesTransientFailure covers a legacy grant, whose Role
+// can only be attributed through the RoleBinding that references it. Deleting that binding destroys
+// the evidence, so a Role delete failing afterwards must not leave the Role unattributable.
+func TestDeleteRBACsForNamespaceLegacyRoleSurvivesTransientFailure(t *testing.T) {
+	const targetNS = "victim"
+
+	cr := &argoproj.ArgoCD{ObjectMeta: metav1.ObjectMeta{Name: "tenant-argocd", Namespace: "tenant"}}
+	legacyLabels := map[string]string{
+		common.ArgoCDKeyPartOf:    common.ArgoCDAppName,
+		common.ArgoCDKeyManagedBy: cr.Name,
+	}
+
+	// The legacy grant: labels only, no ownership annotations on either half.
+	legacyRole := &rbacv1.Role{
+		ObjectMeta: metav1.ObjectMeta{Name: "tenant-legacy-role", Namespace: targetNS, UID: "legacy-role-uid", Labels: legacyLabels},
+		Rules:      []rbacv1.PolicyRule{{APIGroups: []string{""}, Resources: []string{"pods"}, Verbs: []string{"get"}}},
+	}
+	legacyRB := &rbacv1.RoleBinding{
+		ObjectMeta: metav1.ObjectMeta{Name: "tenant-legacy-rolebinding", Namespace: targetNS, UID: "legacy-rb-uid", Labels: legacyLabels},
+		Subjects: []rbacv1.Subject{{
+			Kind: rbacv1.ServiceAccountKind, Name: cr.Name + "-argocd-application-controller", Namespace: cr.Namespace,
+		}},
+		RoleRef: rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: "tenant-legacy-role"},
+	}
+
+	// A grant belonging to the namespace's own Argo CD, bound to a ServiceAccount in that namespace.
+	unrelatedRole := &rbacv1.Role{
+		ObjectMeta: metav1.ObjectMeta{Name: "victim-argocd-role", Namespace: targetNS, UID: "victim-role-uid",
+			Labels: map[string]string{common.ArgoCDKeyPartOf: common.ArgoCDAppName}},
+	}
+	unrelatedRB := &rbacv1.RoleBinding{
+		ObjectMeta: metav1.ObjectMeta{Name: "victim-argocd-rolebinding", Namespace: targetNS, UID: "victim-rb-uid",
+			Labels: map[string]string{common.ArgoCDKeyPartOf: common.ArgoCDAppName}},
+		Subjects: []rbacv1.Subject{{Kind: rbacv1.ServiceAccountKind, Name: "victim-argocd-server", Namespace: targetNS}},
+		RoleRef:  rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: "victim-argocd-role"},
+	}
+
+	// A legacy-looking Role belonging to a different instance, with no binding at all.
+	otherTenantRole := &rbacv1.Role{
+		ObjectMeta: metav1.ObjectMeta{Name: "other-tenant-role", Namespace: targetNS, UID: "other-role-uid",
+			Labels: map[string]string{common.ArgoCDKeyPartOf: common.ArgoCDAppName, common.ArgoCDKeyManagedBy: "other-argocd"}},
+	}
+
+	newK8sClient := func() *testclient.Clientset {
+		return testclient.NewSimpleClientset(
+			legacyRole.DeepCopy(), legacyRB.DeepCopy(),
+			unrelatedRole.DeepCopy(), unrelatedRB.DeepCopy(),
+			otherTenantRole.DeepCopy(),
+		)
+	}
+
+	assertUnrelatedPreserved := func(t *testing.T, k8sClient *testclient.Clientset) {
+		t.Helper()
+		for _, name := range []string{unrelatedRole.Name, otherTenantRole.Name} {
+			_, err := k8sClient.RbacV1().Roles(targetNS).Get(context.TODO(), name, metav1.GetOptions{})
+			assert.NoError(t, err, "role %s must be preserved", name)
+		}
+		_, err := k8sClient.RbacV1().RoleBindings(targetNS).Get(context.TODO(), unrelatedRB.Name, metav1.GetOptions{})
+		assert.NoError(t, err, "role binding %s must be preserved", unrelatedRB.Name)
+	}
+
+	t.Run("retry removes the Role after a transient Role delete failure", func(t *testing.T) {
+		k8sClient := newK8sClient()
+		failRoleDelete := true
+		k8sClient.PrependReactor("delete", "roles", func(action k8stesting.Action) (bool, runtime.Object, error) {
+			if failRoleDelete {
+				return true, nil, apierrors.NewServerTimeout(action.GetResource().GroupResource(), "delete", 1)
+			}
+			return false, nil, nil
+		})
+
+		// First pass: the binding goes, the Role delete fails and is reported.
+		err := deleteRBACsForNamespace(targetNS, k8sClient, cr)
+		assert.Error(t, err)
+
+		_, err = k8sClient.RbacV1().RoleBindings(targetNS).Get(context.TODO(), legacyRB.Name, metav1.GetOptions{})
+		assert.ErrorContains(t, err, "not found")
+
+		// The Role must now carry its own ownership evidence, the binding no longer being there.
+		stamped, err := k8sClient.RbacV1().Roles(targetNS).Get(context.TODO(), legacyRole.Name, metav1.GetOptions{})
+		assert.NoError(t, err)
+		assert.Equal(t, cr.Name, stamped.Annotations[common.AnnotationName])
+		assert.Equal(t, cr.Namespace, stamped.Annotations[common.AnnotationNamespace])
+		assertUnrelatedPreserved(t, k8sClient)
+
+		// Second pass: with the binding long gone, the Role is still attributable and is removed.
+		failRoleDelete = false
+		assert.NoError(t, deleteRBACsForNamespace(targetNS, k8sClient, cr))
+
+		_, err = k8sClient.RbacV1().Roles(targetNS).Get(context.TODO(), legacyRole.Name, metav1.GetOptions{})
+		assert.ErrorContains(t, err, "not found")
+		assertUnrelatedPreserved(t, k8sClient)
+	})
+
+	t.Run("unrelated roles are never stamped", func(t *testing.T) {
+		k8sClient := newK8sClient()
+		assert.NoError(t, deleteRBACsForNamespace(targetNS, k8sClient, cr))
+
+		for _, name := range []string{unrelatedRole.Name, otherTenantRole.Name} {
+			role, err := k8sClient.RbacV1().Roles(targetNS).Get(context.TODO(), name, metav1.GetOptions{})
+			assert.NoError(t, err)
+			assert.NotContains(t, role.Annotations, common.AnnotationName, "role %s must not be stamped", name)
+			assert.NotContains(t, role.Annotations, common.AnnotationNamespace, "role %s must not be stamped", name)
+		}
+	})
+
+	t.Run("a failure to record ownership keeps the binding in place", func(t *testing.T) {
+		k8sClient := newK8sClient()
+		k8sClient.PrependReactor("update", "roles", func(action k8stesting.Action) (bool, runtime.Object, error) {
+			return true, nil, apierrors.NewServerTimeout(action.GetResource().GroupResource(), "update", 1)
+		})
+
+		err := deleteRBACsForNamespace(targetNS, k8sClient, cr)
+		assert.ErrorContains(t, err, "failed to record ownership")
+
+		// Both halves survive: destroying the binding here would strand the Role for good.
+		_, err = k8sClient.RbacV1().RoleBindings(targetNS).Get(context.TODO(), legacyRB.Name, metav1.GetOptions{})
+		assert.NoError(t, err)
+		_, err = k8sClient.RbacV1().Roles(targetNS).Get(context.TODO(), legacyRole.Name, metav1.GetOptions{})
+		assert.NoError(t, err)
+		assertUnrelatedPreserved(t, k8sClient)
+	})
+}
+
+// TestDeleteRBACsForNamespaceInPlaceEdit covers RBAC edited in place between the ownership check
+// and the delete. Such an edit keeps the UID, so pinning the UID alone would let the delete through
+// on a decision made against state that no longer exists.
+func TestDeleteRBACsForNamespaceInPlaceEdit(t *testing.T) {
+	const targetNS = "victim"
+	const rbacName = "tenant-argocd-application-controller"
+
+	cr := &argoproj.ArgoCD{ObjectMeta: metav1.ObjectMeta{Name: "tenant-argocd", Namespace: "tenant"}}
+
+	setup := func(t *testing.T) *testclient.Clientset {
+		t.Helper()
+		role, roleBinding := newOwnedRBACForTest(cr, targetNS, rbacName)
+		k8sClient := testclient.NewSimpleClientset(role, roleBinding)
+		addDeletePreconditionReactor(t, k8sClient, "rolebindings")
+		addDeletePreconditionReactor(t, k8sClient, "roles")
+		return k8sClient
+	}
+
+	t.Run("binding that stops being ours after the check is not deleted", func(t *testing.T) {
+		k8sClient := setup(t)
+		// Edit the binding in place, keeping its UID, so it no longer belongs to this instance.
+		edited := false
+		k8sClient.PrependReactor("delete", "rolebindings", func(action k8stesting.Action) (bool, runtime.Object, error) {
+			del, ok := action.(k8stesting.DeleteActionImpl)
+			if !ok || del.Name != rbacName || edited {
+				return false, nil, nil
+			}
+			edited = true
+			stored, err := k8sClient.Tracker().Get(action.GetResource(), targetNS, rbacName)
+			if err != nil {
+				t.Fatalf("failed to read role binding: %v", err)
+			}
+			rb, ok := stored.(*rbacv1.RoleBinding)
+			if !ok {
+				t.Fatalf("unexpected object type for role binding: %T", stored)
+			}
+			updated := rb.DeepCopy()
+			updated.ResourceVersion = "999"
+			updated.Annotations[common.AnnotationName] = "other-argocd"
+			updated.Annotations[common.AnnotationNamespace] = "other"
+			updated.Labels[common.ArgoCDKeyManagedBy] = "other-argocd"
+			updated.Subjects = []rbacv1.Subject{{
+				Kind: rbacv1.ServiceAccountKind, Name: "other-argocd-argocd-application-controller", Namespace: "other",
+			}}
+			if err := k8sClient.Tracker().Update(action.GetResource(), updated, targetNS); err != nil {
+				t.Fatalf("failed to edit role binding: %v", err)
+			}
+			return false, nil, nil
+		})
+
+		assert.NoError(t, deleteRBACsForNamespace(targetNS, k8sClient, cr))
+
+		// The edited binding, and the Role it still grants, must both survive.
+		rb, err := k8sClient.RbacV1().RoleBindings(targetNS).Get(context.TODO(), rbacName, metav1.GetOptions{})
+		assert.NoError(t, err)
+		assert.Equal(t, "other-argocd", rb.Labels[common.ArgoCDKeyManagedBy])
+
+		_, err = k8sClient.RbacV1().Roles(targetNS).Get(context.TODO(), rbacName, metav1.GetOptions{})
+		assert.NoError(t, err)
+	})
+
+	t.Run("role edited in place is re-evaluated and still removed", func(t *testing.T) {
+		k8sClient := setup(t)
+		// Bump the Role's resource version after it has been evaluated, so the delete loses its
+		// precondition and the retry must come back for it.
+		edited := false
+		k8sClient.PrependReactor("delete", "roles", func(action k8stesting.Action) (bool, runtime.Object, error) {
+			del, ok := action.(k8stesting.DeleteActionImpl)
+			if !ok || del.Name != rbacName || edited {
+				return false, nil, nil
+			}
+			edited = true
+			stored, err := k8sClient.Tracker().Get(action.GetResource(), targetNS, rbacName)
+			if err != nil {
+				t.Fatalf("failed to read role: %v", err)
+			}
+			role, ok := stored.(*rbacv1.Role)
+			if !ok {
+				t.Fatalf("unexpected object type for role: %T", stored)
+			}
+			updated := role.DeepCopy()
+			updated.ResourceVersion = "999"
+			updated.Rules = append(updated.Rules, rbacv1.PolicyRule{
+				APIGroups: []string{""}, Resources: []string{"configmaps"}, Verbs: []string{"get"},
+			})
+			if err := k8sClient.Tracker().Update(action.GetResource(), updated, targetNS); err != nil {
+				t.Fatalf("failed to edit role: %v", err)
+			}
+			return false, nil, nil
+		})
+
+		assert.NoError(t, deleteRBACsForNamespace(targetNS, k8sClient, cr))
+
+		assert.True(t, edited, "the role delete should have hit the injected edit")
+		_, err := k8sClient.RbacV1().Roles(targetNS).Get(context.TODO(), rbacName, metav1.GetOptions{})
+		assert.ErrorContains(t, err, "not found")
+	})
+}
+
+// TestDeleteRBACsForNamespaceReplacedRoleAcrossRetries covers the legacy evidence recorded when a
+// binding is deleted: it belongs to the Role object the binding granted, not to its name. Within a
+// pass the delete precondition catches a substitution, but across passes it is rebuilt from the
+// fresh list, so only the recorded candidate identity stands between a replacement and deletion.
+func TestDeleteRBACsForNamespaceReplacedRoleAcrossRetries(t *testing.T) {
+	const targetNS = "victim"
+	const legacyRoleName = "tenant-legacy-role"
+
+	cr := &argoproj.ArgoCD{ObjectMeta: metav1.ObjectMeta{Name: "tenant-argocd", Namespace: "tenant"}}
+	ownedLabels := map[string]string{
+		common.ArgoCDKeyPartOf:    common.ArgoCDAppName,
+		common.ArgoCDKeyManagedBy: cr.Name,
+	}
+	ownedSubject := rbacv1.Subject{
+		Kind: rbacv1.ServiceAccountKind, Name: cr.Name + "-argocd-application-controller", Namespace: cr.Namespace,
+	}
+
+	// A legacy Role: managed-by label only, no namespace-qualifying annotations.
+	legacyRole := &rbacv1.Role{
+		ObjectMeta: metav1.ObjectMeta{Name: legacyRoleName, Namespace: targetNS, UID: "legacy-role-uid", Labels: ownedLabels},
+		Rules:      []rbacv1.PolicyRule{{APIGroups: []string{""}, Resources: []string{"pods"}, Verbs: []string{"get"}}},
+	}
+	// Binding A grants the legacy Role, and is deleted in the first pass.
+	bindingA := &rbacv1.RoleBinding{
+		ObjectMeta: metav1.ObjectMeta{Name: "binding-a", Namespace: targetNS, UID: "binding-a-uid", Labels: ownedLabels},
+		Subjects:   []rbacv1.Subject{ownedSubject},
+		RoleRef:    rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: legacyRoleName},
+	}
+	// Binding B exists only to lose its precondition and force a retry. It references a ClusterRole
+	// so that it plays no part in the Role bookkeeping.
+	bindingB := &rbacv1.RoleBinding{
+		ObjectMeta: metav1.ObjectMeta{Name: "binding-b", Namespace: targetNS, UID: "binding-b-uid", Labels: ownedLabels},
+		Subjects:   []rbacv1.Subject{ownedSubject},
+		RoleRef:    rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "ClusterRole", Name: "some-cluster-role"},
+	}
+
+	k8sClient := testclient.NewSimpleClientset(legacyRole.DeepCopy(), bindingA.DeepCopy(), bindingB.DeepCopy())
+	addDeletePreconditionReactor(t, k8sClient, "rolebindings")
+	addDeletePreconditionReactor(t, k8sClient, "roles")
+
+	// On the first delete of binding B, replace B so its delete conflicts and a retry begins, and
+	// swap the legacy Role for a different object with the same name and labels but no annotations.
+	swapped := false
+	rolesResource := rbacv1.SchemeGroupVersion.WithResource("roles")
+	k8sClient.PrependReactor("delete", "rolebindings", func(action k8stesting.Action) (bool, runtime.Object, error) {
+		del, ok := action.(k8stesting.DeleteActionImpl)
+		if !ok || del.Name != bindingB.Name || swapped {
+			return false, nil, nil
+		}
+		swapped = true
+
+		replacementBinding := bindingB.DeepCopy()
+		replacementBinding.UID = "binding-b-replacement-uid"
+		if err := k8sClient.Tracker().Update(action.GetResource(), replacementBinding, targetNS); err != nil {
+			t.Fatalf("failed to replace binding B: %v", err)
+		}
+
+		replacementRole := &rbacv1.Role{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      legacyRoleName,
+				Namespace: targetNS,
+				UID:       "replacement-role-uid",
+				Labels:    ownedLabels,
+			},
+			Rules: []rbacv1.PolicyRule{{APIGroups: []string{""}, Resources: []string{"secrets"}, Verbs: []string{"get"}}},
+		}
+		if err := k8sClient.Tracker().Update(rolesResource, replacementRole, targetNS); err != nil {
+			t.Fatalf("failed to replace the legacy role: %v", err)
+		}
+		return false, nil, nil
+	})
+
+	assert.NoError(t, deleteRBACsForNamespace(targetNS, k8sClient, cr))
+	assert.True(t, swapped, "the retry path under test was never exercised")
+
+	// A different object, never proven to be ours: its predecessor's evidence must not reach it.
+	surviving, err := k8sClient.RbacV1().Roles(targetNS).Get(context.TODO(), legacyRoleName, metav1.GetOptions{})
+	assert.NoError(t, err, "the replacement Role must not be deleted on the strength of its name")
+	assert.Equal(t, types.UID("replacement-role-uid"), surviving.UID)
 }
