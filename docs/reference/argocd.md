@@ -48,6 +48,7 @@ Name | Default | Description
 [**SourceHydrator**](#source-hydrator-options) | [Object] | Source Hydrator configuration options.
 [**SSO**](#single-sign-on-options) | [Object] | Single sign-on options.
 [**StatusBadgeEnabled**](#status-badge-enabled) | `true` | Enable application status badge feature.
+[**StatusBadgeRootUrl**](#status-badge-root-url) | [Empty] | Override the Argo CD hostname root URL for both the project and the application status badges.
 [**TLS**](#tls-options) | [Object] | TLS configuration options.
 [**UsersAnonymousEnabled**](#users-anonymous-enabled) | `true` | Enable anonymous user access.
 [**Version**](#version) | v2.4.0 (SHA) | The tag to use with the container image for all Argo CD components.
@@ -1823,6 +1824,35 @@ metadata:
     example: status-badge-enabled
 spec:
   statusBadgeEnabled: true
+```
+
+## Status Badge Root Url
+
+Override the Argo CD hostname root URL for both the project and the application status badges. This property maps directly to the `statusbadge.url` field in the `argocd-cm` ConfigMap.
+
+!!! important
+    The value must include a trailing forward slash, for example `https://argocd.example.com/`. Argo CD concatenates it directly with `api/badge?...`, so a missing slash silently produces broken badge URLs.
+
+For example, with a status badge root URL set, the application status badge for an app named `myapp` is served from:
+
+```
+<statusbadge.url>api/badge?name=myapp&revision=true
+```
+
+### Status Badge Root Url Example
+
+The following example sets a custom root URL in the `argocd-cm` ConfigMap using the `StatusBadgeRootUrl` property on the `ArgoCD` resource.
+
+``` yaml
+apiVersion: argoproj.io/v1alpha1
+kind: ArgoCD
+metadata:
+  name: example-argocd
+  labels:
+    example: status-badge-with-custom-root-url
+spec:
+  statusBadgeEnabled: true
+  statusBadgeRootUrl: https://custom-argo-cd-hostname.com/
 ```
 
 ## Single sign-on Options
