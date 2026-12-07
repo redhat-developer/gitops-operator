@@ -299,6 +299,14 @@ func (r *ReconcileArgoCD) reconcileRoleBinding(name string, rules []v1.PolicyRul
 			}
 
 			if roleBindingExists {
+				// Defense-in-depth: this RoleBinding is looked up purely by name, which can
+				// collide with a legacy-named Image Updater RoleBinding (see
+				// imageUpdaterRoleNameForNamespace in image_updater.go). Never claim, update or
+				// delete a RoleBinding that Image Updater owns.
+				if existingRoleBinding.Labels[imageUpdaterManagedNamespaceLabel] == "true" {
+					log.Info("skipping sourceNamespaces reconciliation of RoleBinding: it is managed by Image Updater", "rolebinding", existingRoleBinding.Name, "namespace", existingRoleBinding.Namespace)
+					continue
+				}
 				// reconcile role bindings for namespaces already containing managed-by-cluster-argocd label only
 				if n, ok := namespace.Labels[common.ArgoCDManagedByClusterArgoCDLabel]; !ok || n != cr.Namespace {
 					continue

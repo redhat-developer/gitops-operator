@@ -77,12 +77,12 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 		// imageUpdaterRoleName returns the expected Role name created by the operator
 		// in a watch namespace for the Image Updater.
 		imageUpdaterRoleName := func(ns string) string {
-			return fmt.Sprintf("%s_%s", argocdName, ns)
+			return argoutil.TruncateWithHash(fmt.Sprintf("%s-argocd-image-updater-controller_%s", argocdName, ns), argoutil.GetMaxLabelLength())
 		}
 
 		// imageUpdaterRoleBindingName returns the expected RoleBinding name (possibly truncated).
 		imageUpdaterRoleBindingName := func(ns string) string {
-			return argoutil.TruncateWithHash(fmt.Sprintf("%s_%s", argocdName, ns), argoutil.GetMaxLabelLength())
+			return imageUpdaterRoleName(ns)
 		}
 
 		// registerClusterConfigNamespace sets ARGOCD_CLUSTER_CONFIG_NAMESPACES to ns and returns

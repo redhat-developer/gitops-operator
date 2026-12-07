@@ -1421,9 +1421,17 @@ func (r *ReconcileArgoCD) cleanupUnmanagedSourceNamespaceResources(cr *argoproj.
 		}
 	}
 	if existingRole.Name != "" {
-		argoutil.LogResourceDeletion(log, &existingRole, "cleaning up unmanaged source namespace")
-		if err := r.Delete(context.TODO(), &existingRole); err != nil {
-			return err
+		// Defense-in-depth: this Role is looked up purely by name, which can collide with a
+		// legacy-named Image Updater Role (see imageUpdaterRoleNameForNamespace in
+		// image_updater.go). Never delete a Role that Image Updater owns; its own pruning logic
+		// (pruneImageUpdaterNamespaceRBAC) is responsible for migrating it off the legacy name.
+		if existingRole.Labels[imageUpdaterManagedNamespaceLabel] == "true" {
+			log.Info("skipping deletion of Role: it is managed by Image Updater, not sourceNamespaces", "role", existingRole.Name, "namespace", existingRole.Namespace)
+		} else {
+			argoutil.LogResourceDeletion(log, &existingRole, "cleaning up unmanaged source namespace")
+			if err := r.Delete(context.TODO(), &existingRole); err != nil {
+				return err
+			}
 		}
 	}
 	// Delete RoleBindings for SourceNamespaces
@@ -1435,9 +1443,14 @@ func (r *ReconcileArgoCD) cleanupUnmanagedSourceNamespaceResources(cr *argoproj.
 		}
 	}
 	if existingRoleBinding.Name != "" {
-		argoutil.LogResourceDeletion(log, existingRoleBinding, "cleaning up unmanaged source namespace")
-		if err := r.Delete(context.TODO(), existingRoleBinding); err != nil {
-			return err
+		// Defense-in-depth: same ownership guard as the Role above.
+		if existingRoleBinding.Labels[imageUpdaterManagedNamespaceLabel] == "true" {
+			log.Info("skipping deletion of RoleBinding: it is managed by Image Updater, not sourceNamespaces", "rolebinding", existingRoleBinding.Name, "namespace", existingRoleBinding.Namespace)
+		} else {
+			argoutil.LogResourceDeletion(log, existingRoleBinding, "cleaning up unmanaged source namespace")
+			if err := r.Delete(context.TODO(), existingRoleBinding); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

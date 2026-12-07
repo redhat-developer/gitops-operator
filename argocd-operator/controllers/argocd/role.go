@@ -292,6 +292,14 @@ func (r *ReconcileArgoCD) reconcileRoleForApplicationSourceNamespaces(name strin
 			created = true
 		}
 
+		// Defense-in-depth: this Role is looked up purely by name, which can collide with a
+		// legacy-named Image Updater Role (see imageUpdaterRoleNameForNamespace in
+		// image_updater.go). Never claim or overwrite a Role that Image Updater owns.
+		if !created && existingRole.Labels[imageUpdaterManagedNamespaceLabel] == "true" {
+			log.Info("skipping sourceNamespaces reconciliation of Role: it is managed by Image Updater", "role", existingRole.Name, "namespace", existingRole.Namespace)
+			continue
+		}
+
 		// Get the latest value of namespace before updating it
 		if err := r.Get(context.TODO(), types.NamespacedName{Name: namespace.Name}, namespace); err != nil {
 			return err
