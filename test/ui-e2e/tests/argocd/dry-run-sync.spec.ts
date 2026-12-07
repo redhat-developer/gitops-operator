@@ -1,6 +1,6 @@
-import { test, expect } from '../src/fixtures';
+import { test, expect } from '../../src/fixtures';
 import { execFileSync } from 'child_process';
-import { ApplicationsPage } from '../src/pages/ApplicationsPage';
+import { ApplicationsPage } from '../../src/pages/ApplicationsPage';
 
 test.describe('Dry Run Sync', () => {
   const stamp = Date.now();
