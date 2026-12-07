@@ -250,6 +250,21 @@ func securityContextForPlugin() *corev1.SecurityContext {
 	}
 }
 
+// isFipsEnabled reports whether the operator host is running in FIPS mode.
+// Logs an error and returns false when the checker is unset or cannot be read.
+func (r *ReconcileGitopsService) isFipsEnabled() bool {
+	if r.FipsConfigChecker == nil {
+		logs.Error(fmt.Errorf("FIPS config checker is not configured"), "FIPS config checker cannot be nil")
+		return false
+	}
+	enabled, err := r.FipsConfigChecker.IsFipsEnabled()
+	if err != nil {
+		logs.Error(err, "unable to determine FIPS mode; skipping FIPS TLS group filtering for gitops-plugin httpd")
+		return false
+	}
+	return enabled
+}
+
 // buildHttpdConfig generates httpd.conf with dynamic TLS settings
 func (r *ReconcileGitopsService) buildHttpdConfig() string {
 	minVersionTLS := string(r.CentralTLSProfile.MinVersion)
@@ -275,7 +290,7 @@ ServerRoot "/etc/httpd"
 	if minVersionTLS != "VersionTLS13" && strings.Join(r.CentralTLSProfile.Ciphers, ":") != "" {
 		httpdConfigBase += fmt.Sprintf("\n\tSSLCipherSuite %s", strings.Join(r.CentralTLSProfile.Ciphers, ":"))
 	}
-	if groups := argocdutil.MapOpenShiftTLSGroupsToOpenSSL(r.CentralTLSProfile.CurvePreferences, "gitops-plugin httpd"); groups != "" {
+	if groups := argocdutil.MapOpenShiftTLSGroupsToOpenSSL(r.CentralTLSProfile.CurvePreferences, "gitops-plugin httpd", r.isFipsEnabled()); groups != "" {
 		httpdConfigBase += fmt.Sprintf("\n\tSSLOpenSSLConfCmd Groups %s", groups)
 	}
 	// Close VirtualHost
