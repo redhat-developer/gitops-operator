@@ -1,5 +1,5 @@
-import { Page } from '@playwright/test';
-import { dismissConsoleTour } from './tour';
+import { expect, Page } from '@playwright/test';
+import { closeConsoleTour, dismissConsoleTour } from './tour';
 
 const TIMEOUT = 45000;
 
@@ -24,18 +24,23 @@ export async function usePerspective(page: Page, which: 'administrator' | 'devel
   const current = which === 'administrator' ? admin : developer;
   const other = which === 'administrator' ? developer : admin;
 
-  await admin.or(developer).first().waitFor({ state: 'visible', timeout: TIMEOUT });
-  if (await current.isVisible().catch(() => false)) return;
+  await expect(admin.or(developer).first()).toBeVisible({ timeout: TIMEOUT });
+  if (await current.isVisible()) return;
 
   await dismissConsoleTour(page);
-  await other.click({ timeout: TIMEOUT });
+  await closeConsoleTour(page);
+  await expect(other).toBeVisible({ timeout: TIMEOUT });
+  await expect(other).toBeEnabled({ timeout: TIMEOUT });
+  await other.click();
   const choice = page
     .getByRole('menuitem', { name: label(which) })
     .or(page.getByRole('option', { name: label(which) }))
     .or(page.getByRole('link', { name: label(which) }))
     .or(page.getByRole('button', { name: label(which) }));
-  await choice.first().click({ timeout: TIMEOUT });
+  await expect(choice.first()).toBeVisible({ timeout: TIMEOUT });
+  await expect(choice.first()).toBeEnabled({ timeout: TIMEOUT });
+  await choice.first().click();
   //the welcome dialog shows up after the switch
-  await dismissConsoleTour(page);
-  await current.waitFor({ state: 'visible', timeout: TIMEOUT });
+  await closeConsoleTour(page);
+  await expect(current).toBeVisible({ timeout: TIMEOUT });
 }
