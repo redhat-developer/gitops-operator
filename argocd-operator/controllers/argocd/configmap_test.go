@@ -1293,6 +1293,109 @@ func TestReconcileArgoCD_reconcileArgoConfigMap_withExtraConfig(t *testing.T) {
 	assert.Equal(t, cm.Data["admin.enabled"], "false")
 }
 
+func getConfigMap(t *testing.T, r *ReconcileArgoCD) *corev1.ConfigMap {
+	t.Helper()
+	cm := &corev1.ConfigMap{}
+	err := r.Get(t.Context(), types.NamespacedName{
+		Name:      common.ArgoCDConfigMapName,
+		Namespace: testNamespace,
+	}, cm)
+	require.NoError(t, err)
+	return cm
+}
+
+func TestReconcileArgoCD_reconcileArgoConfigMap_withStatusBadgeRootUrl(t *testing.T) {
+	logf.SetLogger(ZapLogger(true))
+
+	a := makeTestArgoCD(func(a *argoproj.ArgoCD) {
+		a.Spec.StatusBadgeRootUrl = "https://custom-argo-cd-hostname.com/"
+	})
+
+	resObjs := []client.Object{a}
+	subresObjs := []client.Object{a}
+	runtimeObjs := []runtime.Object{}
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme)
+	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, runtimeObjs)
+	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+
+	// Set status badge root url value
+	err := r.reconcileArgoConfigMap(a)
+	require.NoError(t, err)
+	assert.Equal(t, "https://custom-argo-cd-hostname.com/", getConfigMap(t, r).Data[common.ArgoCDKeyStatusBadgeRootUrl])
+
+	// Update to new value
+	a.Spec.StatusBadgeRootUrl = "https://updated-argo-cd-hostname.com/"
+	err = r.reconcileArgoConfigMap(a)
+	require.NoError(t, err)
+	assert.Equal(t, "https://updated-argo-cd-hostname.com/", getConfigMap(t, r).Data[common.ArgoCDKeyStatusBadgeRootUrl])
+
+	// Clear the root URL value clears the key from the ConfigMap
+	a.Spec.StatusBadgeRootUrl = ""
+	err = r.reconcileArgoConfigMap(a)
+	require.NoError(t, err)
+	assert.NotContains(t, getConfigMap(t, r).Data, common.ArgoCDKeyStatusBadgeRootUrl)
+}
+
+func TestReconcileArgoCD_reconcileArgoConfigMap_withStatusBadgeRootUrl_extraConfig(t *testing.T) {
+	tests := []struct {
+		name        string
+		rootURL     string
+		extraConfig map[string]string
+		wantRootURL string
+	}{
+		{
+			name:    "root URL only in extraConfig",
+			rootURL: "",
+			extraConfig: map[string]string{
+				common.ArgoCDKeyStatusBadgeRootUrl: "https://extra-config-argo-cd-hostname.com/",
+			},
+			wantRootURL: "https://extra-config-argo-cd-hostname.com/",
+		},
+		{
+			name:    "extraConfig overrides root URL from spec",
+			rootURL: "https://custom-argo-cd-hostname.com/",
+			extraConfig: map[string]string{
+				common.ArgoCDKeyStatusBadgeRootUrl: "https://overridden-argo-cd-hostname.com/",
+			},
+			wantRootURL: "https://overridden-argo-cd-hostname.com/",
+		},
+		{
+			name:    "empty extraConfig value overrides root URL from spec",
+			rootURL: "https://custom-argo-cd-hostname.com/",
+			extraConfig: map[string]string{
+				common.ArgoCDKeyStatusBadgeRootUrl: "",
+			},
+			wantRootURL: "",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			a := makeTestArgoCD(func(a *argoproj.ArgoCD) {
+				a.Spec.StatusBadgeEnabled = true
+				a.Spec.StatusBadgeRootUrl = tt.rootURL
+				a.Spec.ExtraConfig = tt.extraConfig
+			})
+
+			resObjs := []client.Object{a}
+			subresObjs := []client.Object{a}
+			runtimeObjs := []runtime.Object{}
+			sch := makeTestReconcilerScheme(argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme)
+			cl := makeTestReconcilerClient(sch, resObjs, subresObjs, runtimeObjs)
+			r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+
+			err := r.reconcileArgoConfigMap(a)
+			require.NoError(t, err)
+
+			cm := getConfigMap(t, r)
+
+			assert.Equal(t, "true", cm.Data[common.ArgoCDKeyStatusBadgeEnabled])
+			assert.Contains(t, cm.Data, common.ArgoCDKeyStatusBadgeRootUrl)
+			assert.Equal(t, tt.wantRootURL, cm.Data[common.ArgoCDKeyStatusBadgeRootUrl])
+		})
+	}
+}
+
 func TestReconcileArgoCD_reconcileArgoConfigMap_withRespectRBAC(t *testing.T) {
 	logf.SetLogger(ZapLogger(true))
 	a := makeTestArgoCD(func(a *argoproj.ArgoCD) {
