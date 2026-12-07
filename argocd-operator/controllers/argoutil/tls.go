@@ -25,6 +25,8 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -33,7 +35,7 @@ import (
 	configv1 "github.com/openshift/api/config/v1"
 	"github.com/openshift/library-go/pkg/crypto"
 
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/common"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/common"
 )
 
 // NewPrivateKey returns randomly generated RSA private key.
@@ -194,6 +196,126 @@ func MapCipherSuites(names []string) []string {
 		out = append(out, iana)
 	}
 	return out
+}
+
+// openShiftTLSGroupToGoCurve maps OpenShift TLSGroup names to crypto/tls CurveID
+// String() values accepted by Go-based components (e.g. gitops-backend).
+// Only OpenShift TLSGroups that have a matching crypto/tls CurveID are listed;
+// pure-PQ CurveIDs such as MLKEM1024 are omitted because OpenShift has no TLSGroup for them.
+var openShiftTLSGroupToGoCurve = map[configv1.TLSGroup]string{
+	configv1.TLSGroupX25519:             tls.X25519.String(),
+	configv1.TLSGroupSecP256r1:          tls.CurveP256.String(),
+	configv1.TLSGroupSecP384r1:          tls.CurveP384.String(),
+	configv1.TLSGroupSecP521r1:          tls.CurveP521.String(),
+	configv1.TLSGroupX25519MLKEM768:     tls.X25519MLKEM768.String(),
+	configv1.TLSGroupSecP256r1MLKEM768:  tls.SecP256r1MLKEM768.String(),
+	configv1.TLSGroupSecP384r1MLKEM1024: tls.SecP384r1MLKEM1024.String(),
+}
+
+// MapOpenShiftTLSGroupsToGoCurves converts OpenShift TLS groups to a
+// colon-separated list of Go crypto/tls curve names (e.g. CurveP256, X25519)
+// for Go-based components (gitops-backend, argocd-agent principal, etc.).
+// Callers that need a different separator (e.g. commas for the agent principal
+// ARGOCD_PRINCIPAL_TLS_CURVE_PREFERENCES) should replace ":" as needed.
+// Unsupported groups are skipped and logged. If groups is non-empty but none
+// are supported by Go, an error is returned so callers do not treat an
+// incompatible profile as an absent preference.
+func MapOpenShiftTLSGroupsToGoCurves(groups []configv1.TLSGroup, component string) (string, error) {
+	if len(groups) == 0 {
+		return "", nil
+	}
+	names := make([]string, 0, len(groups))
+	skipped := make([]configv1.TLSGroup, 0)
+	for _, group := range groups {
+		if name, ok := openShiftTLSGroupToGoCurve[group]; ok {
+			names = append(names, name)
+			continue
+		}
+		skipped = append(skipped, group)
+	}
+	if len(names) == 0 {
+		return "", fmt.Errorf("TLS curve preference profile is incompatible with %s: none of the configured groups are supported by Go crypto/tls: %v", component, groups)
+	}
+	if len(skipped) > 0 {
+		log.Info("skipping unsupported TLS curve preference groups", "component", component, "groups", skipped)
+	}
+	return strings.Join(names, ":"), nil
+}
+
+// openShiftTLSGroupToGoCurveID maps OpenShift TLSGroup names to numeric
+// crypto/tls CurveID values accepted by gitops-promoter's
+// --tls-curve-preferences flag. Kept in sync with openShiftTLSGroupToGoCurve.
+var openShiftTLSGroupToGoCurveID = map[configv1.TLSGroup]tls.CurveID{
+	configv1.TLSGroupX25519:             tls.X25519,
+	configv1.TLSGroupSecP256r1:          tls.CurveP256,
+	configv1.TLSGroupSecP384r1:          tls.CurveP384,
+	configv1.TLSGroupSecP521r1:          tls.CurveP521,
+	configv1.TLSGroupX25519MLKEM768:     tls.X25519MLKEM768,
+	configv1.TLSGroupSecP256r1MLKEM768:  tls.SecP256r1MLKEM768,
+	configv1.TLSGroupSecP384r1MLKEM1024: tls.SecP384r1MLKEM1024,
+}
+
+// MapOpenShiftTLSGroupsToGoCurveIDs converts OpenShift TLS groups to a
+// comma-separated list of numeric Go crypto/tls CurveID values (e.g. "29,23,24")
+// for components that accept Int32Slice CLI flags such as gitops-promoter.
+// Unsupported groups are skipped and logged. If groups is non-empty but none
+// are supported by Go, an error is returned so callers do not treat an
+// incompatible profile as an absent preference.
+func MapOpenShiftTLSGroupsToGoCurveIDs(groups []configv1.TLSGroup, component string) (string, error) {
+	if len(groups) == 0 {
+		return "", nil
+	}
+	ids := make([]string, 0, len(groups))
+	skipped := make([]configv1.TLSGroup, 0)
+	for _, group := range groups {
+		if id, ok := openShiftTLSGroupToGoCurveID[group]; ok {
+			ids = append(ids, strconv.FormatUint(uint64(id), 10))
+			continue
+		}
+		skipped = append(skipped, group)
+	}
+	if len(ids) == 0 {
+		return "", fmt.Errorf("TLS curve preference profile is incompatible with %s: none of the configured groups are supported by Go crypto/tls: %v", component, groups)
+	}
+	if len(skipped) > 0 {
+		log.Info("skipping unsupported TLS curve preference groups", "component", component, "groups", skipped)
+	}
+	return strings.Join(ids, ","), nil
+}
+
+// supportedOpenSSLTLSGroups lists OpenShift TLS groups whose IANA names are
+// accepted by OpenSSL 3.5+ (HAProxy alpine, httpd SSLOpenSSLConfCmd Groups, etc.).
+var supportedOpenSSLTLSGroups = map[configv1.TLSGroup]struct{}{
+	configv1.TLSGroupX25519:             {},
+	configv1.TLSGroupSecP256r1:          {},
+	configv1.TLSGroupSecP384r1:          {},
+	configv1.TLSGroupSecP521r1:          {},
+	configv1.TLSGroupX25519MLKEM768:     {},
+	configv1.TLSGroupSecP256r1MLKEM768:  {},
+	configv1.TLSGroupSecP384r1MLKEM1024: {},
+}
+
+// MapOpenShiftTLSGroupsToOpenSSL converts OpenShift TLS groups to a
+// colon-separated OpenSSL Groups string. Unknown groups are skipped and logged.
+// component is included in the log message to identify the caller
+// (e.g. "Redis HAProxy", "gitops-plugin httpd").
+func MapOpenShiftTLSGroupsToOpenSSL(groups []configv1.TLSGroup, component string) string {
+	if len(groups) == 0 {
+		return ""
+	}
+	names := make([]string, 0, len(groups))
+	skipped := make([]configv1.TLSGroup, 0)
+	for _, group := range groups {
+		if _, ok := supportedOpenSSLTLSGroups[group]; ok {
+			names = append(names, string(group))
+			continue
+		}
+		skipped = append(skipped, group)
+	}
+	if len(skipped) > 0 {
+		log.Info("skipping unsupported TLS curve preference groups", "component", component, "groups", skipped)
+	}
+	return strings.Join(names, ":")
 }
 
 func AgentTLSProtocolVersionString(v configv1.TLSProtocolVersion) string {

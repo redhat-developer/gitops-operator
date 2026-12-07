@@ -18,13 +18,13 @@ package parallel
 import (
 	"context"
 
-	argov1beta1api "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/common"
-	certFixture "github.com/argoproj-labs/gitops-operator/argocd-operator/tests/ginkgo/fixture/certificate"
 	routev1 "github.com/openshift/api/route/v1"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/common"
+	certFixture "github.com/redhat-developer/gitops-operator/argocd-operator/tests/ginkgo/fixture/certificate"
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
 	argocdFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/argocd"
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
@@ -51,7 +51,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 		It("restores service.beta.openshift.io/serving-cert-secret-name when Route TLS returns from passthrough to default reencrypt", Label("openshift"), func() {
 			ns, nsCleanup := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			defer nsCleanup()
+			DeferCleanup(nsCleanup)
 
 			argoCD := &argov1beta1api.ArgoCD{
 				ObjectMeta: metav1.ObjectMeta{
@@ -116,6 +116,27 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				}
 			})
 
+			Eventually(func() bool {
+				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(serverSvc), serverSvc); err != nil {
+					GinkgoWriter.Println(err)
+					return false
+				}
+				if serverSvc.Annotations == nil {
+					return true
+				}
+				_, present := serverSvc.Annotations[common.AnnotationOpenShiftServiceCA]
+				return !present
+			}, "1m", "2s").Should(BeTrue())
+
+			By("triggering reconciliation via a no-op ArgoCD metadata change")
+
+			argocdFixture.Update(argoCD, func(ac *argov1beta1api.ArgoCD) {
+				if ac.Annotations == nil {
+					ac.Annotations = map[string]string{}
+				}
+				ac.Annotations["argocds.argoproj.io/e2e-serving-cert-reconcile-touch"] = "1"
+			})
+
 			Eventually(serverSvc, "3m", "5s").Should(
 				k8sFixture.HaveAnnotationWithValue(common.AnnotationOpenShiftServiceCA, common.ArgoCDServerTLSSecretName))
 
@@ -129,7 +150,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			ns, nsCleanup := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			defer nsCleanup()
+			DeferCleanup(nsCleanup)
 
 			By("pre-creating argocd-server-tls without OpenShift Service CA annotations or ownerReferences")
 

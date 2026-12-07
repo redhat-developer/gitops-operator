@@ -29,8 +29,8 @@ import (
 	apiregistrationv1 "k8s.io/kube-aggregator/pkg/apis/apiregistration/v1"
 	"k8s.io/utils/ptr"
 
-	argoproj "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/controllers/argoutil"
+	argoproj "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
 )
 
 const (
@@ -56,10 +56,17 @@ func ReconcilePromoterAPIServerAPIService(client client.Client, compName string,
 	}
 
 	if exists {
+		// Check to see if referenced service was created by the CR if it is not do not do any operations on it
+		// This safe guards from another ArgoCD CR instance from deleting the APIService even if the promoter is disabled
+		// If the service field is for some reason nil be safe and skip deleting anyway
+		if !ownsAPISvc(compName, cr, apiSvc) {
+			return apiSvc, nil
+		}
+
 		if !cr.Spec.Promoter.IsEnabled() || !enabled || !allowed {
 			argoutil.LogResourceDeletion(log, apiSvc, fmt.Sprintf("promoter apiservice for component %s is being deleted due to being disabled", compName))
 			if err := client.Delete(context.Background(), apiSvc); err != nil {
-				return nil, fmt.Errorf("failed to delete promoter service %s: %v", apiSvc.Name, err)
+				return nil, fmt.Errorf("failed to delete promoter api service %s: %v", apiSvc.Name, err)
 			}
 			return apiSvc, nil
 		}
@@ -67,6 +74,11 @@ func ReconcilePromoterAPIServerAPIService(client client.Client, compName string,
 		expectedSpec, err := buildAPIServiceSpec(client, compName, cr)
 		if err != nil {
 			return nil, err
+		}
+
+		// Built-in cert rotation owns .spec.caBundle; preserve whatever the rotator wrote.
+		if usesBuiltInAPIServerCerts(cr) {
+			expectedSpec.CABundle = apiSvc.Spec.CABundle
 		}
 
 		if !reflect.DeepEqual(apiSvc.Spec.Service, expectedSpec.Service) ||
@@ -141,6 +153,9 @@ func buildAPIServiceSpec(client client.Client, compName string, cr *argoproj.Arg
 		} else {
 			return apiregistrationv1.APIServiceSpec{}, fmt.Errorf("ca bundle not found in secret %s at key %s, API Server may not work correctly", cr.Spec.Promoter.APIServer.TLS.CABundleSecretName, key)
 		}
+	} else if usesBuiltInAPIServerCerts(cr) {
+		// CA is injected into the APIService by the promoter controller's cert rotator.
+		log.Info("using built-in apiserver cert rotation; CABundle will be managed by the promoter controller")
 	} else {
 		log.Info("Warning: CA Bundle is not set, APIService will not be able to authenticate API Server.")
 	}
@@ -149,12 +164,20 @@ func buildAPIServiceSpec(client client.Client, compName string, cr *argoproj.Arg
 }
 
 // DeleteAPIServices deletes a list of API Services
-func DeleteAPIServices(c client.Client, apiSvcList *apiregistrationv1.APIServiceList) error {
+func DeleteAPIServices(c client.Client, apiSvcList *apiregistrationv1.APIServiceList, compName string, cr *argoproj.ArgoCD) error {
 	for _, apiSvc := range apiSvcList.Items {
+		if !ownsAPISvc(compName, cr, &apiSvc) {
+			continue
+		}
+
 		argoutil.LogResourceDeletion(log, &apiSvc, "cleaning up cluster resources")
 		if err := c.Delete(context.TODO(), &apiSvc); err != nil {
 			return fmt.Errorf("failed to delete APIService %s during cleanup: %w", apiSvc.Name, err)
 		}
 	}
 	return nil
+}
+
+func ownsAPISvc(compName string, cr *argoproj.ArgoCD, apiSvc *apiregistrationv1.APIService) bool {
+	return apiSvc.Spec.Service != nil && cr.Namespace == apiSvc.Spec.Service.Namespace && generatePromoterResourceName(compName, cr) == apiSvc.Spec.Service.Name
 }

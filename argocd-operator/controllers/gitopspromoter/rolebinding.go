@@ -26,9 +26,9 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	argoproj "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/common"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/controllers/argoutil"
+	argoproj "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/common"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
 )
 
 // ReconcilePromoterControllerClusterRoleBindings reconciles the ClusterRoleBinding for the controller
@@ -37,7 +37,17 @@ func ReconcilePromoterControllerClusterRoleBindings(client client.Client, compNa
 	reconciledClusterRoleBindings := []*rbacv1.ClusterRoleBinding{}
 
 	for _, clusterRole := range clusterRoleBindingsToReconcile {
-		resultClusterRoleBinding, err := ReconcilePromoterClusterRoleBinding(client, compName, clusterRole.name, clusterRole.roleRefName, sa, cr, true)
+		if clusterRole.skipCreateWhenEmpty && reflect.DeepEqual(clusterRole.policyRule, []rbacv1.PolicyRule{}) {
+			// Custom ClusterRole: still bind to the external roleRef, but drop any leftover
+			// generated default binding named after the CR-derived resource.
+			_, err := ReconcilePromoterClusterRoleBinding(client, compName, generatePromoterResourceNameWithNamespace(compName, cr), clusterRole.roleRefName, sa, cr, true)
+			if err != nil {
+				return nil, err
+			}
+			continue
+		}
+
+		resultClusterRoleBinding, err := ReconcilePromoterClusterRoleBinding(client, compName, clusterRole.name, clusterRole.roleRefName, sa, cr, clusterRole.enabled)
 		if err != nil {
 			return nil, err
 		}

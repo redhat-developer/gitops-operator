@@ -11,8 +11,8 @@ import (
 	matcher "github.com/onsi/gomega/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/controllers/argoutil"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/tests/ginkgo/fixture/utils"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/tests/ginkgo/fixture/utils"
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -342,6 +342,18 @@ func HaveConditionTypeStatus(expectedConditionType appsv1.DeploymentConditionTyp
 		}
 
 		return false
+	})
+}
+
+func HaveAutomountServiceAccountToken(expected bool) matcher.GomegaMatcher {
+	return fetchDeployment(func(depl *appsv1.Deployment) bool {
+		token := depl.Spec.Template.Spec.AutomountServiceAccountToken
+		if token == nil {
+			GinkgoWriter.Println("HaveAutomountServiceAccountToken - AutomountServiceAccountToken is nil, expected:", expected)
+			return false
+		}
+		GinkgoWriter.Println("HaveAutomountServiceAccountToken - expected:", expected, "actual:", *token)
+		return *token == expected
 	})
 }
 

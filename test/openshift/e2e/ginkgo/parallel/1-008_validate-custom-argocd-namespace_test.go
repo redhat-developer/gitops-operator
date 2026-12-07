@@ -19,11 +19,11 @@ package parallel
 import (
 	"context"
 
-	argov1beta1api "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
-	"github.com/argoproj/argo-cd/gitops-engine/pkg/health"
+	"github.com/argoproj/argo-cd/gitops-engine/v3/pkg/health"
 	argocdv1alpha1 "github.com/argoproj/argo-cd/v3/pkg/apis/application/v1alpha1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
 	appFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/application"
 	argocdFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/argocd"
@@ -42,7 +42,6 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			ctx              context.Context
 			k8sClient        client.Client
 			test1_8_customNS *corev1.Namespace
-			cleanupFunc      func()
 		)
 
 		BeforeEach(func() {
@@ -55,17 +54,14 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		AfterEach(func() {
 
 			fixture.OutputDebugOnFail("test-1-8-custom")
-
-			if cleanupFunc != nil {
-				cleanupFunc()
-			}
-
 		})
 
 		It("creates a custom namespace-scoped Argo CD namespace and verifies the Argo CD instance is able to deploy to that NS", func() {
 
 			By("creating ArgoCD in a custom namespace")
+			var cleanupFunc func()
 			test1_8_customNS, cleanupFunc = fixture.CreateNamespaceWithCleanupFunc("test-1-8-custom")
+			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
 				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: test1_8_customNS.Name},

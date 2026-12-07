@@ -25,10 +25,10 @@ import (
 	promoter "github.com/argoproj-labs/gitops-promoter/api/v1alpha1"
 	apiregistrationv1 "k8s.io/kube-aggregator/pkg/apis/apiregistration/v1"
 
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1alpha1"
-	argoproj "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/common"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/controllers/argoutil"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/api/v1alpha1"
+	argoproj "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/common"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
 )
 
 func TestReconcileNotifications_CreateRoles(t *testing.T) {
@@ -361,6 +361,7 @@ func TestReconcileNotifications_CreateDeployments(t *testing.T) {
 
 	// Ensure the created Deployment has the expected properties
 	assert.Equal(t, deployment.Spec.Template.Spec.ServiceAccountName, sa.Name)
+	assert.True(t, *deployment.Spec.Template.Spec.AutomountServiceAccountToken)
 
 	want := []v1.Container{{
 		Command:         []string{"argocd-notifications", "--loglevel", "info", "--logformat", "text", "--argocd-repo-server", "argocd-repo-server.argocd.svc.cluster.local.:8081"},

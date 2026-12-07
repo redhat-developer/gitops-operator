@@ -19,9 +19,9 @@ package parallel
 import (
 	"context"
 
-	argov1beta1api "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
@@ -52,7 +52,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating an ArgoCD CR containing a app controller sidecar container")
 			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			defer cleanupFunc()
+			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
 				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
@@ -61,7 +61,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 						SidecarContainers: []corev1.Container{
 							{
 								Name:  "sidecar",
-								Image: "quay.io/fedora/fedora:latest", // the original test used busybox image from docker hub
+								Image: fixture.SidecarImage, // the original test used busybox image from docker hub
 								Resources: corev1.ResourceRequirements{
 									Limits: corev1.ResourceList{
 										corev1.ResourceCPU:    resource.MustParse("50m"),
@@ -87,7 +87,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(pod.Spec.Containers).To(HaveLen(2))
 
 			Expect(pod.Spec.Containers[1].Name).To(Equal("sidecar"))
-			Expect(pod.Spec.Containers[1].Image).To(Equal("quay.io/fedora/fedora:latest"))
+			Expect(pod.Spec.Containers[1].Image).To(Equal(fixture.SidecarImage))
 
 			Expect(pod.Spec.Containers[1].Resources).To(Equal(
 				corev1.ResourceRequirements{

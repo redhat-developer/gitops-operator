@@ -20,12 +20,14 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"hash"
 	"os"
 	"reflect"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -36,13 +38,13 @@ import (
 	"github.com/go-logr/logr"
 	certificates "k8s.io/api/certificates/v1beta1"
 
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1alpha1"
-	argoproj "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/common"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/controllers/argocdagent"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/controllers/argocdagent/agent"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/controllers/argoutil"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/controllers/gitopspromoter"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/api/v1alpha1"
+	argoproj "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/common"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argocdagent"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argocdagent/agent"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/gitopspromoter"
 
 	promoter "github.com/argoproj-labs/gitops-promoter/api/v1alpha1"
 	configv1 "github.com/openshift/api/config/v1"
@@ -170,6 +172,65 @@ func getArgoApplicationControllerResources(cr *argoproj.ArgoCD) corev1.ResourceR
 	}
 
 	return resources
+}
+
+// isApplicationControllerGoRuntimeTuningEnabledOnOperator reports whether operator-level Go runtime
+// tuning is enabled. Tuning is on by default; setting DISABLE_GO_RUNTIME_TUNING to "true" on the
+// operator disables it cluster-wide, and the per-instance .spec.controller.goRuntime field
+// cannot re-enable it.
+func isApplicationControllerGoRuntimeTuningEnabledOnOperator() bool {
+	return os.Getenv(common.DisableGoRuntimeTuning) != "true"
+}
+
+// getArgoApplicationControllerGoRuntimeEnv returns GOMEMLIMIT and GOMAXPROCS for the application
+// controller, derived as a percentage of its memory and CPU limits respectively.
+func getArgoApplicationControllerGoRuntimeEnv(cr *argoproj.ArgoCD) []corev1.EnvVar {
+	env := make([]corev1.EnvVar, 0)
+
+	// Default-on: only skip Go runtime tuning if it has been explicitly disabled cluster-wide
+	// on the operator via the global kill switch.
+	if !isApplicationControllerGoRuntimeTuningEnabledOnOperator() {
+		return env
+	}
+
+	// Per-instance opt-out. Note that GoRuntime.IsEnabled() defaults to true when GoRuntime (or GoRuntime.Enabled)
+	// is unset, so this only short-circuits when the CR author has explicitly set enabled: false.
+	if !cr.Spec.Controller.GoRuntime.IsEnabled() {
+		return env
+	}
+
+	resources := getArgoApplicationControllerResources(cr)
+
+	// Compute GOMEMLIMIT from memory limit if configured
+	memLimit := resources.Limits.Memory()
+	if memLimit != nil && !memLimit.IsZero() {
+		memLimitPercent := cr.Spec.Controller.GoRuntime.GetMemoryLimitPercent(common.ArgoCDDefaultControllerMemLimitPercent)
+		goMemLimitBytes := memLimit.Value() * int64(memLimitPercent) / 100
+		if goMemLimitBytes > 0 {
+			env = append(env, corev1.EnvVar{
+				Name:  "GOMEMLIMIT",
+				Value: fmt.Sprintf("%d", goMemLimitBytes),
+			})
+		}
+	}
+
+	// Compute GOMAXPROCS from CPU limit if configured. GOMAXPROCS is intentionally not
+	// configurable per-instance; only the GOMEMLIMIT percentage has a knob. GOMAXPROCS is
+	// always 100% of the CPU limit, i.e. floor(millicores / 1000) whole cores,
+	// floored to 1 because GOMAXPROCS=0 is invalid.
+	cpuLimit := resources.Limits.Cpu()
+	if cpuLimit != nil && !cpuLimit.IsZero() {
+		gomaxprocsValue := cpuLimit.MilliValue() / 1000
+		if gomaxprocsValue < 1 {
+			gomaxprocsValue = 1
+		}
+		env = append(env, corev1.EnvVar{
+			Name:  "GOMAXPROCS",
+			Value: fmt.Sprintf("%d", gomaxprocsValue),
+		})
+	}
+
+	return env
 }
 
 // getArgoApplicationControllerCommand will return the command for the ArgoCD Application Controller component.
@@ -307,9 +368,21 @@ func getArgoContainerImage(cr *argoproj.ArgoCD) string {
 	return argoutil.CombineImageTag(img, tag)
 }
 
-// getArgoServerInsecure returns the insecure value for the ArgoCD Server component.
+// getArgoServerInsecure returns the effective insecure value for the ArgoCD Server component.
+// extraCommandArgs are appended after the spec flag in the server command, so the last
+// --insecure / --insecure=<bool> occurrence wins.
 func getArgoServerInsecure(cr *argoproj.ArgoCD) bool {
-	return cr.Spec.Server.Insecure
+	insecure := cr.Spec.Server.Insecure
+	for _, a := range cr.Spec.Server.ExtraCommandArgs {
+		if a == "--insecure" {
+			insecure = true
+		} else if v, ok := strings.CutPrefix(a, "--insecure="); ok {
+			if b, err := strconv.ParseBool(v); err == nil {
+				insecure = b
+			}
+		}
+	}
+	return insecure
 }
 
 func isRedisTLSVerificationDisabled(cr *argoproj.ArgoCD) bool {
@@ -654,10 +727,31 @@ func (r *ReconcileArgoCD) reconcileResources(cr *argoproj.ArgoCD, argocdStatus *
 		return err
 	}
 
-	if !reflect.DeepEqual(cr.Spec.Notifications, argoproj.ArgoCDNotifications{}) || len(r.ManagedNotificationsSourceNamespaces) > 0 {
+	aiError := r.migrateLegacyAINotifications(cr)
+	aiEnabled := AINotificationsEnabled(cr)
+	if aiEnabled && aiError == nil {
+		aiError = r.setAINotificationsManaged(cr, true)
+	}
+	userNotifications := !reflect.DeepEqual(cr.Spec.Notifications, argoproj.ArgoCDNotifications{}) || len(r.ManagedNotificationsSourceNamespaces) > 0
+	if userNotifications || (aiEnabled && aiError == nil) {
 		log.Info("reconciling Notifications controller")
 		if err := r.reconcileNotificationsController(cr); err != nil {
-			return err
+			// Defer AI-only failures even when disabled notifications retain settings.
+			if !aiEnabled || isNotificationsEnabled(cr) {
+				return err
+			}
+			aiError = err
+		}
+	}
+	if aiEnabled && aiError == nil {
+		aiError = r.reconcileAINotifications(cr)
+	} else if !aiEnabled && aiError == nil && hasManagedAINotifications(cr) {
+		aiError = r.cleanupAINotifications(cr)
+		if aiError == nil && !userNotifications {
+			aiError = r.cleanupAIOnlyNotificationsController(cr)
+		}
+		if aiError == nil {
+			aiError = r.setAINotificationsManaged(cr, false)
 		}
 	}
 
@@ -679,7 +773,11 @@ func (r *ReconcileArgoCD) reconcileResources(cr *argoproj.ArgoCD, argocdStatus *
 	}
 
 	if err := r.ReconcileNetworkPolicies(cr); err != nil {
-		return err
+		var aiPolicyError *aiNotificationsNetworkPolicyError
+		if !errors.As(err, &aiPolicyError) {
+			return err
+		}
+		aiError = err
 	}
 
 	if err := r.reconcileArgoCDAgent(cr); err != nil {
@@ -690,7 +788,7 @@ func (r *ReconcileArgoCD) reconcileResources(cr *argoproj.ArgoCD, argocdStatus *
 		return err
 	}
 
-	return nil
+	return aiError
 }
 
 func (r *ReconcileArgoCD) deleteClusterResources(cr *argoproj.ArgoCD) error {
@@ -734,7 +832,8 @@ func (r *ReconcileArgoCD) deleteClusterResources(cr *argoproj.ArgoCD) error {
 		return fmt.Errorf("failed to filter APIServices for %s: %w", cr.Name, err)
 	}
 
-	if err := gitopspromoter.DeleteAPIServices(r.Client, apiSvcList); err != nil {
+	apiServerCompName := string(argoproj.PromoterComponentTypeAPIServer)
+	if err := gitopspromoter.DeleteAPIServices(r.Client, apiSvcList, apiServerCompName, cr); err != nil {
 		return err
 	}
 
@@ -825,8 +924,7 @@ func removeString(slice []string, s string) []string {
 }
 
 // setResourceWatches will register Watches for each of the supported Resources.
-func (r *ReconcileArgoCD) setResourceWatches(bldr *builder.Builder, clusterResourceMapper, tlsSecretMapper, namespaceResourceMapper, clusterSecretResourceMapper, applicationSetGitlabSCMTLSConfigMapMapper, nmMapper, systemCATrustMapper, imagePullSecretMapper handler.MapFunc) *builder.Builder {
-
+func (r *ReconcileArgoCD) setResourceWatches(bldr *builder.Builder, clusterResourceMapper, tlsSecretMapper, namespaceResourceMapper, clusterSecretResourceMapper, applicationSetGitlabSCMTLSConfigMapMapper, nmMapper, systemCATrustMapper, imagePullSecretMapper handler.MapFunc, imageUpdaterWatchNSMapper handler.MapFunc) *builder.Builder {
 	// Add new predicate to delete Notifications Resources. The predicate watches the Argo CD CR for changes to the `.spec.Notifications.Enabled`
 	// field. When a change is detected that results in notifications being disabled, we trigger deletion of notifications resources
 	deleteNotificationsPred := predicate.Funcs{
@@ -856,6 +954,7 @@ func (r *ReconcileArgoCD) setResourceWatches(bldr *builder.Builder, clusterResou
 	// Watch for changes to sub-resources owned by ArgoCD instances.
 	bldr.Owns(&corev1.ConfigMap{})
 	bldr.Owns(&corev1.Secret{})
+	bldr.Owns(&corev1.ServiceAccount{})
 	bldr.Owns(&corev1.Service{})
 	bldr.Owns(&appsv1.Deployment{})
 	bldr.Owns(&networkingv1.Ingress{})
@@ -873,6 +972,12 @@ func (r *ReconcileArgoCD) setResourceWatches(bldr *builder.Builder, clusterResou
 	bldr.Owns(&v1.RoleBinding{})
 	bldr.Owns(&v1alpha1.NotificationsConfiguration{})
 
+	// Also route shared enrollment changes and changes to notification inputs
+	// whose ownership metadata may be absent, including deleted configurations.
+	bldr.Watches(&corev1.Secret{}, handler.EnqueueRequestsFromMapFunc(r.aiNotificationDependencyRequests))
+	bldr.Watches(&corev1.ConfigMap{}, handler.EnqueueRequestsFromMapFunc(r.aiNotificationDependencyRequests))
+	bldr.Watches(&v1alpha1.NotificationsConfiguration{}, handler.EnqueueRequestsFromMapFunc(r.aiNotificationDependencyRequests))
+
 	bldr.Watches(&argoproj.NamespaceManagement{}, handler.EnqueueRequestsFromMapFunc(nmMapper), builder.WithPredicates(r.namespaceManagementFilterPredicate()))
 
 	clusterResourceHandler := handler.EnqueueRequestsFromMapFunc(clusterResourceMapper)
@@ -885,6 +990,10 @@ func (r *ReconcileArgoCD) setResourceWatches(bldr *builder.Builder, clusterResou
 
 	// Watch for secrets of type TLS that might be created by external processes
 	bldr.Watches(&corev1.Secret{Type: corev1.SecretTypeTLS}, handler.EnqueueRequestsFromMapFunc(tlsSecretMapper))
+
+	// Watch for user secrets referenced as Image Updater webhook secrets, so that the Image Updater pod is rolled
+	// when one of them changes.
+	bldr.Watches(&corev1.Secret{}, handler.EnqueueRequestsFromMapFunc(r.imageUpdaterWebhookSecretMapper))
 
 	// Watch for cluster secrets added to the argocd instance
 	bldr.Watches(&corev1.Secret{ObjectMeta: metav1.ObjectMeta{
@@ -929,6 +1038,17 @@ func (r *ReconcileArgoCD) setResourceWatches(bldr *builder.Builder, clusterResou
 
 	namespaceHandler := handler.EnqueueRequestsFromMapFunc(namespaceResourceMapper)
 	bldr.Watches(&corev1.Namespace{}, namespaceHandler, builder.WithPredicates(r.namespaceFilterPredicate()))
+
+	// Watch Namespace create/delete events that may match IMAGE_UPDATER_WATCH_NAMESPACES patterns so
+	// that RBAC and the deployment env var are updated without delay when a new tenant namespace appears
+	// or an existing one is removed.
+	bldr.Watches(&corev1.Namespace{}, handler.EnqueueRequestsFromMapFunc(imageUpdaterWatchNSMapper),
+		builder.WithPredicates(predicate.Funcs{
+			CreateFunc:  func(e event.CreateEvent) bool { return true },
+			DeleteFunc:  func(e event.DeleteEvent) bool { return true },
+			UpdateFunc:  func(e event.UpdateEvent) bool { return false },
+			GenericFunc: func(e event.GenericEvent) bool { return false },
+		}))
 
 	bldrHook := newBuilderHook(r.Client, bldr)
 	err := applyReconcilerHook(&argoproj.ArgoCD{}, bldrHook, "")
@@ -1502,6 +1622,11 @@ func updateStatusAndConditionsOfArgoCD(ctx context.Context, condition metav1.Con
 		changed = true
 	}
 
+	// Conditions other than the one passed in may have been set or removed on the in-memory CR during reconciliation.
+	if !conditionsEquivalent(cr.Status.Conditions, newConditions) {
+		changed = true
+	}
+
 	if changed {
 		cr.Status = *argocdStatus
 		cr.Status.Conditions = newConditions
@@ -1544,6 +1669,19 @@ func insertOrUpdateConditionsInSlice(newCondition metav1.Condition, existingCond
 	}
 
 	return changed, existingConditions
+}
+
+// conditionsEquivalent returns true if a and b contain the same conditions, ignoring LastTransitionTime and ObservedGeneration.
+func conditionsEquivalent(a, b []metav1.Condition) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i].Type != b[i].Type || a[i].Status != b[i].Status || a[i].Reason != b[i].Reason || a[i].Message != b[i].Message {
+			return false
+		}
+	}
+	return true
 }
 
 func removeCondition(conditions *[]metav1.Condition, conditionType string) {
@@ -1769,6 +1907,11 @@ func (r *ReconcileArgoCD) reconcileArgoCDAgent(cr *argoproj.ArgoCD) error {
 		return err
 	}
 
+	log.Info("reconciling ArgoCD Agent's Principal params configmap")
+	if err := argocdagent.ReconcilePrincipalParamsConfigMap(r.Client, compName, cr, r.Scheme); err != nil {
+		return err
+	}
+
 	log.Info("reconciling ArgoCD Agent's Principal deployment")
 	if err := argocdagent.ReconcilePrincipalDeployment(r.Client, compName, sa.Name, cr, r.Scheme, r.CentralTLSConfigProfile); err != nil {
 		return err
@@ -1824,6 +1967,11 @@ func (r *ReconcileArgoCD) reconcileArgoCDAgent(cr *argoproj.ArgoCD) error {
 
 	log.Info("reconciling ArgoCD Agent's Agent healthz service")
 	if err := agent.ReconcileAgentHealthzService(r.Client, agentCompName, cr, r.Scheme); err != nil {
+		return err
+	}
+
+	log.Info("reconciling ArgoCD Agent's Agent params configmap")
+	if err := agent.ReconcileAgentParamsConfigMap(r.Client, agentCompName, cr, r.Scheme); err != nil {
 		return err
 	}
 
@@ -1904,7 +2052,7 @@ func (r *ReconcileArgoCD) handleArgoCDNamespaceManagementUpdate(valNew, valOld *
 				}
 
 				// Skip cleanup if managed-by label exists
-				if labelVal, labelExists := ns.Labels[common.ArgoCDManagedByLabel]; labelExists && labelVal == valOld.Namespace {
+				if isNamespaceLabelledManagedBy(ns, valOld.Namespace) {
 					log.Info(fmt.Sprintf("Skipping cleanup for namespace %s because it's still labeled as managed by this ArgoCD instance", nsEntry))
 					continue
 				}
@@ -1919,40 +2067,36 @@ func (r *ReconcileArgoCD) handleArgoCDNamespaceManagementUpdate(valNew, valOld *
 	return true
 }
 
+// handleNamespaceManagementUpdate cleans up after a NamespaceManagement CR is pointed at another
+// instance and reports whether the event must be enqueued. It is enqueued whenever .spec.managedBy
+// changes, even if the cleanup here is skipped or fails: the reconcile rebuilds consent and prunes
+// the grants the previous instance no longer has (e.g. Image Updater RBAC).
 func (r *ReconcileArgoCD) handleNamespaceManagementUpdate(oldNSMgmt, newNSMgmt *argoproj.NamespaceManagement, k8sClient kubernetes.Interface) bool {
+	// Status-only updates come from our own reconcile; enqueuing them would loop.
+	if oldNSMgmt.Spec.ManagedBy == newNSMgmt.Spec.ManagedBy {
+		return false
+	}
+
 	ns := &corev1.Namespace{}
 	if err := r.Get(context.TODO(), types.NamespacedName{Name: oldNSMgmt.Spec.ManagedBy}, ns); err != nil {
-		return false
+		return true
 	}
 
 	// Skip Update if managed-by label exists and matches .spec.managedBy
-	if labelVal, labelExists := ns.Labels[common.ArgoCDManagedByLabel]; labelExists && labelVal == oldNSMgmt.Spec.ManagedBy {
+	if isNamespaceLabelledManagedBy(ns, oldNSMgmt.Spec.ManagedBy) {
 		log.Info(fmt.Sprintf("Namespace %s still managed by same ArgoCD instance via label, skipping update cleanup", oldNSMgmt.Namespace))
-		return false
-	}
-
-	// If `.spec.managedBy` changes, trigger reconciliation
-	if oldNSMgmt.Spec.ManagedBy != newNSMgmt.Spec.ManagedBy {
-		if err := cleanupRBACsForNamespaceManagement(oldNSMgmt.Spec.ManagedBy, oldNSMgmt.Namespace, k8sClient); err != nil {
-			return false
-		}
 		return true
 	}
-	return false
+
+	_ = cleanupRBACsForNamespaceManagement(oldNSMgmt.Spec.ManagedBy, oldNSMgmt.Namespace, k8sClient) // logged inside
+	return true
 }
 
+// handleNamespaceManagementDelete cleans up after a NamespaceManagement CR is deleted and reports
+// whether the event must be enqueued. It is enqueued whenever the CR named a managing instance,
+// even if the cleanup here is skipped or fails, so that instance's reconcile prunes the grants
+// that lost their consent.
 func (r *ReconcileArgoCD) handleNamespaceManagementDelete(nsMgmt *argoproj.NamespaceManagement, k8sClient kubernetes.Interface) bool {
-	ns := &corev1.Namespace{}
-	if err := r.Get(context.TODO(), types.NamespacedName{Name: nsMgmt.Spec.ManagedBy}, ns); err != nil {
-		return false
-	}
-
-	// Skip cleanup if managed-by label exists and matches .spec.managedBy
-	if labelVal, labelExists := ns.Labels[common.ArgoCDManagedByLabel]; labelExists && labelVal == nsMgmt.Spec.ManagedBy {
-		log.Info(fmt.Sprintf("Namespace %s still managed by same ArgoCD instance via label, skipping delete cleanup", nsMgmt.Namespace))
-		return false
-	}
-
 	// Retrieve the ArgoCD instance that was managing this namespace
 	argocdNamespace := nsMgmt.Spec.ManagedBy
 	if argocdNamespace == "" {
@@ -1961,10 +2105,19 @@ func (r *ReconcileArgoCD) handleNamespaceManagementDelete(nsMgmt *argoproj.Names
 		return false
 	}
 
-	if err := cleanupRBACsForNamespaceManagement(argocdNamespace, nsMgmt.Namespace, k8sClient); err != nil {
-		return false
+	ns := &corev1.Namespace{}
+	if err := r.Get(context.TODO(), types.NamespacedName{Name: nsMgmt.Spec.ManagedBy}, ns); err != nil {
+		return true
 	}
-	return false
+
+	// Skip cleanup if managed-by label exists and matches .spec.managedBy
+	if isNamespaceLabelledManagedBy(ns, nsMgmt.Spec.ManagedBy) {
+		log.Info(fmt.Sprintf("Namespace %s still managed by same ArgoCD instance via label, skipping delete cleanup", nsMgmt.Namespace))
+		return true
+	}
+
+	_ = cleanupRBACsForNamespaceManagement(argocdNamespace, nsMgmt.Namespace, k8sClient) // logged inside
+	return true
 }
 
 func cleanupRBACsForNamespaceManagement(argocdNamespace, nms string, k8sClient kubernetes.Interface) error {
@@ -2149,6 +2302,11 @@ func (r *ReconcileArgoCD) reconcileDeploymentHelper(cr *argoproj.ArgoCD, desired
 		changes = append(changes, "selector")
 	}
 
+	if !reflect.DeepEqual(existingDeployment.Spec.Template.Spec.AutomountServiceAccountToken, desiredDeployment.Spec.Template.Spec.AutomountServiceAccountToken) {
+		existingDeployment.Spec.Template.Spec.AutomountServiceAccountToken = desiredDeployment.Spec.Template.Spec.AutomountServiceAccountToken
+		changes = append(changes, "autoMountServiceAccountToken")
+	}
+
 	if len(changes) > 0 {
 		argoutil.LogResourceUpdate(log, existingDeployment, "updating", strings.Join(changes, ", "))
 		return r.Update(context.TODO(), existingDeployment)
@@ -2198,7 +2356,7 @@ func (r *ReconcileArgoCD) reconcileGitOpsPromoter(cr *argoproj.ArgoCD) error {
 	}
 
 	log.Info("reconciling GitOps Promoter's Controller Deployment")
-	if _, err = gitopspromoter.ReconcilePromoterControllerDeployment(r.Client, controllerCompName, sa, cr, r.Scheme); err != nil {
+	if _, err = gitopspromoter.ReconcilePromoterControllerDeployment(r.Client, controllerCompName, sa, cr, r.Scheme, r.CentralTLSConfigProfile); err != nil {
 		return err
 	}
 
@@ -2232,6 +2390,11 @@ func (r *ReconcileArgoCD) reconcileGitOpsPromoter(cr *argoproj.ArgoCD) error {
 
 	log.Info("reconciling GitOps Promoter's API Server Service")
 	if _, err = gitopspromoter.ReconcilePromoterAPIServerService(r.Client, apiServerCompName, cr); err != nil {
+		return err
+	}
+
+	log.Info("reconciling GitOps Promoter's API Server serving certificate Secret")
+	if _, err = gitopspromoter.ReconcilePromoterAPIServerServingCertSecret(r.Client, cr, r.Scheme); err != nil {
 		return err
 	}
 

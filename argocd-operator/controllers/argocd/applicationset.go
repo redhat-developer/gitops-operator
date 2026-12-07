@@ -36,9 +36,9 @@ import (
 
 	"github.com/argoproj/argo-cd/v3/util/glob"
 
-	argoproj "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/common"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/controllers/argoutil"
+	argoproj "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/common"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
 )
 
 const (
@@ -199,7 +199,14 @@ func (r *ReconcileArgoCD) reconcileApplicationSetDeployment(cr *argoproj.ArgoCD,
 
 	setAppSetLabels(&deploy.ObjectMeta)
 
+	replicas := int32(1)
+	if isIdled(cr) {
+		replicas = 0
+	}
+	deploy.Spec.Replicas = &replicas
+
 	podSpec := &deploy.Spec.Template.Spec
+	podSpec.AutomountServiceAccountToken = new(true)
 
 	// sa would be nil when spec.applicationset.enabled = false
 	if sa != nil {
@@ -318,6 +325,8 @@ func (r *ReconcileArgoCD) reconcileApplicationSetDeployment(cr *argoproj.ArgoCD,
 			existing.Spec.Template.Spec.PriorityClassName = deploy.Spec.Template.Spec.PriorityClassName
 			existing.Spec.Template.Spec.Containers[0].SecurityContext = deploy.Spec.Template.Spec.Containers[0].SecurityContext
 			existing.Spec.Template.Annotations = deploy.Spec.Template.Annotations
+			existing.Spec.Template.Spec.AutomountServiceAccountToken = deploy.Spec.Template.Spec.AutomountServiceAccountToken
+			existing.Spec.Replicas = deploy.Spec.Replicas
 
 			argoutil.LogResourceUpdate(log, existing, "due to difference in", deploymentsDifferent)
 			return r.Update(context.TODO(), existing)
@@ -387,6 +396,14 @@ func identifyDeploymentDifference(x appsv1.Deployment, y appsv1.Deployment) stri
 
 	if !reflect.DeepEqual(x.Spec.Template.Annotations, y.Spec.Template.Annotations) {
 		return ".Spec.Template.Annotations"
+	}
+
+	if !reflect.DeepEqual(xPodSpec.AutomountServiceAccountToken, yPodSpec.AutomountServiceAccountToken) {
+		return "Spec.Template.Spec.AutomountServiceAccountToken"
+	}
+
+	if !reflect.DeepEqual(x.Spec.Replicas, y.Spec.Replicas) {
+		return ".Spec.Replicas"
 	}
 
 	return ""

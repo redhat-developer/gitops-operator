@@ -1,25 +1,79 @@
 #!/bin/bash
 
-# use arguments to extract --env and keep the rest for Playwright
+# --project is the browser. --suite is which specs. other args go to playwright
 ENV="local"
+SUITE=""
+HAS_PROJECT=false
+HAS_SPEC=false
 TEST_ARGS=()
 
 while [[ "$#" -gt 0 ]]; do
     case $1 in
         --env=*) ENV="${1#*=}" ;;
-        *) TEST_ARGS+=("$1") ;; # Save all other args (files, --headed, etc.)
+        --suite=*)
+            SUITE="${1#*=}"
+            if [[ -z "$SUITE" ]]; then
+                echo "Error: --suite needs argocd or monitoring."
+                exit 1
+            fi
+            ;;
+        --suite)
+            if [[ -z "${2:-}" || "$2" == --* ]]; then
+                echo "Error: --suite needs argocd or monitoring."
+                exit 1
+            fi
+            SUITE="$2"
+            shift
+            ;;
+        --project=*)
+            HAS_PROJECT=true
+            TEST_ARGS+=("$1")
+            ;;
+        --project)
+            HAS_PROJECT=true
+            TEST_ARGS+=("$1" "$2")
+            shift
+            ;;
+        *)
+            #only a test path counts as a spec
+            if [[ "$1" != --* && ( "$1" == */* || "$1" == *.ts || "$1" == *.js ) ]]; then
+                HAS_SPEC=true
+            fi
+            TEST_ARGS+=("$1")
+            ;;
     esac
     shift
 done
 
+case "$SUITE" in
+    ""|argocd|monitoring) ;;
+    *)
+        echo "Error: unknown suite '$SUITE'. Use argocd or monitoring."
+        exit 1
+        ;;
+esac
+
 #making sure we are in the correct dir
 cd "$(dirname "$0")" || exit 1
 
-if [ -f .env ]; then
-  echo "Loading variables from .env file..."
-  set -a  #export all variables
-  source .env
-  set +a  #stop auto export
+# Load environment variables based on mode
+if [ "$ENV" = "ci" ] || [ "$ENV" = "pipeline" ]; then
+    #ci/pipeline use only exported variables from the environment
+    echo "Running in CI/pipeline mode - using exported environment variables..."
+    #warn if private repo credentials are missing
+    if [ -z "$PRIVATE_REPO_URL" ]; then
+        echo "Warning: PRIVATE_REPO_URL not set - private repo tests may be skipped"
+    fi
+else
+    #local try .env first then fall back to exported variables
+    if [ -f .env ]; then
+        echo "Loading variables from .env file..."
+        set -a  #export all variables
+        source .env
+        set +a  #stop auto export
+    else
+        echo "No .env file found, using shell-exported variables..."
+    fi
 fi
 
 #username (might be something different for rosa - can be overwritten with export CLUSTER_USER)
@@ -83,6 +137,25 @@ echo " TARGETING GITOPS VERSION:  v$GITOPS_VERSION"
 echo " TARGETING ARGO CD VERSION: $ARGO_API_VERSION"
 echo " "
 
+#chrome unless a browser was named. firefox only when --project=firefox is passed
+if [[ "$HAS_PROJECT" != true ]]; then
+    TEST_ARGS+=(--project=chromium)
+fi
+
+#spec file wins over the suite folder
+SUITE_ARGS=()
+if [[ -n "$SUITE" && "$HAS_SPEC" != true ]]; then
+    case "$SUITE" in
+        monitoring)
+            SUITE_ARGS+=(tests/monitoring)
+            ;;
+        argocd)
+            SUITE_ARGS+=(tests/argocd)
+            ;;
+    esac
+    echo "Suite: $SUITE"
+fi
+
 # 2. Execute based on the environment
 if [ "$ENV" = "ci" ] || [ "$ENV" = "pipeline" ]; then
     echo "Running headlessly in automation ($ENV)..."
@@ -104,9 +177,9 @@ if [ "$ENV" = "ci" ] || [ "$ENV" = "pipeline" ]; then
         fi
     done
     
-    npx playwright test "${FILTERED_ARGS[@]}" --reporter=list
+    npx playwright test "${FILTERED_ARGS[@]}" "${SUITE_ARGS[@]}" --reporter=list
     
 else
     echo "Running Locally..."
-    npx playwright test "${TEST_ARGS[@]}"
+    npx playwright test "${TEST_ARGS[@]}" "${SUITE_ARGS[@]}"
 fi

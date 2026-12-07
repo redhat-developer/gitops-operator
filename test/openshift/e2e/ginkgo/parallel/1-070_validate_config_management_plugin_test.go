@@ -19,11 +19,11 @@ package parallel
 import (
 	"context"
 
-	argov1beta1api "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
-	"github.com/argoproj/argo-cd/gitops-engine/pkg/health"
+	"github.com/argoproj/argo-cd/gitops-engine/v3/pkg/health"
 	appv1alpha1 "github.com/argoproj/argo-cd/v3/pkg/apis/application/v1alpha1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
 	applicationFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/application"
 	argocdFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/argocd"
@@ -40,10 +40,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		// This test supersedes 1-017_validate_cmp
 
 		var (
-			k8sClient   client.Client
-			ctx         context.Context
-			ns          *corev1.Namespace
-			cleanupFunc func()
+			k8sClient client.Client
+			ctx       context.Context
+			ns        *corev1.Namespace
 		)
 
 		BeforeEach(func() {
@@ -53,7 +52,6 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		})
 
 		AfterEach(func() {
-			defer cleanupFunc()
 			if ns != nil {
 				fixture.OutputDebugOnFail(ns.Name)
 			}
@@ -61,7 +59,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 		It("validates that an Argo CD Application with a ConfigManagementPlugin mounted via sidecar will deploy as expected", func() {
 
+			var cleanupFunc func()
 			ns, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			DeferCleanup(cleanupFunc)
 
 			By("creating simple namespace-scoped Argo CD instance with a CMP sidecar, where the sidecar is a simple bash script")
 			argoCD := &argov1beta1api.ArgoCD{
@@ -76,7 +76,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 						SidecarContainers: []corev1.Container{{
 							Name:    "cmp",
 							Command: []string{"/var/run/argocd/argocd-cmp-server"}, // Entrypoint should be Argo CD lightweight CMP server ie. argocd-cmp-server
-							Image:   "quay.io/fedora/fedora:latest",                // This can be off-the-shelf or custom-built image
+							Image:   fixture.SidecarImage,                          // This can be off-the-shelf or custom-built image
 							SecurityContext: &corev1.SecurityContext{
 								RunAsNonRoot: new(true),
 							},

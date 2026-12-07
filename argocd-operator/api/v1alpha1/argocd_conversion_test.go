@@ -11,7 +11,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/conversion"
 
-	v1beta1 "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
+	v1beta1 "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 )
 
 type argoCDAlphaOpt func(*ArgoCD)
@@ -531,6 +531,9 @@ func TestAlphaToBetaConversion(t *testing.T) {
 						Server: &PrincipalServerSpec{
 							Service: ArgoCDAgentPrincipalServiceSpec{
 								Type: corev1.ServiceTypeClusterIP,
+								Annotations: map[string]string{
+									"metallb.universe.tf/address-pool": "address-pool",
+								},
 							},
 							Route: ArgoCDAgentPrincipalRouteSpec{
 								Enabled: new(true),
@@ -548,11 +551,47 @@ func TestAlphaToBetaConversion(t *testing.T) {
 						Server: &v1beta1.PrincipalServerSpec{
 							Service: v1beta1.ArgoCDAgentPrincipalServiceSpec{
 								Type: corev1.ServiceTypeClusterIP,
+								Annotations: map[string]string{
+									"metallb.universe.tf/address-pool": "address-pool",
+								},
 							},
 							Route: v1beta1.ArgoCDAgentPrincipalRouteSpec{
 								Enabled: new(true),
 							},
 						},
+					},
+				}
+			}),
+		},
+		{
+			name: "ArgoCD Example - Agent Debug Settings",
+			input: makeTestArgoCDAlpha(func(cr *ArgoCD) {
+				cr.Spec.ArgoCDAgent = &ArgoCDAgentSpec{
+					Principal: &PrincipalSpec{
+						Enabled:       new(true),
+						LogLevel:      "debug",
+						LogFullDetail: []string{"events", "informers"},
+						PProf:         &ArgoCDAgentPProfSpec{Enabled: new(true)},
+					},
+					Agent: &AgentSpec{
+						Enabled:       new(false),
+						LogFullDetail: []string{"all"},
+						PProf:         &ArgoCDAgentPProfSpec{Enabled: new(false)},
+					},
+				}
+			}),
+			expectedOutput: makeTestArgoCDBeta(func(cr *v1beta1.ArgoCD) {
+				cr.Spec.ArgoCDAgent = &v1beta1.ArgoCDAgentSpec{
+					Principal: &v1beta1.PrincipalSpec{
+						Enabled:       new(true),
+						LogLevel:      "debug",
+						LogFullDetail: []string{"events", "informers"},
+						PProf:         &v1beta1.ArgoCDAgentPProfSpec{Enabled: new(true)},
+					},
+					Agent: &v1beta1.AgentSpec{
+						Enabled:       new(false),
+						LogFullDetail: []string{"all"},
+						PProf:         &v1beta1.ArgoCDAgentPProfSpec{Enabled: new(false)},
 					},
 				}
 			}),
@@ -828,6 +867,95 @@ func TestAlphaToBetaConversion(t *testing.T) {
 				cr.Spec.Notifications.Metrics = &v1beta1.ArgoCDMetricsSpec{
 					Interval:      "45s",
 					ScrapeTimeout: "20s",
+				}
+			}),
+		},
+		{
+			name: "ArgoCD Example - Agent Principal with SelfRegistration",
+			input: makeTestArgoCDAlpha(func(cr *ArgoCD) {
+				enabled := true
+				selfRegEnabled := true
+				cr.Spec.ArgoCDAgent = &ArgoCDAgentSpec{
+					Principal: &PrincipalSpec{
+						Enabled: &enabled,
+						SelfRegistration: &PrincipalSelfRegistrationSpec{
+							Enabled:              &selfRegEnabled,
+							ClientCertSecretName: "argocd-agent-shared-client-cert",
+							ClusterSecretLabels:  map[string]string{"foo": "bar"},
+						},
+					},
+				}
+			}),
+			expectedOutput: makeTestArgoCDBeta(func(cr *v1beta1.ArgoCD) {
+				enabled := true
+				selfRegEnabled := true
+				cr.Spec.ArgoCDAgent = &v1beta1.ArgoCDAgentSpec{
+					Principal: &v1beta1.PrincipalSpec{
+						Enabled: &enabled,
+						SelfRegistration: &v1beta1.PrincipalSelfRegistrationSpec{
+							Enabled:              &selfRegEnabled,
+							ClientCertSecretName: "argocd-agent-shared-client-cert",
+							ClusterSecretLabels:  map[string]string{"foo": "bar"},
+						},
+					},
+				}
+			}),
+		},
+		{
+			name: "ArgoCD Example - Agent Principal with SPIFFE",
+			input: makeTestArgoCDAlpha(func(cr *ArgoCD) {
+				enabled := true
+				cr.Spec.ArgoCDAgent = &ArgoCDAgentSpec{
+					Principal: &PrincipalSpec{
+						Enabled: &enabled,
+						SPIFFE: &SPIFFESpec{
+							Enabled:       true,
+							AuthMethod:    "jwt",
+							CSIDriverName: "csi.spiffe.io",
+						},
+					},
+				}
+			}),
+			expectedOutput: makeTestArgoCDBeta(func(cr *v1beta1.ArgoCD) {
+				enabled := true
+				cr.Spec.ArgoCDAgent = &v1beta1.ArgoCDAgentSpec{
+					Principal: &v1beta1.PrincipalSpec{
+						Enabled: &enabled,
+						SPIFFE: &v1beta1.SPIFFESpec{
+							Enabled:       true,
+							AuthMethod:    "jwt",
+							CSIDriverName: "csi.spiffe.io",
+						},
+					},
+				}
+			}),
+		},
+		{
+			name: "ArgoCD Example - Agent Agent with SPIFFE",
+			input: makeTestArgoCDAlpha(func(cr *ArgoCD) {
+				enabled := true
+				cr.Spec.ArgoCDAgent = &ArgoCDAgentSpec{
+					Agent: &AgentSpec{
+						Enabled: &enabled,
+						SPIFFE: &SPIFFESpec{
+							Enabled:       true,
+							AuthMethod:    SpiffeAuthMethodMTLS,
+							CSIDriverName: "custom.csi.driver.io",
+						},
+					},
+				}
+			}),
+			expectedOutput: makeTestArgoCDBeta(func(cr *v1beta1.ArgoCD) {
+				enabled := true
+				cr.Spec.ArgoCDAgent = &v1beta1.ArgoCDAgentSpec{
+					Agent: &v1beta1.AgentSpec{
+						Enabled: &enabled,
+						SPIFFE: &v1beta1.SPIFFESpec{
+							Enabled:       true,
+							AuthMethod:    v1beta1.SpiffeAuthMethodMTLS,
+							CSIDriverName: "custom.csi.driver.io",
+						},
+					},
 				}
 			}),
 		},
@@ -940,6 +1068,9 @@ func TestBetaToAlphaConversion(t *testing.T) {
 						Server: &v1beta1.PrincipalServerSpec{
 							Service: v1beta1.ArgoCDAgentPrincipalServiceSpec{
 								Type: corev1.ServiceTypeNodePort,
+								Annotations: map[string]string{
+									"metallb.universe.tf/address-pool": "address-pool",
+								},
 							},
 							Route: v1beta1.ArgoCDAgentPrincipalRouteSpec{
 								Enabled: new(true),
@@ -957,6 +1088,9 @@ func TestBetaToAlphaConversion(t *testing.T) {
 						Server: &PrincipalServerSpec{
 							Service: ArgoCDAgentPrincipalServiceSpec{
 								Type: corev1.ServiceTypeNodePort,
+								Annotations: map[string]string{
+									"metallb.universe.tf/address-pool": "address-pool",
+								},
 							},
 							Route: ArgoCDAgentPrincipalRouteSpec{
 								Enabled: new(true),
@@ -990,6 +1124,9 @@ func TestBetaToAlphaConversion(t *testing.T) {
 							KeepAliveMinInterval: "30s",
 							Service: v1beta1.ArgoCDAgentPrincipalServiceSpec{
 								Type: corev1.ServiceTypeExternalName,
+								Annotations: map[string]string{
+									"metallb.universe.tf/address-pool": "address-pool",
+								},
 							},
 							Route: v1beta1.ArgoCDAgentPrincipalRouteSpec{
 								Enabled: new(false),
@@ -1043,6 +1180,9 @@ func TestBetaToAlphaConversion(t *testing.T) {
 							KeepAliveMinInterval: "30s",
 							Service: ArgoCDAgentPrincipalServiceSpec{
 								Type: corev1.ServiceTypeExternalName,
+								Annotations: map[string]string{
+									"metallb.universe.tf/address-pool": "address-pool",
+								},
 							},
 							Route: ArgoCDAgentPrincipalRouteSpec{
 								Enabled: new(false),
@@ -1249,6 +1389,95 @@ func TestBetaToAlphaConversion(t *testing.T) {
 				cr.Spec.Notifications.Metrics = &ArgoCDMetricsSpec{
 					Interval:      "45s",
 					ScrapeTimeout: "20s",
+				}
+			}),
+		},
+		{
+			name: "ArgoCD Example - Agent Principal with SelfRegistration",
+			input: makeTestArgoCDBeta(func(cr *v1beta1.ArgoCD) {
+				enabled := true
+				selfRegEnabled := true
+				cr.Spec.ArgoCDAgent = &v1beta1.ArgoCDAgentSpec{
+					Principal: &v1beta1.PrincipalSpec{
+						Enabled: &enabled,
+						SelfRegistration: &v1beta1.PrincipalSelfRegistrationSpec{
+							Enabled:              &selfRegEnabled,
+							ClientCertSecretName: "argocd-agent-shared-client-cert",
+							ClusterSecretLabels:  map[string]string{"foo": "bar"},
+						},
+					},
+				}
+			}),
+			expectedOutput: makeTestArgoCDAlpha(func(cr *ArgoCD) {
+				enabled := true
+				selfRegEnabled := true
+				cr.Spec.ArgoCDAgent = &ArgoCDAgentSpec{
+					Principal: &PrincipalSpec{
+						Enabled: &enabled,
+						SelfRegistration: &PrincipalSelfRegistrationSpec{
+							Enabled:              &selfRegEnabled,
+							ClientCertSecretName: "argocd-agent-shared-client-cert",
+							ClusterSecretLabels:  map[string]string{"foo": "bar"},
+						},
+					},
+				}
+			}),
+		},
+		{
+			name: "ArgoCD Example - Agent Principal with SPIFFE",
+			input: makeTestArgoCDBeta(func(cr *v1beta1.ArgoCD) {
+				enabled := true
+				cr.Spec.ArgoCDAgent = &v1beta1.ArgoCDAgentSpec{
+					Principal: &v1beta1.PrincipalSpec{
+						Enabled: &enabled,
+						SPIFFE: &v1beta1.SPIFFESpec{
+							Enabled:       true,
+							AuthMethod:    "jwt",
+							CSIDriverName: "csi.spiffe.io",
+						},
+					},
+				}
+			}),
+			expectedOutput: makeTestArgoCDAlpha(func(cr *ArgoCD) {
+				enabled := true
+				cr.Spec.ArgoCDAgent = &ArgoCDAgentSpec{
+					Principal: &PrincipalSpec{
+						Enabled: &enabled,
+						SPIFFE: &SPIFFESpec{
+							Enabled:       true,
+							AuthMethod:    "jwt",
+							CSIDriverName: "csi.spiffe.io",
+						},
+					},
+				}
+			}),
+		},
+		{
+			name: "ArgoCD Example - Agent Agent with SPIFFE",
+			input: makeTestArgoCDBeta(func(cr *v1beta1.ArgoCD) {
+				enabled := true
+				cr.Spec.ArgoCDAgent = &v1beta1.ArgoCDAgentSpec{
+					Agent: &v1beta1.AgentSpec{
+						Enabled: &enabled,
+						SPIFFE: &v1beta1.SPIFFESpec{
+							Enabled:       true,
+							AuthMethod:    v1beta1.SpiffeAuthMethodMTLS,
+							CSIDriverName: "custom.csi.driver.io",
+						},
+					},
+				}
+			}),
+			expectedOutput: makeTestArgoCDAlpha(func(cr *ArgoCD) {
+				enabled := true
+				cr.Spec.ArgoCDAgent = &ArgoCDAgentSpec{
+					Agent: &AgentSpec{
+						Enabled: &enabled,
+						SPIFFE: &SPIFFESpec{
+							Enabled:       true,
+							AuthMethod:    SpiffeAuthMethodMTLS,
+							CSIDriverName: "custom.csi.driver.io",
+						},
+					},
 				}
 			}),
 		},

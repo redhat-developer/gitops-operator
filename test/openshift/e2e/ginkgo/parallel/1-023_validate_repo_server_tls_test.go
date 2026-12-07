@@ -20,11 +20,11 @@ import (
 	"context"
 	"reflect"
 
-	argov1beta1api "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
-	"github.com/argoproj/argo-cd/gitops-engine/pkg/health"
+	"github.com/argoproj/argo-cd/gitops-engine/v3/pkg/health"
 	argocdv1alpha1 "github.com/argoproj/argo-cd/v3/pkg/apis/application/v1alpha1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
 	appFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/application"
 	argocdFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/argocd"
@@ -45,7 +45,6 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			ctx                context.Context
 			k8sClient          client.Client
 			nsTest_1_23_custom *corev1.Namespace
-			cleanupFunc        func()
 		)
 
 		BeforeEach(func() {
@@ -55,7 +54,6 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		})
 
 		AfterEach(func() {
-			defer cleanupFunc()
 			fixture.OutputDebugOnFail(nsTest_1_23_custom)
 		})
 
@@ -63,7 +61,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating a namespace scoped Argo instance with AutoTLS set to 'openshift'")
 
+			var cleanupFunc func()
 			nsTest_1_23_custom, cleanupFunc = fixture.CreateNamespaceWithCleanupFunc("test-1-23-custom")
+			DeferCleanup(cleanupFunc)
 
 			argoCDTest_1_23_custom := &argov1beta1api.ArgoCD{
 				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: nsTest_1_23_custom.Name},

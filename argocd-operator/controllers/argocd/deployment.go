@@ -21,14 +21,15 @@ import (
 	"maps"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
-	argoprojv1alpha1 "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1alpha1"
-	argoproj "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/common"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/controllers/argoutil"
-	tlsProfile "github.com/argoproj-labs/gitops-operator/argocd-operator/pkg/tlsprofile"
+	argoprojv1alpha1 "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1alpha1"
+	argoproj "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/common"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
+	tlsProfile "github.com/redhat-developer/gitops-operator/argocd-operator/pkg/tlsprofile"
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -43,6 +44,9 @@ import (
 // has been set in argocd CR. Otherwise, nil is returned if the replicas is not set in the argocd CR or
 // replicas value is < 0. If Autoscale is enabled, the value for replicas in the argocd CR will be ignored.
 func getArgoCDServerReplicas(cr *argoproj.ArgoCD) *int32 {
+	if isIdled(cr) {
+		return ptr.To(int32(0))
+	}
 	if !cr.Spec.Server.Autoscale.Enabled && cr.Spec.Server.Replicas != nil && *cr.Spec.Server.Replicas >= 0 {
 		return cr.Spec.Server.Replicas
 	}
@@ -399,7 +403,8 @@ func newDeploymentWithName(name string, component string, cr *argoproj.ArgoCD) *
 				Annotations: make(map[string]string),
 			},
 			Spec: corev1.PodSpec{
-				NodeSelector: common.DefaultNodeSelector(),
+				NodeSelector:                 common.DefaultNodeSelector(),
+				AutomountServiceAccountToken: new(false),
 			},
 		},
 	}
@@ -529,6 +534,12 @@ func (r *ReconcileArgoCD) reconcileRedisDeployment(cr *argoproj.ArgoCD, useTLS b
 		deploy.Spec.Template.Spec.PriorityClassName = cr.Spec.PriorityClassName
 	}
 
+	redisReplicas := int32(1)
+	if isIdled(cr) {
+		redisReplicas = 0
+	}
+	deploy.Spec.Replicas = &redisReplicas
+
 	if err := applyReconcilerHook(cr, deploy, ""); err != nil {
 		return err
 	}
@@ -632,6 +643,14 @@ func (r *ReconcileArgoCD) reconcileRedisDeployment(cr *argoproj.ArgoCD, useTLS b
 			existing.Spec.Template.Labels = deploy.Spec.Template.Labels
 			changes = append(changes, "labels")
 		}
+		if !reflect.DeepEqual(deploy.Spec.Template.Spec.AutomountServiceAccountToken, existing.Spec.Template.Spec.AutomountServiceAccountToken) {
+			existing.Spec.Template.Spec.AutomountServiceAccountToken = deploy.Spec.Template.Spec.AutomountServiceAccountToken
+			changes = append(changes, "automountServiceAccountToken")
+		}
+		if !ptr.Equal(deploy.Spec.Replicas, existing.Spec.Replicas) {
+			existing.Spec.Replicas = deploy.Spec.Replicas
+			changes = append(changes, "replicas")
+		}
 
 		if len(changes) > 0 {
 			argoutil.LogResourceUpdate(log, existing, "updating", strings.Join(changes, ", "))
@@ -672,7 +691,11 @@ func (r *ReconcileArgoCD) reconcileRedisHAProxyDeployment(cr *argoproj.ArgoCD) e
 
 	redisEnv := proxyEnvVars()
 
-	deploy.Spec.Replicas = argoutil.GetRedisHAReplicas()
+	if isIdled(cr) {
+		deploy.Spec.Replicas = ptr.To(int32(0))
+	} else {
+		deploy.Spec.Replicas = argoutil.GetRedisHAReplicas()
+	}
 
 	deploy.Spec.Template.Spec.Affinity = &corev1.Affinity{
 		PodAntiAffinity: &corev1.PodAntiAffinity{
@@ -916,6 +939,10 @@ func (r *ReconcileArgoCD) reconcileRedisHAProxyDeployment(cr *argoproj.ArgoCD) e
 			existing.Spec.Template.Spec.ServiceAccountName = deploy.Spec.Template.Spec.ServiceAccountName
 			changes = append(changes, "serviceAccountName")
 		}
+		if !reflect.DeepEqual(deploy.Spec.Template.Spec.AutomountServiceAccountToken, existing.Spec.Template.Spec.AutomountServiceAccountToken) {
+			existing.Spec.Template.Spec.AutomountServiceAccountToken = deploy.Spec.Template.Spec.AutomountServiceAccountToken
+			changes = append(changes, "automountServiceAccountToken")
+		}
 		if len(changes) > 0 {
 			argoutil.LogResourceUpdate(log, existing, "updating", strings.Join(changes, ", "))
 			return r.Update(context.TODO(), existing)
@@ -983,7 +1010,10 @@ func (r *ReconcileArgoCD) reconcileServerDeployment(cr *argoproj.ArgoCD, useTLSF
 	if cr.Spec.Server.VolumeMounts != nil {
 		serverVolumeMounts = append(serverVolumeMounts, cr.Spec.Server.VolumeMounts...)
 	}
-	arguments := BuildTLSArgsFromClusterTLSProfile(r.CentralTLSConfigProfile)
+	arguments, err := BuildTLSArgsFromClusterTLSProfile(r.CentralTLSConfigProfile, "argocd-server")
+	if err != nil {
+		return err
+	}
 	deploy.Spec.Template.Spec.Containers = []corev1.Container{{
 		Args:            arguments,
 		Command:         getArgoServerCommand(cr, useTLSForRedis),
@@ -1023,6 +1053,7 @@ func (r *ReconcileArgoCD) reconcileServerDeployment(cr *argoproj.ArgoCD, useTLSF
 		VolumeMounts:    serverVolumeMounts,
 	}}
 	deploy.Spec.Template.Spec.ServiceAccountName = getServiceAccountName(cr.Name, common.ArgoCDServerComponent)
+	deploy.Spec.Template.Spec.AutomountServiceAccountToken = new(true)
 
 	serverVolumes := []corev1.Volume{
 		{
@@ -1280,8 +1311,13 @@ func (r *ReconcileArgoCD) reconcileServerDeployment(cr *argoproj.ArgoCD, useTLSF
 			changes = append(changes, "additional containers")
 		}
 		if !reflect.DeepEqual(deploy.Spec.Replicas, existing.Spec.Replicas) {
-			if !cr.Spec.Server.Autoscale.Enabled {
+			if !cr.Spec.Server.Autoscale.Enabled || isIdled(cr) {
 				existing.Spec.Replicas = deploy.Spec.Replicas
+				changes = append(changes, "replicas")
+			} else if existing.Spec.Replicas != nil && *existing.Spec.Replicas == 0 {
+				// Unidling with autoscaling enabled: bump off zero so the CPU-based HPA can
+				// resume scaling it, since it can't measure utilization on a 0-replica Deployment.
+				existing.Spec.Replicas = new(int32(1))
 				changes = append(changes, "replicas")
 			}
 		}
@@ -1308,6 +1344,10 @@ func (r *ReconcileArgoCD) reconcileServerDeployment(cr *argoproj.ArgoCD, useTLSF
 			existing.Spec.Template.Spec.ServiceAccountName = deploy.Spec.Template.Spec.ServiceAccountName
 			changes = append(changes, "serviceAccountName")
 		}
+		if !reflect.DeepEqual(deploy.Spec.Template.Spec.AutomountServiceAccountToken, existing.Spec.Template.Spec.AutomountServiceAccountToken) {
+			existing.Spec.Template.Spec.AutomountServiceAccountToken = deploy.Spec.Template.Spec.AutomountServiceAccountToken
+			changes = append(changes, "automountServiceAccountToken")
+		}
 
 		if len(changes) > 0 {
 			argoutil.LogResourceUpdate(log, existing, "updating", strings.Join(changes, ", "))
@@ -1328,19 +1368,50 @@ func (r *ReconcileArgoCD) reconcileServerDeployment(cr *argoproj.ArgoCD, useTLSF
 	return r.Create(context.TODO(), deploy)
 }
 
-// BuildTLSArgsFromClusterTLSProfile builds the command line arguments for the ArgoCD components based on the cluster's TLS profile configuration.
-func BuildTLSArgsFromClusterTLSProfile(centralTLSConfig tlsProfile.TLSConfigProfile) []string {
+// BuildTLSArgsFromClusterTLSProfile builds the command line arguments for Argo CD
+// components based on the cluster's TLS profile configuration.
+// component identifies the caller in curve-preference error/log messages
+// (e.g. "argocd-server", "argocd-repo-server", "argocd-image-updater").
+func BuildTLSArgsFromClusterTLSProfile(centralTLSConfig tlsProfile.TLSConfigProfile, component string) ([]string, error) {
 	var args []string
 	if centralTLSConfig.DisableClusterTLSProfile {
-		return nil
+		return nil, nil
 	}
 	if v := argoutil.TLSProtocolVersionString(centralTLSConfig.MinVersion); v != "" {
 		args = append(args, "--tlsminversion", v)
 	}
 	if ciphers := argoutil.MapCipherSuites(centralTLSConfig.Ciphers); len(ciphers) > 0 {
-		args = append(args, "--tlsciphers", strings.Join(ciphers, ":"))
+		// Go does not allow configuring TLS 1.3 cipher suites.
+		// Only filter them when TLS versions below 1.3 are used.
+		if centralTLSConfig.MinVersion != "VersionTLS13" {
+			tls13Ciphers := map[string]bool{
+				"TLS_AES_128_GCM_SHA256":       true,
+				"TLS_AES_256_GCM_SHA384":       true,
+				"TLS_CHACHA20_POLY1305_SHA256": true,
+			}
+			filtered := make([]string, 0, len(ciphers))
+			for _, cipher := range ciphers {
+				if !tls13Ciphers[cipher] {
+					filtered = append(filtered, cipher)
+				}
+			}
+			ciphers = filtered
+		}
+		if len(ciphers) > 0 {
+			args = append(args, "--tlsciphers", strings.Join(ciphers, ":"))
+		}
 	}
-	return args
+	curves, err := argoutil.MapOpenShiftTLSGroupsToGoCurves(centralTLSConfig.CurvePreferences, component)
+	if err != nil {
+		// Do not fail reconciliation for incompatible curve preferences. Keep min
+		// version/ciphers and fall back to the component's default curve selection
+		// so disable/delete paths (and other reconcile work) can still proceed.
+		log.Info("skipping TLS curve preferences; falling back to component defaults",
+			"component", component, "error", err.Error())
+	} else if curves != "" {
+		args = append(args, "--tlscurvepreferences", curves)
+	}
+	return args, nil
 }
 
 // triggerDeploymentRollout will update the label with the given key to trigger a new rollout of the Deployment.
@@ -1365,6 +1436,9 @@ func proxyEnvVars(vars ...corev1.EnvVar) []corev1.EnvVar {
 	proxyKeys := []string{"HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY"}
 	for _, p := range proxyKeys {
 		if k, v := caseInsensitiveGetenv(p); k != "" {
+			if p == "NO_PROXY" {
+				v = addToNoProxy(v, ".cluster.local.") // add .cluster.local. (with trailing dot) to allow entry typically not added by OpenShift
+			}
 			result = append(result, corev1.EnvVar{Name: k, Value: v})
 		}
 	}
@@ -1380,6 +1454,17 @@ func caseInsensitiveGetenv(s string) (string, string) {
 		return ls, v
 	}
 	return "", ""
+}
+
+func addToNoProxy(noProxy string, entry string) string {
+	if noProxy == "" {
+		return entry
+	}
+
+	if !slices.Contains(strings.Split(noProxy, ","), entry) {
+		return fmt.Sprintf("%s,%s", noProxy, entry)
+	}
+	return noProxy
 }
 
 func isRemoveManagedByLabelOnArgoCDDeletion() bool {

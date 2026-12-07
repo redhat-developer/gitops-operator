@@ -41,9 +41,11 @@ import (
 	promoter "github.com/argoproj-labs/gitops-promoter/api/v1alpha1"
 	apiregistrationv1 "k8s.io/kube-aggregator/pkg/apis/apiregistration/v1"
 
-	argoproj "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/common"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/controllers/argoutil"
+	argov1alpha1 "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1alpha1"
+	argoproj "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/common"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
+	aiconfig "github.com/redhat-developer/gitops-operator/argocd-operator/pkg/ai"
 )
 
 var _ reconcile.Reconciler = &ReconcileArgoCD{}
@@ -211,6 +213,128 @@ func TestReconcileArgoCD_Reconcile(t *testing.T) {
 		Namespace: testNamespace,
 	}, deployment); err != nil {
 		t.Fatalf("failed to find the redis deployment: %#v\n", err)
+	}
+}
+
+func TestReconcileArgoCD_AINotificationsEnrollmentRespectsSelector(t *testing.T) {
+	t.Setenv(enableAIFeaturesEnv, "true")
+	t.Setenv(aiTriggerTLSEnv, "false")
+	argoutil.SetRouteAPIFound(true)
+	a := makeTestArgoCD(func(a *argoproj.ArgoCD) {
+		a.UID = "ignored-argocd-uid"
+		a.Spec.AI = &argoproj.ArgoCDAISpec{Troubleshooting: true}
+	})
+	sch := makeTestReconcilerScheme(argov1alpha1.AddToScheme, argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme, configv1.Install, routev1.Install)
+	cl := makeTestReconcilerClient(sch, []client.Object{a, aiNotificationsServiceAccount(a)}, []client.Object{a}, nil)
+	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+	r.LabelSelector = "managed-by=gitops"
+	_, err := r.Reconcile(context.Background(), reconcile.Request{NamespacedName: client.ObjectKeyFromObject(a)})
+	if err == nil || !strings.Contains(err.Error(), "does not match the label selector") {
+		t.Fatalf("expected selector rejection, got %v", err)
+	}
+	key := client.ObjectKey{Name: aiconfig.EnrollmentConfigMapName, Namespace: testNamespace}
+	if err := cl.Get(context.Background(), key, &corev1.ConfigMap{}); !apierrors.IsNotFound(err) {
+		t.Fatalf("unmanaged instance was enrolled: %v", err)
+	}
+}
+
+func TestReconcileArgoCD_AINotificationsRetry(t *testing.T) {
+	t.Setenv(enableAIFeaturesEnv, "true")
+	t.Setenv(aiTriggerTLSEnv, "false")
+	argoutil.SetRouteAPIFound(true)
+	a := makeTestArgoCD(func(a *argoproj.ArgoCD) {
+		a.UID = "argocd-uid"
+		a.Spec.AI = &argoproj.ArgoCDAISpec{Troubleshooting: true}
+	})
+	sch := makeTestReconcilerScheme(argov1alpha1.AddToScheme, argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme, configv1.Install, routev1.Install)
+	cl := makeTestReconcilerClient(sch, []client.Object{a, aiNotificationsServiceAccount(a)}, []client.Object{a}, nil)
+	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+	if err := createNamespace(r, a.Namespace, ""); err != nil {
+		t.Fatal(err)
+	}
+	request := reconcile.Request{NamespacedName: client.ObjectKeyFromObject(a)}
+	result, err := r.Reconcile(context.Background(), request)
+	if err != nil || result.RequeueAfter != 5*time.Second {
+		t.Fatalf("missing token should schedule a retry: result=%v err=%v", result, err)
+	}
+
+	// The first reconciliation already created the Secret; Kubernetes would
+	// populate its token, so fill it in here rather than creating it again.
+	token := &corev1.Secret{}
+	if err := cl.Get(context.Background(), types.NamespacedName{
+		Name: aiTriggerTokenSecretName, Namespace: a.Namespace,
+	}, token); err != nil {
+		t.Fatal(err)
+	}
+	token.Data = map[string][]byte{"token": []byte("populated")}
+	if err := cl.Update(context.Background(), token); err != nil {
+		t.Fatal(err)
+	}
+	result, err = r.Reconcile(context.Background(), request)
+	if err != nil || result.RequeueAfter != 0 {
+		t.Fatalf("populated dependencies should finish setup: result=%v err=%v", result, err)
+	}
+}
+
+// AI alone can start the notifications controller, and turning it off does not
+// go through the spec.notifications.enabled predicate, so the reconciler itself
+// has to tear the controller down.
+func TestReconcileArgoCD_AINotificationsDisableRemovesController(t *testing.T) {
+	t.Setenv(enableAIFeaturesEnv, "true")
+	t.Setenv(aiTriggerTLSEnv, "false")
+	argoutil.SetRouteAPIFound(true)
+	a := makeTestArgoCD(func(a *argoproj.ArgoCD) {
+		a.UID = "argocd-uid"
+		a.Spec.AI = &argoproj.ArgoCDAISpec{Troubleshooting: true}
+	})
+	sch := makeTestReconcilerScheme(argov1alpha1.AddToScheme, argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme, configv1.Install, routev1.Install)
+	cl := makeTestReconcilerClient(sch, []client.Object{a, aiNotificationsServiceAccount(a)}, []client.Object{a}, nil)
+	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+	if err := createNamespace(r, a.Namespace, ""); err != nil {
+		t.Fatal(err)
+	}
+	request := reconcile.Request{NamespacedName: client.ObjectKeyFromObject(a)}
+	if _, err := r.Reconcile(context.Background(), request); err != nil {
+		t.Fatal(err)
+	}
+	token := &corev1.Secret{}
+	if err := cl.Get(context.Background(), types.NamespacedName{
+		Name: aiTriggerTokenSecretName, Namespace: a.Namespace,
+	}, token); err != nil {
+		t.Fatal(err)
+	}
+	token.Data = map[string][]byte{"token": []byte("populated")}
+	if err := cl.Update(context.Background(), token); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Reconcile(context.Background(), request); err != nil {
+		t.Fatal(err)
+	}
+
+	// spec.notifications stays empty throughout, so AI is the only reason the
+	// controller is running.
+	deployKey := types.NamespacedName{
+		Name:      nameWithSuffix("notifications-controller", a),
+		Namespace: a.Namespace,
+	}
+	if err := cl.Get(context.Background(), deployKey, &appsv1.Deployment{}); err != nil {
+		t.Fatalf("AI troubleshooting should start the notifications controller: %v", err)
+	}
+
+	current := &argoproj.ArgoCD{}
+	if err := cl.Get(context.Background(), client.ObjectKeyFromObject(a), current); err != nil {
+		t.Fatal(err)
+	}
+	current.Spec.AI = &argoproj.ArgoCDAISpec{Troubleshooting: false}
+	if err := cl.Update(context.Background(), current); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Reconcile(context.Background(), request); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := cl.Get(context.Background(), deployKey, &appsv1.Deployment{}); !apierrors.IsNotFound(err) {
+		t.Fatalf("disabling AI should remove the notifications controller Deployment, got err=%v", err)
 	}
 }
 
@@ -545,7 +669,7 @@ func TestReconcileArgoCD_Cleanup_RBACs_When_NamespaceManagement_Disabled(t *test
 	}
 
 	resObjs := []client.Object{argoCD, nsMgmt}
-	subresObjs := []client.Object{argoCD}
+	subresObjs := []client.Object{argoCD, nsMgmt}
 	runtimeObjs := []runtime.Object{}
 	sch := makeTestReconcilerScheme(argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme, configv1.Install, routev1.Install)
 	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, runtimeObjs)
@@ -586,16 +710,101 @@ func TestReconcileArgoCD_Cleanup_RBACs_When_NamespaceManagement_Disabled(t *test
 	assert.NoError(t, err)
 
 	// Roles and Rolebinding should be deleted
-	_, err = client.RbacV1().Roles(testNamespace).Get(context.TODO(), "test-role", metav1.GetOptions{})
+	_, err = client.RbacV1().Roles(testNamespace).Get(context.TODO(), role.Name, metav1.GetOptions{})
 	assert.ErrorContains(t, err, "not found")
 
-	_, err = client.RbacV1().RoleBindings(testNamespace).Get(context.TODO(), "test-rolebinding", metav1.GetOptions{})
+	_, err = client.RbacV1().RoleBindings(testNamespace).Get(context.TODO(), roleBinding.Name, metav1.GetOptions{})
 	assert.ErrorContains(t, err, "not found")
 
 	// Secret should be deleted
 	updatedSecret, err := client.CoreV1().Secrets(argoCD.Namespace).Get(context.TODO(), secret.Name, metav1.GetOptions{})
 	assert.NoError(t, err)
 	assert.Equal(t, "", string(updatedSecret.Data["namespaces"]))
+}
+
+// With NamespaceManagement disabled, the reconciler tears down the RBACs it created for
+// NamespaceManagement CRs. A namespace that is also labelled
+// `argocd.argoproj.io/managed-by: <argocd namespace>` is managed through the label too, so its
+// RBACs and its entry in the cluster secret are still needed and must survive that teardown.
+// Removing them achieves nothing: reconcileResources and reconcileClusterPermissionsSecret
+// restore both later in the same pass, and each write re-enqueues the CR, live-locking the
+// controller in an endless reconcile loop.
+//
+// TestReconcileArgoCD_Cleanup_RBACs_When_NamespaceManagement_Disabled covers the opposite case,
+// where the namespace has no such label and its RBACs are correctly removed.
+func TestReconcileArgoCD_Cleanup_Skipped_When_Namespace_Has_ManagedByLabel(t *testing.T) {
+	argoutil.SetRouteAPIFound(true) // Setup Route API for tests that call full reconciler
+	managedNS := "tenant-ns"
+	argoCD := makeArgoCD()
+	argoCD.Spec.NamespaceManagement = nil
+
+	// Setup a NamespaceManagement CR managed by this ArgoCD, in a label-managed namespace
+	nsMgmt := &argoproj.NamespaceManagement{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "test-ns-mgmt",
+			Namespace: managedNS,
+		},
+		Spec: argoproj.NamespaceManagementSpec{
+			ManagedBy: argoCD.Namespace,
+		},
+	}
+
+	resObjs := []client.Object{argoCD, nsMgmt}
+	subresObjs := []client.Object{argoCD, nsMgmt}
+	runtimeObjs := []runtime.Object{}
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme, configv1.Install, routev1.Install)
+	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, runtimeObjs)
+	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+
+	assert.NoError(t, createNamespace(r, argoCD.Namespace, ""))
+	assert.NoError(t, createNamespace(r, managedNS, argoCD.Namespace))
+
+	// Create Role and RoleBinding in the managed namespace
+	client := r.K8sClient.(*testclient.Clientset)
+	role := newRole("test-role", policyRuleForApplicationController(), argoCD)
+	role.Namespace = managedNS
+	_, err := client.RbacV1().Roles(managedNS).Create(context.TODO(), role, metav1.CreateOptions{})
+	assert.NoError(t, err)
+
+	roleBinding := newRoleBindingWithname("test-rolebinding", argoCD)
+	roleBinding.Namespace = managedNS
+	_, err = client.RbacV1().RoleBindings(managedNS).Create(context.TODO(), roleBinding, metav1.CreateOptions{})
+	assert.NoError(t, err)
+
+	// Create the cluster secret listing both namespaces
+	namespacesValue := strings.Join([]string{argoCD.Namespace, managedNS}, ",")
+	secret := argoutil.NewSecretWithSuffix(argoCD, "test")
+	secret.Labels = map[string]string{common.ArgoCDSecretTypeLabel: "cluster"}
+	secret.Data = map[string][]byte{
+		"server":     []byte(common.ArgoCDDefaultServer),
+		"namespaces": []byte(namespacesValue),
+	}
+	_, err = client.CoreV1().Secrets(argoCD.Namespace).Create(context.TODO(), secret, metav1.CreateOptions{})
+	assert.NoError(t, err)
+
+	req := reconcile.Request{
+		NamespacedName: types.NamespacedName{
+			Name:      argoCD.Name,
+			Namespace: argoCD.Namespace,
+		},
+	}
+
+	// Reconcile twice: the second pass must observe exactly the same state as the first,
+	// i.e. the controller has converged.
+	for i := range 2 {
+		_, err = r.Reconcile(context.TODO(), req)
+		assert.NoError(t, err)
+
+		_, err = client.RbacV1().Roles(managedNS).Get(context.TODO(), role.Name, metav1.GetOptions{})
+		assert.NoError(t, err, "Role should be preserved on pass %d", i+1)
+
+		_, err = client.RbacV1().RoleBindings(managedNS).Get(context.TODO(), roleBinding.Name, metav1.GetOptions{})
+		assert.NoError(t, err, "RoleBinding should be preserved on pass %d", i+1)
+
+		updatedSecret, err := client.CoreV1().Secrets(argoCD.Namespace).Get(context.TODO(), secret.Name, metav1.GetOptions{})
+		assert.NoError(t, err)
+		assert.Equal(t, namespacesValue, string(updatedSecret.Data["namespaces"]), "cluster secret should be unchanged on pass %d", i+1)
+	}
 }
 
 func Test_restoreTrackingLabelsForOrphanedNamespaces(t *testing.T) {

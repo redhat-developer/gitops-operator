@@ -7,8 +7,9 @@ import (
 
 	"github.com/argoproj/argo-cd/v3/util/glob"
 
-	argoproj "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/common"
+	argoproj "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/common"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
 
 	corev1 "k8s.io/api/core/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -47,6 +48,9 @@ func isSecretOfInterest(o client.Object) bool {
 	if o.GetName() == common.ArgoCDRedisServerTLSSecretName {
 		return true
 	}
+	if strings.HasSuffix(o.GetName(), "-"+common.ImageUpdaterWebhookTLSSecretSuffix) {
+		return true
+	}
 	return false
 }
 
@@ -61,6 +65,9 @@ func isOwnerOfInterest(owner v1.OwnerReference) bool {
 		return true
 	}
 	if strings.HasSuffix(owner.Name, "-redis") {
+		return true
+	}
+	if strings.HasSuffix(owner.Name, "-"+common.ImageUpdaterWebhookSuffix) {
 		return true
 	}
 	return false
@@ -93,6 +100,8 @@ func (r *ReconcileArgoCD) isUserManagedSecret(ctx context.Context, o client.Obje
 	} else if argocd.Spec.Prometheus.Route.UseExternalCertificate() && argocd.Spec.Prometheus.Route.TLS.ExternalCertificate.Name == o.GetName() {
 		ok = true
 	} else if argocd.Spec.ApplicationSet != nil && argocd.Spec.ApplicationSet.WebhookServer.Route.UseExternalCertificate() && argocd.Spec.ApplicationSet.WebhookServer.Route.TLS.ExternalCertificate.Name == o.GetName() {
+		ok = true
+	} else if argocd.Spec.ImageUpdater.WebhookServer.Route.UseExternalCertificate() && argocd.Spec.ImageUpdater.WebhookServer.Route.TLS.ExternalCertificate.Name == o.GetName() {
 		ok = true
 	}
 
@@ -276,6 +285,52 @@ func (r *ReconcileArgoCD) applicationSetSCMTLSConfigMapMapper(ctx context.Contex
 		}
 		result = []reconcile.Request{
 			{NamespacedName: namespacedName},
+		}
+	}
+
+	return result
+}
+
+// imageUpdaterWatchNSMapper maps a Namespace create/delete event to every ArgoCD instance
+// whose IMAGE_UPDATER_WATCH_NAMESPACES glob/regex patterns match that namespace name.
+// This ensures RBAC and the deployment env var are refreshed immediately when a matching
+// namespace appears or disappears, rather than waiting for the next unrelated reconcile
+// on the ArgoCD CR itself.
+func (r *ReconcileArgoCD) imageUpdaterWatchNSMapper(ctx context.Context, o client.Object) []reconcile.Request {
+	var result []reconcile.Request
+
+	namespaceName := o.GetName()
+
+	argocds := &argoproj.ArgoCDList{}
+	if err := r.List(ctx, argocds, &client.ListOptions{}); err != nil {
+		return result
+	}
+
+	for i := range argocds.Items {
+		argocd := &argocds.Items[i]
+		if !argocd.Spec.ImageUpdater.Enabled {
+			continue
+		}
+		env := argoutil.EnvGet(argocd.Spec.ImageUpdater.Env, "IMAGE_UPDATER_WATCH_NAMESPACES")
+		if env == nil {
+			continue
+		}
+		watchNS := strings.TrimSpace(env.Value)
+		// normalizeWatchNamespaces canonicalizes "*," → "*", rejects "*,team-a", etc.
+		// On error (invalid config) or when the value resolves to a sentinel, skip:
+		// the main reconcile loop will surface the error.
+		normalized, err := normalizeWatchNamespaces(watchNS, argocd.Namespace)
+		if err != nil || normalized == "" || normalized == "*" {
+			continue
+		}
+		patterns := splitAndFilterPatterns(normalized)
+		if len(patterns) == 0 {
+			continue
+		}
+		if glob.MatchStringInList(patterns, namespaceName, glob.REGEXP) {
+			result = append(result, reconcile.Request{
+				NamespacedName: client.ObjectKey{Name: argocd.Name, Namespace: argocd.Namespace},
+			})
 		}
 	}
 

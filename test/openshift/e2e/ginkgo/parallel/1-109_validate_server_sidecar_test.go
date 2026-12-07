@@ -19,9 +19,9 @@ package parallel
 import (
 	"context"
 
-	argov1beta1api "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
 	deploymentFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/deployment"
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
@@ -54,7 +54,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating an ArgoCD CR with a sidecar in the application controller")
 			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			defer cleanupFunc()
+			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
 				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
@@ -62,7 +62,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 					Server: argov1beta1api.ArgoCDServerSpec{
 						SidecarContainers: []corev1.Container{{
 							Name:  "sidecar",
-							Image: "quay.io/fedora/fedora:latest",
+							Image: fixture.SidecarImage,
 							Resources: corev1.ResourceRequirements{
 								Limits: corev1.ResourceList{
 									corev1.ResourceCPU:    resource.MustParse("50m"),
@@ -89,7 +89,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(sidecarContainer).ToNot(BeNil())
 
 			Expect(sidecarContainer.Name).To(Equal("sidecar"))
-			Expect(sidecarContainer.Image).To(Equal("quay.io/fedora/fedora:latest"))
+			Expect(sidecarContainer.Image).To(Equal(fixture.SidecarImage))
 			Expect(sidecarContainer.Resources.Limits.Cpu().String()).To(Equal("50m"))
 			Expect(sidecarContainer.Resources.Limits.Memory().String()).To(Equal("64Mi"))
 

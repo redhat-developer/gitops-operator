@@ -15,9 +15,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 
-	argoproj "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/common"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/controllers/argoutil"
+	argoproj "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/common"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
 )
 
 func testOwnerRef(cr *argoproj.ArgoCD) metav1.OwnerReference {
@@ -430,6 +430,7 @@ func TestReconcileServiceAccount_SetsImagePullSecrets(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Len(t, retrieved.ImagePullSecrets, 1)
 	assert.Equal(t, "my-pull-secret", retrieved.ImagePullSecrets[0].Name)
+	assert.False(t, *retrieved.AutomountServiceAccountToken)
 }
 
 func TestReconcileServiceAccount_UpdatesImagePullSecrets(t *testing.T) {

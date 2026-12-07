@@ -5,6 +5,12 @@
 # - use environment variables to overwrite this value (e.g export VERSION=0.0.2)
 VERSION ?= ""
 
+# ARGO_CD_TARGET_VERSION is the target version that argocd-operator will install.
+# Update this when you upgrade the Argo CD dependencies of the project.
+# After updating, call 'make update-dependencies'.
+# Notes:
+# - String should NOT begin with 'v' prefix, e.g. 'v3.1.1'
+ARGO_CD_TARGET_VERSION ?= 3.6.2
 
 # Try to detect Docker or Podman
 CONTAINER_RUNTIME := $(shell command -v docker 2> /dev/null || command -v podman 2> /dev/null)
@@ -62,11 +68,19 @@ endif
 # Image URL to use all building/pushing image targets
 IMG ?= $(IMAGE):$(VERSION)
 
+# Keep the development default aligned with version/version.go when VERSION is unset.
+OPERATOR_VERSION = $(or $(strip $(subst ",,$(VERSION))),0.0.1)
+# Set VERSION or override the full AI controller image.
+GITOPS_AI_CONTROLLER_IMG ?= quay.io/redhat-developer/gitops-ai-controller:v$(OPERATOR_VERSION)
+
 # Set the Operator SDK version to use.
 # This is useful for CI or a project to utilize a specific version of the operator-sdk toolkit.
 OPERATOR_SDK_VERSION ?= v1.35.0
 # Set the path to Operator SDK - OPERATOR_SDK_VERSION will be ignored.
 OPERATOR_SDK ?= bin/operator-sdk
+
+# K8s version to use for reference documentation.
+KUBERNETES_API_VERSION ?= 1.35
 
 # Get the currently used golang install path (in GOPATH/bin, unless GOBIN is set)
 ifeq (,$(shell go env GOBIN))
@@ -76,7 +90,6 @@ GOBIN=$(shell go env GOBIN)
 endif
 
 # Setting SHELL to bash allows bash commands to be executed by recipes.
-# This is a requirement for 'setup-envtest.sh' in the test target.
 # Options are set to exit when a recipe line exits non-zero or a piped command fails.
 SHELL = /usr/bin/env bash -o pipefail
 .SHELLFLAGS = -ec
@@ -126,44 +139,35 @@ generate: controller-gen ## Generate code containing DeepCopy, DeepCopyInto, and
 
 .PHONY: fmt
 fmt: ## Run go fmt against code.
+	cd argocd-operator && go fmt ./...
 	go fmt ./...
 
 .PHONY: vet
 vet: ## Run go vet against code.
+	cd argocd-operator && go vet ./...
 	go vet ./...
 
-.PHONY: test-all
-test-all: manifests generate fmt vet ## Run all tests.
-	go test -timeout 1h ./... -coverprofile cover.out
+.PHONY: update-dependencies
+update-dependencies: ## Update Go dependencies and regenerate CRDs, manifests and bundle.
+	hack/update-dependencies-script/run.sh
 
-.PHONY: test-e2e
-test-e2e: manifests generate fmt vet ## Run e2e tests.
-	REDIS_CONFIG_PATH="build/redis" go test -p 1 -timeout 1h ./test/e2e -coverprofile cover.out -ginkgo.v
-	REDIS_CONFIG_PATH="build/redis" go test -p 1 -timeout 1h ./test/nondefaulte2e -coverprofile cover.out -ginkgo.v
+.PHONY: update-dependencies-argocd
+update-dependencies-argocd: ## Update only the Argo CD dependency.
+	hack/update-dependencies-script/argocd/run.sh
 
-.PHONY: test-metrics
-test-metrics:
-	go test -timeout 30m ./test/e2e -ginkgo.focus="Argo CD metrics controller" -coverprofile cover.out -ginkgo.v
+.PHONY: update-dependencies-gitops-promoter
+update-dependencies-gitops-promoter: ## Update only the GitOps Promoter dependency.
+	hack/update-dependencies-script/gitops-promoter/run.sh
 
-.PHONY: test-route
-test-route:
-	go test -timeout 30m ./test/e2e -ginkgo.focus="Argo CD ConsoleLink controller" -coverprofile cover.out -ginkgo.v
-
-
-.PHONY: test-gitopsservice
-test-gitopsservice:
-	go test -p 1 -timeout 1h ./test/e2e -ginkgo.focus="GitOpsServiceController" -coverprofile cover.out -ginkgo.v
-
-
-.PHONY: test-gitopsservice-nondefault
-test-gitopsservice-nondefault:
-	go test -p 1 -timeout 30m ./test/nondefaulte2e -ginkgo.focus="GitOpsServiceNoDefaultInstall" -coverprofile cover.out -ginkgo.v
+get-image-updater-crd: ## Download Image Updater CRD.
+	@echo "downloading image updater crd"
+	@curl -sSLo config/crd/bases/argocd-image-updater.argoproj.io_imageupdaters.yaml https://raw.githubusercontent.com/argoproj-labs/argocd-image-updater/master/config/crd/bases/argocd-image-updater.argoproj.io_imageupdaters.yaml
 
 .PHONY: test
 test: manifests generate fmt vet ## Run unit tests.
-	cd argocd-operator && make test
-	REDIS_CONFIG_PATH="build/redis" go test `go list ./... | grep -v test` -coverprofile cover.out
+	cd argocd-operator && REDIS_CONFIG_PATH="$(shell pwd)/build/redis" go test $$(go list ./... | grep -E -v '/tests/ginkgo') -coverprofile cover.out
 
+	REDIS_CONFIG_PATH="build/redis" go test $$(go list ./... | grep -v test) -coverprofile cover.out
 
 .PHONY: e2e-tests-ginkgo
 e2e-tests-ginkgo: e2e-tests-sequential-ginkgo e2e-tests-parallel-ginkgo  ## Runs Ginkgo e2e sequential and parallel tests
@@ -171,12 +175,12 @@ e2e-tests-ginkgo: e2e-tests-sequential-ginkgo e2e-tests-parallel-ginkgo  ## Runs
 .PHONY: e2e-tests-sequential-ginkgo
 e2e-tests-sequential-ginkgo: ginkgo ## Runs Ginkgo e2e sequential tests
 	@echo "Running GitOps Operator sequential Ginkgo E2E tests..."
-	$(GINKGO_CLI) -v --trace --label-filter=$(OCP_LABEL_FILTER) --no-color --timeout 270m -r ./test/openshift/e2e/ginkgo/sequential
+	$(GINKGO_CLI) -vv --trace --label-filter=$(OCP_LABEL_FILTER) --no-color --timeout 360m --flake-attempts 2 -r ./test/openshift/e2e/ginkgo/sequential
 
 .PHONY: e2e-tests-parallel-ginkgo ## Runs Ginkgo e2e parallel tests, (Defaults to 5 runs at a time)
 e2e-tests-parallel-ginkgo: ginkgo
 	@echo "Running GitOps Operator parallel Ginkgo E2E tests..."
-	$(GINKGO_CLI) -p -v -procs=5 --trace --label-filter=$(OCP_LABEL_FILTER) --no-color  --timeout 60m -r ./test/openshift/e2e/ginkgo/parallel
+	$(GINKGO_CLI) -p -vv -procs=5 --trace --label-filter=$(OCP_LABEL_FILTER) --no-color --timeout 120m --flake-attempts 2 -r ./test/openshift/e2e/ginkgo/parallel
 
 .PHONY: e2e-tests-sequential
 e2e-tests-sequential:
@@ -189,12 +193,12 @@ e2e-tests-parallel:
 .PHONY: e2e-xks-tests-sequential-ginkgo
 e2e-xks-tests-sequential-ginkgo: ginkgo ## Runs Ginkgo e2e sequential tests
 	@echo "Running GitOps Operator sequential Ginkgo E2E tests..."
-	$(GINKGO_CLI) -v --trace --label-filter=$(XKS_LABEL_FILTER) --no-color  --timeout 240m -r ./test/openshift/e2e/ginkgo/sequential 
+	$(GINKGO_CLI) -vv --trace --label-filter=$(XKS_LABEL_FILTER) --no-color  --timeout 360m --flake-attempts 2 -r ./test/openshift/e2e/ginkgo/sequential
 
 .PHONY: e2e-xks-tests-parallel-ginkgo ## Runs Ginkgo e2e parallel tests, (Defaults to 5 runs at a time)
 e2e-xks-tests-parallel-ginkgo: ginkgo
 	@echo "Running GitOps Operator parallel Ginkgo E2E tests..."
-	$(GINKGO_CLI) -p -v -procs=5 --trace --label-filter=$(XKS_LABEL_FILTER) --no-color  --timeout 60m -r ./test/openshift/e2e/ginkgo/parallel
+	$(GINKGO_CLI) -p -vv -procs=5 --trace --label-filter=$(XKS_LABEL_FILTER) --no-color --timeout 300m --flake-attempts 2 -r ./test/openshift/e2e/ginkgo/parallel
 
 ##@ Build
 
@@ -204,15 +208,25 @@ build: generate fmt vet ## Build manager binary.
 
 .PHONY: run
 run: manifests generate fmt vet ## Run a controller from your host.
-	ARGOCD_OPERATOR_NAMESPACE=openshift-gitops-operator CLUSTER_SCOPED_ARGO_ROLLOUTS_NAMESPACES=argo-rollouts,test-rom-ns-1,rom-ns-1,openshift-gitops  ARGOCD_CLUSTER_CONFIG_NAMESPACES="openshift-gitops, argocd-e2e-cluster-config, argocd-test-impersonation-1-046, argocd-agent-principal-1-051, argocd-agent-agent-1-052, appset-argocd, appset-old-ns, appset-new-ns, ns-hosting-principal, ns-hosting-managed-agent, ns-hosting-autonomous-agent, appset-argocd-clusterrole, gitops-promoter-1-134"  REDIS_CONFIG_PATH="build/redis"   go run ./cmd/main.go
+	ARGOCD_OPERATOR_NAMESPACE=openshift-gitops-operator CLUSTER_SCOPED_ARGO_ROLLOUTS_NAMESPACES=argo-rollouts,test-rom-ns-1,rom-ns-1,openshift-gitops  ARGOCD_CLUSTER_CONFIG_NAMESPACES="openshift-gitops, argocd-e2e-cluster-config, argocd-test-impersonation-1-046, argocd-agent-principal-1-051, argocd-agent-agent-1-052, argocd-spiffe-1-136, appset-argocd, appset-old-ns, appset-new-ns, ns-hosting-principal, ns-hosting-managed-agent, ns-hosting-autonomous-agent, appset-argocd-clusterrole, gitops-promoter-1-134"  REDIS_CONFIG_PATH="build/redis"   go run ./cmd/main.go
 
 .PHONY: docker-build
 docker-build: test ## Build container image with the manager.
-	$(CONTAINER_RUNTIME) build -t ${IMG} .
+	$(CONTAINER_RUNTIME) build --build-arg VERSION="$(OPERATOR_VERSION)" -t ${IMG} .
 
 .PHONY: docker-push
 docker-push: ## Push container image with the manager.
 	$(CONTAINER_RUNTIME) push ${IMG}
+
+.PHONY: docker-build-gitops-ai-controller
+docker-build-gitops-ai-controller: ## Build the gitops-ai-controller container image.
+	$(CONTAINER_RUNTIME) build $(if $(PLATFORM),--platform $(PLATFORM)) -f Dockerfile.gitops-ai-controller \
+		--build-arg COMMIT=$(shell git rev-parse --short HEAD) \
+		-t $(GITOPS_AI_CONTROLLER_IMG) .
+
+.PHONY: docker-push-gitops-ai-controller
+docker-push-gitops-ai-controller: ## Push the gitops-ai-controller container image.
+	$(CONTAINER_RUNTIME) push $(GITOPS_AI_CONTROLLER_IMG)
 
 ##@ Build Dependencies
 
@@ -351,12 +365,16 @@ catalog-push: ## Push a catalog image.
 .PHONY: gosec
 gosec: go_sec
 	$(GO_SEC) --exclude-dir "hack/upgrade-rollouts-manager" --exclude-dir "argocd-operator/hack/"  ./...
+	cd argocd-operator && $(GO_SEC) --exclude-dir "hack/" ./...
+
+# Set LINT_AUTOFIX=false to report lint issues without applying fixes.
+LINT_AUTOFIX ?= true
 
 .PHONY: lint
 lint: golangci_lint
 	$(GOLANGCI_LINT) --version
-	$(GOLANGCI_LINT) run --fix --verbose --timeout 300s
-	cd argocd-operator && $(GOLANGCI_LINT) run --fix --verbose --timeout 300s
+	$(GOLANGCI_LINT) run --fix=$(LINT_AUTOFIX) --verbose --timeout 300s
+	cd argocd-operator && $(GOLANGCI_LINT) run --fix=$(LINT_AUTOFIX) --verbose --timeout 300s
 
 
 GO_SEC = $(shell pwd)/bin/gosec
@@ -381,3 +399,22 @@ GOFLAGS="" GOBIN=$(PROJECT_DIR)/bin go install $(2) ;\
 rm -rf $$TMP_DIR ;\
 }
 endef
+
+.PHONY: apidocs-gen
+apidocs-gen: ## Generate API documentation.
+	$(call crd-ref-docs,./api/v1alpha1/,./docs/reference/api-v1alpha1.md)
+	$(call crd-ref-docs,./api/v1beta1/,./docs/reference/api-v1beta1.md)
+
+define crd-ref-docs
+# The config have the k8s version injected so it does not have to be updated there
+go run github.com/elastic/crd-ref-docs@v0.3.0 \
+	--config=<(sed 's/__KUBERNETES_API_VERSION__/$(KUBERNETES_API_VERSION)/' ./docs/crd-ref-docs.config.yaml) \
+	--source-path=argocd-operator/$(1) \
+	--log-level=info \
+	--renderer=markdown \
+	--output-path=$(2)
+endef
+
+.PHONY: serve-docs
+serve-docs: apidocs-gen ## Serve documentation locally using mkdocs in a container
+	$(CONTAINER_RUNTIME) run --rm -it -p 8000:8000 -v $(PWD):/gitops-operator:Z -w /gitops-operator --name gitops-operator-mkdocs registry.access.redhat.com/ubi9/python-311:latest /bin/bash -c "pip install -r docs/requirements.txt && mkdocs serve -a 0.0.0.0:8000"

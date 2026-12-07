@@ -33,14 +33,6 @@ import (
 
 	rolloutManagerApi "github.com/argoproj-labs/argo-rollouts-manager/api/v1alpha1"
 	rolloutManagerProvisioner "github.com/argoproj-labs/argo-rollouts-manager/controllers"
-	argov1alpha1api "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1alpha1"
-	argov1beta1api "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
-	argocdcommon "github.com/argoproj-labs/gitops-operator/argocd-operator/common"
-	argocdprovisioner "github.com/argoproj-labs/gitops-operator/argocd-operator/controllers/argocd"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/controllers/argoutil"
-	notificationsprovisioner "github.com/argoproj-labs/gitops-operator/argocd-operator/controllers/notificationsconfiguration"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/pkg/cacheutils"
-	cw "github.com/argoproj-labs/gitops-operator/argocd-operator/pkg/clientwrapper"
 	promoter "github.com/argoproj-labs/gitops-promoter/api/v1alpha1"
 	appsv1 "github.com/openshift/api/apps/v1"
 	configv1 "github.com/openshift/api/config/v1"
@@ -51,6 +43,14 @@ import (
 	operatorsv1 "github.com/operator-framework/api/pkg/operators/v1"
 	operatorsv1alpha1 "github.com/operator-framework/api/pkg/operators/v1alpha1"
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
+	argov1alpha1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1alpha1"
+	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
+	argocdcommon "github.com/redhat-developer/gitops-operator/argocd-operator/common"
+	argocdprovisioner "github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argocd"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
+	notificationsprovisioner "github.com/redhat-developer/gitops-operator/argocd-operator/controllers/notificationsconfiguration"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/pkg/cacheutils"
+	cw "github.com/redhat-developer/gitops-operator/argocd-operator/pkg/clientwrapper"
 	corev1 "k8s.io/api/core/v1"
 	crdv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"k8s.io/apimachinery/pkg/labels"
@@ -67,19 +67,23 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/manager"
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 
+	goversion "github.com/hashicorp/go-version"
 	tlspkg "github.com/openshift/controller-runtime-common/pkg/tls"
 	pipelinesv1alpha1 "github.com/redhat-developer/gitops-operator/api/v1alpha1"
 	"github.com/redhat-developer/gitops-operator/common"
 	"github.com/redhat-developer/gitops-operator/controllers"
 	"github.com/redhat-developer/gitops-operator/controllers/argocd/openshift"
 	"github.com/redhat-developer/gitops-operator/controllers/util"
+	aioperator "github.com/redhat-developer/gitops-operator/internal/ai/operator"
 	k8sruntime "k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/metrics/filters"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/pkg/tlsprofile"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/pkg/tlsprofile"
 	//+kubebuilder:scaffold:imports
 )
+
+const aiMinOCPVersion = "5.0"
 
 var (
 	scheme   = k8sruntime.NewScheme()
@@ -112,6 +116,10 @@ func main() {
 	flag.BoolVar(&enableHTTP2, "enable-http2", enableHTTP2, "If HTTP/2 should be enabled for the metrics and webhook servers.")
 	flag.BoolVar(&disableClusterTLSProfile, "disable-cluster-tls-profile", false, "Disable use of the cluster TLS security profile")
 	flag.BoolVar(&secureMetrics, "metrics-secure", secureMetrics, "If the metrics endpoint should be served securely.")
+	enableAIFeatures := strings.EqualFold(os.Getenv("GITOPS_AI_ENABLED"), "true")
+	flag.BoolVar(&enableAIFeatures, "gitops-ai-enabled", enableAIFeatures,
+		"Enable AI-assisted GitOps features such as automated application diagnosis. "+
+			"Set GITOPS_AI_ENABLED=true or --gitops-ai-enabled to enable.")
 
 	//Configure log level
 	logLevelStr := strings.ToLower(os.Getenv("LOG_LEVEL"))
@@ -138,6 +146,12 @@ func main() {
 	}
 	opts.BindFlags(flag.CommandLine)
 	flag.Parse()
+	// Notification helpers in the embedded Argo CD operator read this setting
+	// from the environment. Apply the parsed flag so both controllers agree.
+	if err := os.Setenv("GITOPS_AI_ENABLED", fmt.Sprint(enableAIFeatures)); err != nil {
+		setupLog.Error(err, "unable to configure AI features")
+		os.Exit(1)
+	}
 	if strings.EqualFold(os.Getenv("DISABLE_CLUSTER_TLS_PROFILE"), "true") {
 		disableClusterTLSProfile = true
 	}
@@ -231,6 +245,42 @@ func main() {
 		client = mgr.GetClient()
 	}
 
+	if enableAIFeatures && util.IsConfigAPIFound() {
+		// The Config API is otherwise registered further below, and the
+		// registration above is skipped when the cluster TLS profile is
+		// disabled. Without it the typed ClusterVersion read fails and AI
+		// features are switched off for the rest of the process.
+		// AddToScheme is idempotent, so the later registration still stands.
+		utilruntime.Must(configv1.AddToScheme(mgr.GetScheme()))
+		directClient, err := crclient.New(ctrl.GetConfigOrDie(), crclient.Options{Scheme: mgr.GetScheme()})
+		if err != nil {
+			setupLog.Error(err, "unable to create client for AI version check; disabling AI features")
+			enableAIFeatures = false
+		}
+		var ocpVersionStr string
+		if enableAIFeatures {
+			ocpVersionStr, err = util.GetClusterVersion(directClient)
+		}
+		if err != nil {
+			setupLog.Error(err, "unable to determine cluster version; disabling AI features")
+			enableAIFeatures = false
+		} else if ocpVersionStr != "" {
+			minAIVer, _ := goversion.NewVersion(aiMinOCPVersion)
+			clusterVer, err := goversion.NewVersion(ocpVersionStr)
+			if err != nil || clusterVer.Core().LessThan(minAIVer) {
+				setupLog.Info("AI features require OCP "+aiMinOCPVersion+" or later; disabling",
+					"clusterVersion", ocpVersionStr)
+				enableAIFeatures = false
+			}
+		}
+		if !enableAIFeatures {
+			if err := os.Setenv("GITOPS_AI_ENABLED", "false"); err != nil {
+				setupLog.Error(err, "unable to update AI feature flag")
+				os.Exit(1)
+			}
+		}
+	}
+
 	if util.IsConfigAPIFound() && !disableClusterTLSProfile {
 		watcher := &tlspkg.SecurityProfileWatcher{
 			Client:                mgr.GetClient(),
@@ -317,15 +367,32 @@ func main() {
 		os.Exit(1)
 	}
 
+	centralTLSConfigProfile := tlsprofile.TLSConfigProfile{
+		DisableClusterTLSProfile: disableClusterTLSProfile,
+		MinVersion:               profile.MinTLSVersion,
+		Ciphers:                  profile.Ciphers,
+		CurvePreferences:         profile.Groups,
+	}
+
 	if util.IsOpenShiftCluster() {
 		if err = (&controllers.ReconcileGitopsService{
 			Client:                client,
 			Scheme:                mgr.GetScheme(),
 			DisableDefaultInstall: strings.ToLower(os.Getenv(common.DisableDefaultInstallEnvVar)) == "true",
-			CentralTLSProfile:     profile,
+			CentralTLSProfile:     centralTLSConfigProfile,
 			PluginNamespace:       pluginNamespace,
 		}).SetupWithManager(mgr); err != nil {
 			setupLog.Error(err, "unable to create controller", "controller", "GitopsService")
+			os.Exit(1)
+		}
+
+		if err = (&aioperator.GitOpsAIControllerReconciler{
+			Client:            client,
+			EnableAIFeatures:  enableAIFeatures,
+			OperatorNamespace: pluginNamespace,
+			LabelSelector:     labelSelectorFlag,
+		}).SetupWithManager(mgr); err != nil {
+			setupLog.Error(err, "unable to create controller", "controller", "GitOpsAIController")
 			os.Exit(1)
 		}
 	} else {
@@ -372,17 +439,13 @@ func main() {
 	argocdprovisioner.Register(openshift.ReconcilerHook, openshift.BuilderHook)
 
 	if err = (&argocdprovisioner.ReconcileArgoCD{
-		Client:            client,
-		Scheme:            mgr.GetScheme(),
-		LabelSelector:     labelSelectorFlag,
-		K8sClient:         k8sClient,
-		LocalUsers:        argocdprovisioner.NewLocalUsersInfo(),
-		FipsConfigChecker: argoutil.NewLinuxFipsConfigChecker(),
-		CentralTLSConfigProfile: tlsprofile.TLSConfigProfile{
-			DisableClusterTLSProfile: disableClusterTLSProfile,
-			MinVersion:               profile.MinTLSVersion,
-			Ciphers:                  profile.Ciphers,
-		},
+		Client:                  client,
+		Scheme:                  mgr.GetScheme(),
+		LabelSelector:           labelSelectorFlag,
+		K8sClient:               k8sClient,
+		LocalUsers:              argocdprovisioner.NewLocalUsersInfo(),
+		FipsConfigChecker:       argoutil.NewLinuxFipsConfigChecker(),
+		CentralTLSConfigProfile: centralTLSConfigProfile,
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "Argo CD")
 		os.Exit(1)

@@ -19,10 +19,10 @@ package parallel
 import (
 	"context"
 
-	argov1beta1api "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
 	argoprojv1a1 "github.com/argoproj/argo-cd/v3/pkg/apis/application/v1alpha1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
 	argocdFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/argocd"
 	ssFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/statefulset"
@@ -34,11 +34,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-var _ = Describe("GitOps Operator Parallel E2E Test", func() {
+var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 	const (
-		argoCDName   = "example-argocd"
-		appName      = "guestbook"
-		appNamespace = "guestbook-1-120"
+		argoCDName = "example-argocd"
+		appName    = "guestbook"
 	)
 
 	var (
@@ -57,7 +56,7 @@ var _ = Describe("GitOps Operator Parallel E2E Test", func() {
 	Context("1-120_validate_resource_health_persisted_in_application_status", func() {
 		It("should persist resource health in Application CR status when configured", func() {
 			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			defer cleanupFunc()
+			DeferCleanup(cleanupFunc)
 
 			Expect(k8sClient.Get(ctx, client.ObjectKey{
 				Name:      ns.Name,
@@ -83,9 +82,6 @@ var _ = Describe("GitOps Operator Parallel E2E Test", func() {
 			}}
 			Eventually(ss).Should(ssFixture.HaveReadyReplicas(1))
 
-			targetNamespace, cleanupFunc := fixture.CreateManagedNamespaceWithCleanupFunc(appNamespace, ns.Name)
-			defer cleanupFunc()
-
 			By("Creating ArgoCD Application CR")
 			app := &argoprojv1a1.Application{
 				ObjectMeta: metav1.ObjectMeta{
@@ -101,7 +97,7 @@ var _ = Describe("GitOps Operator Parallel E2E Test", func() {
 					},
 					Destination: argoprojv1a1.ApplicationDestination{
 						Server:    "https://kubernetes.default.svc",
-						Namespace: targetNamespace.Name,
+						Namespace: ns.Name,
 					},
 					SyncPolicy: &argoprojv1a1.SyncPolicy{
 						Automated: &argoprojv1a1.SyncPolicyAutomated{},
@@ -142,7 +138,7 @@ var _ = Describe("GitOps Operator Parallel E2E Test", func() {
 
 		It("should not persist resource health and use resourceHealthSource when controller.resource.health.persist=false", func() {
 			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			defer cleanupFunc()
+			DeferCleanup(cleanupFunc)
 
 			By("Creating ArgoCD CR with controller.resource.health.persist=false")
 			argoCD := &argov1beta1api.ArgoCD{
@@ -162,9 +158,6 @@ var _ = Describe("GitOps Operator Parallel E2E Test", func() {
 			}}
 			Eventually(ss).Should(ssFixture.HaveReadyReplicas(1))
 
-			targetNamespace, cleanupFunc := fixture.CreateManagedNamespaceWithCleanupFunc(appNamespace, ns.Name)
-			defer cleanupFunc()
-
 			By("Creating ArgoCD Application CR")
 			app := &argoprojv1a1.Application{
 				ObjectMeta: metav1.ObjectMeta{Name: appName, Namespace: ns.Name},
@@ -177,7 +170,7 @@ var _ = Describe("GitOps Operator Parallel E2E Test", func() {
 					},
 					Destination: argoprojv1a1.ApplicationDestination{
 						Server:    "https://kubernetes.default.svc",
-						Namespace: targetNamespace.Name,
+						Namespace: ns.Name,
 					},
 					SyncPolicy: &argoprojv1a1.SyncPolicy{
 						Automated: &argoprojv1a1.SyncPolicyAutomated{},

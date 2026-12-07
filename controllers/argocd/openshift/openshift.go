@@ -7,10 +7,10 @@ import (
 	"slices"
 	"strings"
 
-	argoapp "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/controllers/argocd"
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/controllers/argoutil"
 	"github.com/go-logr/logr"
+	argoapp "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argocd"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
 	"golang.org/x/mod/semver"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -106,7 +106,11 @@ func ReconcilerHook(cr *argoapp.ArgoCD, v any, hint string) error {
 				return err
 			}
 			policyRules := getPolicyRuleForApplicationController()
-			policyRules = append(policyRules, clusterRole.Rules...)
+			namespacedAdminRules := policyRulesForNamespacedRole(clusterRole.Rules)
+			if omitted := len(clusterRole.Rules) - len(namespacedAdminRules); omitted > 0 {
+				logv.Info("omitted nonResourceURLs rules from namespaced Role; they are only valid on ClusterRoles", "omitted", omitted)
+			}
+			policyRules = append(policyRules, namespacedAdminRules...)
 			o.Rules = policyRules
 		}
 	}
@@ -128,6 +132,11 @@ func updateSystemCATrustBuilding(cr *argoapp.ArgoCD, o *appsv1.Deployment, prodI
 		},
 	)
 
+	// Allow override of resource requirements from CR
+	resources := corev1.ResourceRequirements{}
+	if cr.Spec.Repo.Resources != nil {
+		resources = *cr.Spec.Repo.Resources
+	}
 	initContainer := corev1.Container{
 		Name:            "update-ca-certificates",
 		Image:           prodImage,
@@ -136,7 +145,8 @@ func updateSystemCATrustBuilding(cr *argoapp.ArgoCD, o *appsv1.Deployment, prodI
 			{Name: volumeSource, MountPath: "/var/run/secrets/ca-trust-source", ReadOnly: true},
 			{Name: volumeTarget, MountPath: "/etc/pki/ca-trust"},
 		},
-		Command: []string{"/bin/bash", "-c"},
+		Resources: resources,
+		Command:   []string{"/bin/bash", "-c"},
 		Args: []string{`
 set -eEuo pipefail
 trap 's=$?; echo >&2 "$0: Error on line "$LINENO": $BASH_COMMAND"; exit $s' ERR
@@ -222,6 +232,30 @@ func BuilderHook(_ *argoapp.ArgoCD, v any, _ string) error {
 		})))
 
 	return nil
+}
+
+// policyRulesForNamespacedRole copies ClusterRole rules that are valid on a
+// namespaced Role. nonResourceURLs is only permitted on ClusterRoles;
+// Rules that are empty after stripping are dropped.
+func policyRulesForNamespacedRole(rules []rbacv1.PolicyRule) []rbacv1.PolicyRule {
+	filtered := make([]rbacv1.PolicyRule, 0, len(rules))
+	for _, rule := range rules {
+		if len(rule.NonResourceURLs) > 0 {
+			rule.NonResourceURLs = nil
+		}
+		if isEmptyPolicyRule(rule) {
+			continue
+		}
+		filtered = append(filtered, rule)
+	}
+	return filtered
+}
+
+func isEmptyPolicyRule(rule rbacv1.PolicyRule) bool {
+	return len(rule.APIGroups) == 0 &&
+		len(rule.Resources) == 0 &&
+		len(rule.ResourceNames) == 0 &&
+		len(rule.NonResourceURLs) == 0
 }
 
 func getPolicyRuleForApplicationController() []rbacv1.PolicyRule {

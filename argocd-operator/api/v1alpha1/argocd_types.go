@@ -22,7 +22,7 @@ import (
 
 	routev1 "github.com/openshift/api/route/v1"
 
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/common"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/common"
 
 	autoscaling "k8s.io/api/autoscaling/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -1253,6 +1253,8 @@ type PrincipalSpec struct {
 	Auth string `json:"auth,omitempty"`
 
 	// LogLevel refers to the log level used by the Principal component.
+	// Applied at runtime: changing this does not restart the Principal.
+	// Default: "info"
 	LogLevel string `json:"logLevel,omitempty"`
 
 	// LogFormat refers to the log format used by the Principal component.
@@ -1288,6 +1290,73 @@ type PrincipalSpec struct {
 
 	// Metrics defines the metrics configuration for the Principal ServiceMonitor.
 	Metrics *ArgoCDMetricsSpec `json:"metrics,omitempty"`
+
+	// SelfRegistration defines the self-registration options for the Principal component.
+	SelfRegistration *PrincipalSelfRegistrationSpec `json:"selfRegistration,omitempty"`
+
+	// SPIFFE defines the SPIFFE/SPIRE configuration for the Principal component.
+	SPIFFE *SPIFFESpec `json:"spiffe,omitempty"`
+
+	// LogFullDetail is the list of categories the Principal component logs in full detail.
+	// Known categories are: all, actions, events, informers.
+	// Applied at runtime: changing this does not restart the Principal.
+	// Default: []
+	LogFullDetail []string `json:"logFullDetail,omitempty"`
+
+	// PProf defines the profiling options for the Principal component.
+	PProf *ArgoCDAgentPProfSpec `json:"pprof,omitempty"`
+}
+
+// ArgoCDAgentPProfSpec defines the profiling options of an Argo CD Agent component.
+type ArgoCDAgentPProfSpec struct {
+	// Enabled toggles whether the pprof endpoint answers requests.
+	// Applied at runtime: changing this does not restart the component.
+	// Default: false when enabled is nil.
+	Enabled *bool `json:"enabled,omitempty"`
+}
+
+// +kubebuilder:validation:XValidation:rule="!has(self.enabled) || self.enabled == false || (has(self.clientCertSecretName) && self.clientCertSecretName != \"\")",message="clientCertSecretName must be set when self-registration is enabled"
+type PrincipalSelfRegistrationSpec struct {
+	// Enabled is the flag to enable self-registration of agents.
+	// When enabled, agents with valid credentials can automatically register on connection.
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// ClientCertSecretName is the name of the TLS secret containing shared client cert
+	// for self-registered cluster secrets (must have tls.crt, tls.key, ca.crt).
+	ClientCertSecretName string `json:"clientCertSecretName,omitempty"`
+
+	// ClusterSecretLabels is the set of labels to apply to cluster secrets created for agents. Ex: {"foo": "bar", "bar": "baz"}
+	ClusterSecretLabels map[string]string `json:"clusterSecretLabels,omitempty"`
+}
+
+// SpiffeAuthMethod is the SPIFFE authentication method for SPIRE workload attestation.
+type SpiffeAuthMethod string
+
+// SPIFFE auth methods.
+const (
+	// SpiffeAuthMethodJWT is the SPIFFE auth method for JWT-SVIDs.
+	SpiffeAuthMethodJWT SpiffeAuthMethod = "jwt"
+
+	// SpiffeAuthMethodMTLS is the SPIFFE auth method for X.509-SVIDs (mTLS).
+	SpiffeAuthMethodMTLS SpiffeAuthMethod = "mtls"
+)
+
+// SPIFFESpec defines the SPIFFE/SPIRE configuration for ArgoCD components.
+// +k8s:openapi-gen=true
+type SPIFFESpec struct {
+	// Enabled enables SPIFFE/SPIRE-based authentication for this component.
+	// Must be set to true to activate SPIFFE; all other fields are optional and fall back to defaults.
+	Enabled bool `json:"enabled,omitempty"`
+
+	// AuthMethod is the SPIFFE authentication method to use.
+	// Valid values: "jwt" (JWT-SVIDs, for federated SPIRE) or "mtls" (X.509-SVIDs, for centralized SPIRE).
+	// Default: "jwt"
+	// +kubebuilder:validation:Enum=jwt;mtls
+	AuthMethod SpiffeAuthMethod `json:"authMethod,omitempty"`
+
+	// CSIDriverName is the name of the CSI driver used to mount the SPIFFE workload API socket.
+	// Default: "csi.spiffe.io"
+	CSIDriverName string `json:"csiDriverName,omitempty"`
 }
 
 type PrincipalServerSpec struct {
@@ -1365,6 +1434,9 @@ type ArgoCDAgentPrincipalServiceSpec struct {
 	// Type is the ServiceType to use for the Service resource.
 	// If not set, type ClusterIP will be used by default.
 	Type corev1.ServiceType `json:"type"`
+
+	// Annotations is the map of annotations to apply to the Service.
+	Annotations map[string]string `json:"annotations,omitempty"`
 }
 
 // ArgoCDAgentPrincipalRouteSpec defines the options for the Route backing the ArgoCD Agent Principal component.
@@ -1387,6 +1459,8 @@ type AgentSpec struct {
 	Creds string `json:"creds,omitempty"`
 
 	// LogLevel refers to the log level used by the Agent component.
+	// Applied at runtime: changing this does not restart the Agent.
+	// Default: "info"
 	LogLevel string `json:"logLevel,omitempty"`
 
 	// LogFormat refers to the log format used by the Agent component.
@@ -1413,6 +1487,18 @@ type AgentSpec struct {
 
 	// Metrics defines the metrics configuration for the Agent ServiceMonitor.
 	Metrics *ArgoCDMetricsSpec `json:"metrics,omitempty"`
+
+	// SPIFFE defines the SPIFFE/SPIRE configuration for the Agent component.
+	SPIFFE *SPIFFESpec `json:"spiffe,omitempty"`
+
+	// LogFullDetail is the list of categories the Agent component logs in full detail.
+	// Known categories are: all, actions, events, informers.
+	// Applied at runtime: changing this does not restart the Agent.
+	// Default: []
+	LogFullDetail []string `json:"logFullDetail,omitempty"`
+
+	// PProf defines the profiling options for the Agent component.
+	PProf *ArgoCDAgentPProfSpec `json:"pprof,omitempty"`
 }
 
 type AgentClientSpec struct {

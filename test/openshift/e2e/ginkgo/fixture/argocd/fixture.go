@@ -2,24 +2,17 @@ package argocd
 
 import (
 	"context"
-	"fmt"
-	"os/exec"
-	"strings"
 	"time"
 
-	argov1beta1api "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 
 	matcher "github.com/onsi/gomega/types"
-	routev1 "github.com/openshift/api/route/v1"
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
-	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/util/retry"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-
-	routeFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/route"
 )
 
 // Update will update an ArgoCD CR. Update will keep trying to update object until it succeeds, or times out.
@@ -44,6 +37,20 @@ func Update(obj *argov1beta1api.ArgoCD, modify func(*argov1beta1api.ArgoCD)) {
 	// - Ideally, the ArgoCD CR would have a .status field that we could read, that would indicate which resource version/generation had been reconciled.
 	// - Sadly, this does not exist, so we instead must use time.Sleep() (for now)
 	time.Sleep(7 * time.Second)
+}
+
+// CreateNewArgoCDInstance creates a new ArgoCD instance with an empty (zero) spec in the
+// given namespace and returns it. Callers should wait for availability via BeAvailable.
+func CreateNewArgoCDInstance(name, namespace string) *argov1beta1api.ArgoCD {
+	k8sClient, _ := utils.GetE2ETestKubeClient()
+
+	argoCD := &argov1beta1api.ArgoCD{
+		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
+		Spec:       argov1beta1api.ArgoCDSpec{},
+	}
+	Expect(k8sClient.Create(context.Background(), argoCD)).To(Succeed())
+
+	return argoCD
 }
 
 func GetOpenShiftGitOpsNSArgoCD() (*argov1beta1api.ArgoCD, error) {
@@ -267,58 +274,4 @@ func fetchArgoCD(f func(*argov1beta1api.ArgoCD) bool) matcher.GomegaMatcher {
 
 	}, BeTrue())
 
-}
-
-// NOTE: this should only be called from sequential tests. If you call it from a parallel test, there is a risk that another test will login to a different Argo CD instance.
-func LogInToDefaultArgoCDInstance() error {
-	k8sClient, _, err := utils.GetE2ETestKubeClientWithError()
-	if err != nil {
-		return err
-	}
-
-	route := &routev1.Route{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-server", Namespace: "openshift-gitops"}}
-
-	Eventually(func() error {
-		return k8sClient.Get(context.Background(), client.ObjectKeyFromObject(route), route)
-	}, "3m", "2s").Should(Succeed())
-
-	Eventually(route, "3m", "2s").Should(routeFixture.HaveAdmittedIngress())
-
-	secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-cluster", Namespace: "openshift-gitops"}}
-	if err := k8sClient.Get(context.Background(), client.ObjectKeyFromObject(secret), secret); err != nil {
-		return fmt.Errorf("unable to locate 'openshift-gitops-cluster' Secret")
-	}
-
-	// Note: '--skip-test-tls' parameter was added in Feb 2025, to work around OpenShift Routes not supporting HTTP2 by default, along with Argo CD upstream bugs https://github.com/argoproj/argo-cd/issues/21764, and https://github.com/argoproj/argo-cd/issues/20121
-	output, err := RunArgoCDCLI("login", route.Spec.Host, "--username", "admin", "--password", string(secret.Data["admin.password"]), "--insecure", "--skip-test-tls")
-	if err != nil {
-		return err
-	}
-
-	if !strings.Contains(string(output), "'admin:login' logged in successfully") {
-		return fmt.Errorf("unable to log in to Argo CD")
-	}
-
-	return nil
-
-}
-
-// NOTE: this should only be called from sequential tests. If you call it from a parallel test, there is a risk that another test will login to a different Argo CD instance.
-func RunArgoCDCLI(args ...string) (string, error) {
-
-	cmdArgs := append([]string{"argocd"}, args...)
-
-	if args[0] == "login" {
-		GinkgoWriter.Println("executing command: argocd login (...)")
-	} else {
-		GinkgoWriter.Println("executing command", cmdArgs)
-	}
-
-	// #nosec G204
-	cmd := exec.Command(cmdArgs[0], cmdArgs[1:]...)
-
-	output, err := cmd.CombinedOutput()
-	GinkgoWriter.Println(string(output))
-
-	return string(output), err
 }

@@ -85,22 +85,24 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		It("verifies that toolchain versions have the expected values", Label("openshift"), func() {
 
 			// These variables need to be maintained according to the component matrix: https://spaces.redhat.com/display/GITOPS/GitOps+Component+Matrix
-			expected_kustomizeVersion := "v5.8.1"
-			expected_helmVersion := "v4.2.1"
-			expected_argocdVersion := "v3.5.2"
+			expected_kustomizeVersion := "v5.8.3"
+			expected_helmVersion := "v4.3.2"
 
 			var expected_dexVersion string
 			var expected_redisVersion string
+			var expected_argocdVersion string
 
 			if os.Getenv("CI") == "prow" {
 				// when running against openshift-ci
-				expected_dexVersion = "v2.45.1"
+				expected_dexVersion = "v2.46.0"
 				expected_redisVersion = "8.2.3"
+				expected_argocdVersion = "v3.6.2"
 
 			} else {
 				// when running against RC/ released version of gitops
-				expected_dexVersion = "v2.45.1"
-				expected_redisVersion = "8.2.3"
+				expected_dexVersion = "v2.46.1"
+				expected_redisVersion = "7.2.16"
+				expected_argocdVersion = "v3.6.3"
 			}
 
 			By("locating pods containing toolchain in openshift-gitops")

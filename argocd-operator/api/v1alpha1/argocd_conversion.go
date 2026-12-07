@@ -6,7 +6,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/conversion"
 
-	"github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 )
 
 var conversionLogger = ctrl.Log.WithName("conversion-webhook")
@@ -817,20 +817,24 @@ func ConvertAlphaToBetaPrincipal(src *PrincipalSpec) *v1beta1.PrincipalSpec {
 	var dst *v1beta1.PrincipalSpec
 	if src != nil {
 		dst = &v1beta1.PrincipalSpec{
-			Enabled:       src.Enabled,
-			Auth:          src.Auth,
-			LogLevel:      src.LogLevel,
-			LogFormat:     src.LogFormat,
-			Image:         src.Image,
-			LabelSelector: src.LabelSelector,
-			Env:           src.Env,
-			Server:        ConvertAlphaToBetaPrincipalServer(src.Server),
-			Redis:         ConvertAlphaToBetaPrincipalRedis(src.Redis),
-			Namespace:     ConvertAlphaToBetaPrincipalNamespace(src.Namespace),
-			TLS:           ConvertAlphaToBetaPrincipalTLS(src.TLS),
-			ResourceProxy: ConvertAlphaToBetaPrincipalResourceProxy(src.ResourceProxy),
-			JWT:           ConvertAlphaToBetaPrincipalJWT(src.JWT),
-			Metrics:       ConvertAlphaToBetaMetrics(src.Metrics),
+			Enabled:          src.Enabled,
+			Auth:             src.Auth,
+			LogLevel:         src.LogLevel,
+			LogFormat:        src.LogFormat,
+			Image:            src.Image,
+			LabelSelector:    src.LabelSelector,
+			Env:              src.Env,
+			Server:           ConvertAlphaToBetaPrincipalServer(src.Server),
+			Redis:            ConvertAlphaToBetaPrincipalRedis(src.Redis),
+			Namespace:        ConvertAlphaToBetaPrincipalNamespace(src.Namespace),
+			TLS:              ConvertAlphaToBetaPrincipalTLS(src.TLS),
+			ResourceProxy:    ConvertAlphaToBetaPrincipalResourceProxy(src.ResourceProxy),
+			JWT:              ConvertAlphaToBetaPrincipalJWT(src.JWT),
+			Metrics:          ConvertAlphaToBetaMetrics(src.Metrics),
+			SelfRegistration: ConvertAlphaToBetaPrincipalSelfRegistration(src.SelfRegistration),
+			SPIFFE:           ConvertAlphaToBetaSPIFFE(src.SPIFFE),
+			LogFullDetail:    src.LogFullDetail,
+			PProf:            ConvertAlphaToBetaAgentPProf(src.PProf),
 		}
 	}
 	return dst
@@ -851,20 +855,24 @@ func ConvertBetaToAlphaPrincipal(src *v1beta1.PrincipalSpec) *PrincipalSpec {
 	var dst *PrincipalSpec
 	if src != nil {
 		dst = &PrincipalSpec{
-			Enabled:       src.Enabled,
-			Auth:          src.Auth,
-			LogLevel:      src.LogLevel,
-			LogFormat:     src.LogFormat,
-			Image:         src.Image,
-			LabelSelector: src.LabelSelector,
-			Env:           src.Env,
-			Server:        ConvertBetaToAlphaPrincipalServer(src.Server),
-			Redis:         ConvertBetaToAlphaPrincipalRedis(src.Redis),
-			Namespace:     ConvertBetaToAlphaPrincipalNamespace(src.Namespace),
-			TLS:           ConvertBetaToAlphaPrincipalTLS(src.TLS),
-			ResourceProxy: ConvertBetaToAlphaPrincipalResourceProxy(src.ResourceProxy),
-			JWT:           ConvertBetaToAlphaPrincipalJWT(src.JWT),
-			Metrics:       ConvertBetaToAlphaMetrics(src.Metrics),
+			Enabled:          src.Enabled,
+			Auth:             src.Auth,
+			LogLevel:         src.LogLevel,
+			LogFormat:        src.LogFormat,
+			Image:            src.Image,
+			LabelSelector:    src.LabelSelector,
+			Env:              src.Env,
+			Server:           ConvertBetaToAlphaPrincipalServer(src.Server),
+			Redis:            ConvertBetaToAlphaPrincipalRedis(src.Redis),
+			Namespace:        ConvertBetaToAlphaPrincipalNamespace(src.Namespace),
+			TLS:              ConvertBetaToAlphaPrincipalTLS(src.TLS),
+			ResourceProxy:    ConvertBetaToAlphaPrincipalResourceProxy(src.ResourceProxy),
+			JWT:              ConvertBetaToAlphaPrincipalJWT(src.JWT),
+			Metrics:          ConvertBetaToAlphaMetrics(src.Metrics),
+			SelfRegistration: ConvertBetaToAlphaPrincipalSelfRegistration(src.SelfRegistration),
+			SPIFFE:           ConvertBetaToAlphaSPIFFE(src.SPIFFE),
+			LogFullDetail:    src.LogFullDetail,
+			PProf:            ConvertBetaToAlphaAgentPProf(src.PProf),
 		}
 	}
 	return dst
@@ -1027,6 +1035,9 @@ func ConvertAlphaToBetaAgent(src *AgentSpec) *v1beta1.AgentSpec {
 			Redis:         ConvertAlphaToBetaAgentRedis(src.Redis),
 			TLS:           ConvertAlphaToBetaAgentTLS(src.TLS),
 			Metrics:       ConvertAlphaToBetaMetrics(src.Metrics),
+			SPIFFE:        ConvertAlphaToBetaSPIFFE(src.SPIFFE),
+			LogFullDetail: src.LogFullDetail,
+			PProf:         ConvertAlphaToBetaAgentPProf(src.PProf),
 		}
 	}
 	return dst
@@ -1047,6 +1058,29 @@ func ConvertBetaToAlphaAgent(src *v1beta1.AgentSpec) *AgentSpec {
 			Redis:         ConvertBetaToAlphaAgentRedis(src.Redis),
 			TLS:           ConvertBetaToAlphaAgentTLS(src.TLS),
 			Metrics:       ConvertBetaToAlphaMetrics(src.Metrics),
+			SPIFFE:        ConvertBetaToAlphaSPIFFE(src.SPIFFE),
+			LogFullDetail: src.LogFullDetail,
+			PProf:         ConvertBetaToAlphaAgentPProf(src.PProf),
+		}
+	}
+	return dst
+}
+
+func ConvertAlphaToBetaAgentPProf(src *ArgoCDAgentPProfSpec) *v1beta1.ArgoCDAgentPProfSpec {
+	var dst *v1beta1.ArgoCDAgentPProfSpec
+	if src != nil {
+		dst = &v1beta1.ArgoCDAgentPProfSpec{
+			Enabled: src.Enabled,
+		}
+	}
+	return dst
+}
+
+func ConvertBetaToAlphaAgentPProf(src *v1beta1.ArgoCDAgentPProfSpec) *ArgoCDAgentPProfSpec {
+	var dst *ArgoCDAgentPProfSpec
+	if src != nil {
+		dst = &ArgoCDAgentPProfSpec{
+			Enabled: src.Enabled,
 		}
 	}
 	return dst
@@ -1121,6 +1155,30 @@ func ConvertBetaToAlphaAgentTLS(src *v1beta1.AgentTLSSpec) *AgentTLSSpec {
 			SecretName:       src.SecretName,
 			RootCASecretName: src.RootCASecretName,
 			Insecure:         src.Insecure,
+		}
+	}
+	return dst
+}
+
+func ConvertAlphaToBetaSPIFFE(src *SPIFFESpec) *v1beta1.SPIFFESpec {
+	var dst *v1beta1.SPIFFESpec
+	if src != nil {
+		dst = &v1beta1.SPIFFESpec{
+			Enabled:       src.Enabled,
+			AuthMethod:    v1beta1.SpiffeAuthMethod(src.AuthMethod),
+			CSIDriverName: src.CSIDriverName,
+		}
+	}
+	return dst
+}
+
+func ConvertBetaToAlphaSPIFFE(src *v1beta1.SPIFFESpec) *SPIFFESpec {
+	var dst *SPIFFESpec
+	if src != nil {
+		dst = &SPIFFESpec{
+			Enabled:       src.Enabled,
+			AuthMethod:    SpiffeAuthMethod(src.AuthMethod),
+			CSIDriverName: src.CSIDriverName,
 		}
 	}
 	return dst
@@ -1208,6 +1266,30 @@ func ConvertAlphaToBetaNamespaceManagement(src []ManagedNamespaces) []v1beta1.Ma
 			AllowManagedBy: s.AllowManagedBy,
 		},
 		)
+	}
+	return dst
+}
+
+func ConvertAlphaToBetaPrincipalSelfRegistration(src *PrincipalSelfRegistrationSpec) *v1beta1.PrincipalSelfRegistrationSpec {
+	var dst *v1beta1.PrincipalSelfRegistrationSpec
+	if src != nil {
+		dst = &v1beta1.PrincipalSelfRegistrationSpec{
+			Enabled:              src.Enabled,
+			ClientCertSecretName: src.ClientCertSecretName,
+			ClusterSecretLabels:  src.ClusterSecretLabels,
+		}
+	}
+	return dst
+}
+
+func ConvertBetaToAlphaPrincipalSelfRegistration(src *v1beta1.PrincipalSelfRegistrationSpec) *PrincipalSelfRegistrationSpec {
+	var dst *PrincipalSelfRegistrationSpec
+	if src != nil {
+		dst = &PrincipalSelfRegistrationSpec{
+			Enabled:              src.Enabled,
+			ClientCertSecretName: src.ClientCertSecretName,
+			ClusterSecretLabels:  src.ClusterSecretLabels,
+		}
 	}
 	return dst
 }

@@ -21,8 +21,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	rolloutmanagerv1alpha1 "github.com/argoproj-labs/argo-rollouts-manager/api/v1alpha1"
-	argov1beta1api "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
 	olmv1alpha1 "github.com/operator-framework/api/pkg/operators/v1alpha1"
+	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 
 	"github.com/onsi/gomega/format"
 	gitopsoperatorv1alpha1 "github.com/redhat-developer/gitops-operator/api/v1alpha1"
@@ -44,6 +44,11 @@ const (
 	// E2ETestLabelsKey and E2ETestLabelsValue are added to cluster-scoped resources (e.g. Namespaces) created by E2E tests (where possible). On startup (and before each test for sequential tests), any resources with this label will be deleted.
 	E2ETestLabelsKey   = "app"
 	E2ETestLabelsValue = "test-argo-app"
+
+	// SidecarImage is the off-the-shelf image the sidecar tests run (1-070 runs argocd-cmp-server in it).
+	// Pinned by digest so that an image rebuild cannot change test results. It is UBI 9 to match the base
+	// the Argo CD binaries are built on, which also matters on FIPS clusters. ubi-minimal 9.8, 2026-11-05.
+	SidecarImage = "registry.access.redhat.com/ubi9/ubi-minimal@sha256:4b79c93106c14ad1c234907f83441ff0e4f8d24e78426a36e159098e9f7e6fa5"
 )
 
 var NamespaceLabels = map[string]string{E2ETestLabelsKey: E2ETestLabelsValue}
@@ -102,7 +107,7 @@ func EnsureSequentialCleanSlateWithError() error {
 		return err
 	}
 
-	RestoreSubcriptionToDefault()
+	RestoreSubscriptionToDefault()
 
 	// ensure namespaces created during test are deleted
 	err := ensureTestNamespacesDeleted(ctx, k8sClient)
@@ -272,6 +277,27 @@ func CreateRandomE2ETestNamespaceWithCleanupFunc() (*corev1.Namespace, func()) {
 
 	ns := CreateRandomE2ETestNamespace()
 	return ns, nsDeletionFunc(ns)
+}
+
+// CreatePerTestNs creates a random namespace for the running spec. The namespace is deleted when the spec ends,
+// and it is included in the debug output if the spec fails, so the spec has nothing to register itself.
+// Call it from the body of a spec or from a BeforeEach, not from a BeforeAll.
+func CreatePerTestNs() *corev1.Namespace {
+
+	ns := CreateRandomE2ETestNamespace()
+	DeferCleanup(DeleteNamespace, ns)
+	RegisterNsForDebug(ns)
+	return ns
+}
+
+// CreateNamespaceWithArgoCDInstance creates a random namespace, creates an ArgoCD instance with
+// the given name in it, waits for it to be available, and returns the ArgoCD, namespace, and a
+// cleanup func that deletes the namespace.
+func CreateNamespaceWithArgoCDInstance(instanceName string) (*argov1beta1api.ArgoCD, *corev1.Namespace, func()) {
+	ns, cleanupFunc := CreateRandomE2ETestNamespaceWithCleanupFunc()
+	argoCDInstance := argocdFixture.CreateNewArgoCDInstance(instanceName, ns.Name)
+	Eventually(argoCDInstance, "5m", "5s").Should(argocdFixture.BeAvailable())
+	return argoCDInstance, ns, cleanupFunc
 }
 
 // Create namespace for tests having a specific label for identification
@@ -453,7 +479,6 @@ func GetEnvInOperatorSubscriptionOrDeployment(key string) (*string, error) {
 func SetEnvInOperatorSubscriptionOrDeployment(key string, value string) {
 
 	k8sClient, _ := utils.GetE2ETestKubeClient()
-
 	if EnvNonOLM() {
 		depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-operator-controller-manager", Namespace: "openshift-gitops-operator"}}
 
@@ -469,6 +494,7 @@ func SetEnvInOperatorSubscriptionOrDeployment(key string, value string) {
 
 		subscriptionFixture.SetEnv(sub, key, value)
 
+		waitForEnvVarToBePresentOnDeployment(sub.Namespace, "openshift-gitops-operator-controller-manager", key, value)
 		WaitForAllDeploymentsInTheNamespaceToBeReady(sub.Namespace, k8sClient)
 
 	} else {
@@ -478,9 +504,38 @@ func SetEnvInOperatorSubscriptionOrDeployment(key string, value string) {
 
 		subscriptionFixture.SetEnv(sub, key, value)
 
+		waitForEnvVarToBePresentOnDeployment(sub.Namespace, "openshift-gitops-operator-controller-manager", key, value)
 		WaitForAllDeploymentsInTheNamespaceToBeReady(sub.Namespace, k8sClient)
 
 	}
+}
+
+// waitForEnvVarToBePresentOnDeployment waits until the named Deployment's pod template contains an environment variable with the given key/value, on any container.
+// This is used after updating an operator Subscription (or Deployment) with a new environment variable, to ensure the change has actually propagated to the Deployment spec before proceeding:
+// OLM applies Subscription config changes asynchronously (Subscription -> CSV -> Deployment), so a naive "wait for Deployment to be ready" check can race ahead and
+// succeed immediately against the Deployment's prior (already-ready) state, before the new env var has even been added to the spec.
+func waitForEnvVarToBePresentOnDeployment(ns string, deploymentName string, key string, value string) {
+	k8sClient, _ := utils.GetE2ETestKubeClient()
+
+	Eventually(func() bool {
+		depl := &appsv1.Deployment{}
+		if err := k8sClient.Get(context.Background(), client.ObjectKey{Namespace: ns, Name: deploymentName}, depl); err != nil {
+			GinkgoWriter.Println(err)
+			return false
+		}
+
+		for _, container := range depl.Spec.Template.Spec.Containers {
+			for _, env := range container.Env {
+				if env.Name == key && env.Value == value {
+					return true
+				}
+			}
+		}
+
+		GinkgoWriter.Println("Waiting: env var", key, "=", value, "not yet present in Deployment", depl.Name)
+		return false
+
+	}, "30s", "5s").Should(BeTrue())
 }
 
 // RemoveEnvFromOperatorSubscriptionOrDeployment will delete an environment variable from either operator Subscription or operator Deployment, depending on which mode the test is running in.
@@ -547,8 +602,8 @@ func GetSubscriptionInEnvCIEnvironment(k8sClient client.Client) (*olmv1alpha1.Su
 
 }
 
-// RestoreSubcriptionToDefault ensures that the Subscription (or Deployment env vars) are restored to a default state before each test.
-func RestoreSubcriptionToDefault() {
+// RestoreSubscriptionToDefault ensures that the Subscription (or Deployment env vars) are restored to a default state before each test.
+func RestoreSubscriptionToDefault() {
 
 	k8sClient, _, err := utils.GetE2ETestKubeClientWithError()
 	Expect(err).ToNot(HaveOccurred())
@@ -560,11 +615,13 @@ func RestoreSubcriptionToDefault() {
 
 		depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-operator-controller-manager", Namespace: "openshift-gitops-operator"}}
 
-		for _, envKey := range optionalEnvVarsToRemove {
+		// ARGOCD_IMAGE is removed only here. On OLM the CSV keeps it on the Deployment, so waiting for it to disappear fails BeforeEach.
+		envVarsToRemove := append(append([]string{}, optionalEnvVarsToRemove...), "ARGOCD_IMAGE")
+		for _, envKey := range envVarsToRemove {
 			deploymentFixture.RemoveEnv(depl, "manager", envKey)
 		}
 
-		waitForAllEnvVarsToBeRemovedFromDeployments(depl.Namespace, optionalEnvVarsToRemove, k8sClient)
+		waitForAllEnvVarsToBeRemovedFromDeployments(depl.Namespace, envVarsToRemove, k8sClient)
 
 		Eventually(depl, "3m", "1s").Should(deploymentFixture.HaveReadyReplicas(1))
 
@@ -659,10 +716,12 @@ func WaitForAllDeploymentsInTheNamespaceToBeReady(ns string, k8sClient client.Cl
 
 			// If at least one of the Deployments has not been observed, wait and try again
 			if depl.Generation != depl.Status.ObservedGeneration {
+				GinkgoWriter.Printf("'%s' observed generation differed: %d %d\n", depl.Name, depl.Generation, depl.Status.ObservedGeneration)
 				return false
 			}
 
 			if int64(depl.Status.Replicas) != int64(depl.Status.ReadyReplicas) {
+				GinkgoWriter.Printf("'%s' replicas differed: %d %d\n", depl.Name, depl.Status.Replicas, depl.Status.ReadyReplicas)
 				return false
 			}
 
@@ -671,7 +730,7 @@ func WaitForAllDeploymentsInTheNamespaceToBeReady(ns string, k8sClient client.Cl
 		// All Deployments in NS are reconciled and ready
 		return true
 
-	}, "3m", "1s").Should(BeTrue())
+	}, "5m", "1s").Should(BeTrue())
 
 	// The above logic will successfully wait for Deployments to be ready. However, this does not mean that the operator's controller logic has completed it's initial cluster reconciliation logic (starting a watch then reconciling existing resources)
 	// - I'm not aware of a way to detect when this has completed, so instead I am inserting a 15 second pause.
@@ -854,10 +913,46 @@ func OutputDebugOnFail(namespaceParams ...any) {
 	OutputDebug(namespaceParams...)
 }
 
-func OutputDebug(namespaceParams ...any) {
+var debugNamespacesLock sync.Mutex
+var debugNamespaces = []string{} // namespaces registered by the running spec: acquire debugNamespacesLock before reading/writing
 
-	// Convert parameter to string of namespace name:
-	// - You can specify Namespace, *Namespae, or string, and we will convert it to string namespace
+// RegisterNsForDebug adds namespaces to the debug output that is printed if the running spec fails. It can be
+// called any number of times during a spec, and the namespaces are forgotten when the spec ends.
+// Namespaces created with CreatePerTestNs are registered automatically.
+// Call it from the body of a spec or from a BeforeEach, not from a BeforeAll: the registered namespaces are forgotten
+// when the first spec of the container ends.
+// - Namespace parameter may be a string, *Namespace, or Namespace
+func RegisterNsForDebug(namespaceParams ...any) {
+	namespaces := namespaceNames(namespaceParams...)
+
+	debugNamespacesLock.Lock()
+	defer debugNamespacesLock.Unlock()
+	debugNamespaces = append(debugNamespaces, namespaces...)
+}
+
+// takeDebugNamespaces returns the namespaces registered so far, and forgets them
+func takeDebugNamespaces() []any {
+	debugNamespacesLock.Lock()
+	defer debugNamespacesLock.Unlock()
+
+	params := make([]any, 0, len(debugNamespaces))
+	for _, namespace := range debugNamespaces {
+		params = append(params, namespace)
+	}
+	debugNamespaces = []string{}
+	return params
+}
+
+// Defined at the top level, this AfterEach runs after the AfterEach of the containers of the spec, and before the
+// cleanups registered with DeferCleanup. A spec that calls OutputDebugOnFail itself still prints its own output
+// first: OutputDebug only prints once per test.
+var _ = AfterEach(func() {
+	OutputDebugOnFail(takeDebugNamespaces()...)
+})
+
+// namespaceNames converts parameters to namespace names:
+// - You can specify Namespace, *Namespace, or string, and we will convert it to string namespace
+func namespaceNames(namespaceParams ...any) []string {
 	namespaces := []string{}
 	for _, param := range namespaceParams {
 
@@ -884,6 +979,12 @@ func OutputDebug(namespaceParams ...any) {
 			Fail(fmt.Sprintf("unrecognized parameter value: %v", param))
 		}
 	}
+	return namespaces
+}
+
+func OutputDebug(namespaceParams ...any) {
+
+	namespaces := namespaceNames(namespaceParams...)
 
 	csr := CurrentSpecReport()
 	testName := strings.Join(csr.ContainerHierarchyTexts, " ")

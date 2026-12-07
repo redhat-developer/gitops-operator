@@ -28,7 +28,7 @@ import (
 	apiregistrationv1 "k8s.io/kube-aggregator/pkg/apis/apiregistration/v1"
 	"k8s.io/utils/ptr"
 
-	argoproj "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
+	argoproj "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 )
 
 func makeExistingAPIService(cr *argoproj.ArgoCD) *apiregistrationv1.APIService {
@@ -363,6 +363,30 @@ func TestReconcilePromoterAPIServerAPIService_No_CABundle(t *testing.T) {
 	assert.NoError(t, err)
 }
 
+func TestReconcilePromoterAPIServerAPIService_BuiltIn_PreservesCABundle(t *testing.T) {
+	// Built-in cert rotation owns caBundle; operator updates must not wipe it.
+	cr := makeTestArgoCD(withPromoterEnabled(true), withPromoterAPIServerEnabled(true))
+
+	existingAPIService := makeExistingAPIService(cr)
+	existingAPIService.Spec.CABundle = []byte(testCACertData)
+	existingAPIService.Spec.Service.Port = ptr.To(int32(25565))
+
+	resObjs := []client.Object{cr, existingAPIService}
+	sch := makeTestReconcilerScheme()
+	client := makeTestReconcilerClient(sch, resObjs)
+
+	_, err := ReconcilePromoterAPIServerAPIService(client, testCompName, cr)
+	assert.NoError(t, err)
+
+	retrievedAPIService := &apiregistrationv1.APIService{}
+	err = client.Get(context.Background(), types.NamespacedName{
+		Name: "v1alpha1.view.promoter.argoproj.io",
+	}, retrievedAPIService)
+	assert.NoError(t, err)
+	assert.Equal(t, []byte(testCACertData), retrievedAPIService.Spec.CABundle)
+	assert.Equal(t, ptr.To(int32(APIServerPort)), retrievedAPIService.Spec.Service.Port)
+}
+
 func TestReconcilePromoterAPIServerAPIService_Exists_Update(t *testing.T) {
 	// Test case: APIService exists and the service it is pointing to has been updated
 	// Expected behavior: the API service is updated to have the correct service reference
@@ -370,8 +394,6 @@ func TestReconcilePromoterAPIServerAPIService_Exists_Update(t *testing.T) {
 	cr := makeTestArgoCD(withPromoterEnabled(true), withPromoterAPIServerEnabled(true))
 
 	existingAPIService := makeExistingAPIService(cr)
-	existingAPIService.Spec.Service.Name = "not-a-real-service"
-	existingAPIService.Spec.Service.Namespace = "not-a-real-namespace"
 	existingAPIService.Spec.Service.Port = ptr.To(int32(25565))
 
 	resObjs := []client.Object{cr, existingAPIService}
@@ -391,4 +413,39 @@ func TestReconcilePromoterAPIServerAPIService_Exists_Update(t *testing.T) {
 	assert.Equal(t, generatePromoterResourceName(testCompName, cr), retrievedAPIService.Spec.Service.Name)
 	assert.Equal(t, cr.Namespace, retrievedAPIService.Spec.Service.Namespace)
 	assert.Equal(t, ptr.To(int32(APIServerPort)), retrievedAPIService.Spec.Service.Port)
+}
+
+func TestReconcilePromoterAPIServerAPIService_MultipleCRsPresent(t *testing.T) {
+	// Test case: APIService gets reconciled then another CR with the promoter disabled gets reconciled
+	// Expected behavior: the APIService should not get deleted
+
+	crEnabled := makeTestArgoCD(withPromoterEnabled(true), withPromoterAPIServerEnabled(true))
+	crDisabled := makeTestArgoCD(withPromoterEnabled(false), withPromoterAPIServerEnabled(false))
+	crDisabled.Name = "disabled-cr"
+	crDisabled.Namespace = "different-namespace"
+
+	resObjs := []client.Object{crEnabled, crDisabled}
+	sch := makeTestReconcilerScheme()
+	client := makeTestReconcilerClient(sch, resObjs)
+
+	apiService, err := ReconcilePromoterAPIServerAPIService(client, testCompName, crEnabled)
+	assert.NoError(t, err)
+	assert.NotNil(t, apiService)
+
+	// Make sure APIService as created
+	retrievedAPIService := &apiregistrationv1.APIService{}
+	err = client.Get(context.Background(), types.NamespacedName{
+		Name: "v1alpha1.view.promoter.argoproj.io",
+	}, retrievedAPIService)
+	assert.NoError(t, err)
+
+	apiService, err = ReconcilePromoterAPIServerAPIService(client, testCompName, crDisabled)
+	assert.NoError(t, err)
+	assert.NotNil(t, apiService)
+
+	// Get APIService again to make sure it is not deleted
+	err = client.Get(context.Background(), types.NamespacedName{
+		Name: "v1alpha1.view.promoter.argoproj.io",
+	}, retrievedAPIService)
+	assert.NoError(t, err)
 }

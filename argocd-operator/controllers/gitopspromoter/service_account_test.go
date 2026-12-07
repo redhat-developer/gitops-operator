@@ -33,7 +33,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	apiregistrationv1 "k8s.io/kube-aggregator/pkg/apis/apiregistration/v1"
 
-	argoproj "github.com/argoproj-labs/gitops-operator/argocd-operator/api/v1beta1"
+	argoproj "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 )
 
 const (
@@ -191,6 +191,7 @@ func TestReconcilePromoterServiceAccount_DoesNotExist_PromoterEnabled(t *testing
 	assert.Len(t, retrievedSA.OwnerReferences, 1)
 	assert.Equal(t, cr.Name, retrievedSA.OwnerReferences[0].Name)
 	assert.Equal(t, "ArgoCD", retrievedSA.OwnerReferences[0].Kind)
+	assert.False(t, *retrievedSA.AutomountServiceAccountToken)
 }
 
 func TestReconcilePromoterServiceAccount_Exists_PromoterDisabled(t *testing.T) {
