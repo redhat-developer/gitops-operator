@@ -134,8 +134,8 @@ func TestImageUpdaterRBACRemovedAfterNamespaceManagementConsentWithdrawn(t *test
 		_, err := r.reconcileImageUpdaterRBAC(a, sa, ws, expanded)
 		require.NoError(t, err)
 	}
-	roleKey := types.NamespacedName{Name: getRoleNameForApplicationSourceNamespaces(target, a), Namespace: target}
-	bindingKey := types.NamespacedName{Name: getRoleBindingNameForSourceNamespaces(a.Name, target), Namespace: target}
+	roleKey := types.NamespacedName{Name: imageUpdaterRoleNameForNamespace(target, a), Namespace: target}
+	bindingKey := types.NamespacedName{Name: imageUpdaterRoleNameForNamespace(target, a), Namespace: target}
 
 	reconcileRBAC()
 	require.NoError(t, r.Get(context.TODO(), roleKey, &rbacv1.Role{}), "consent should grant the manager Role")
