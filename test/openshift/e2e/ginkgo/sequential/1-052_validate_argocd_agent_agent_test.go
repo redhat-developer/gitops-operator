@@ -352,7 +352,12 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			container := deploymentFixture.GetTemplateSpecContainerByName(argoCDAgentAgentName, *agentDeployment)
 			Expect(container).ToNot(BeNil())
-			Expect(container.Image).To(Equal(common.ArgoCDAgentAgentDefaultImageName))
+
+			if fixture.EnvCI() || fixture.EnvLocalRun() || fixture.EnvNonOLM() {
+				Expect(container.Image).To(Equal(common.ArgoCDAgentAgentDefaultImageName))
+			} else {
+				Expect(container.Image).To(HavePrefix("registry.redhat.io/openshift-gitops-1/argocd-agent-rhel9"))
+			}
 
 			By("Verify environment variables are set correctly")
 
@@ -469,7 +474,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			// Create namespace for hosting namespace-scoped ArgoCD instance with agent
 			nsScoped, cleanupFuncScoped := fixture.CreateNamespaceWithCleanupFunc("argocd-agent-agent-ns-scoped-1-052")
-			defer cleanupFuncScoped()
+			DeferCleanup(cleanupFuncScoped)
 
 			// Update namespace in ArgoCD CR
 			argoCD.Namespace = nsScoped.Name
@@ -522,7 +527,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			// Create namespace for hosting namespace-scoped ArgoCD instance with agent
 			nsScoped, cleanupFuncScoped := fixture.CreateNamespaceWithCleanupFunc("argocd-agent-agent-ns-scoped-1-052")
-			defer cleanupFuncScoped()
+			DeferCleanup(cleanupFuncScoped)
 
 			// Update namespace in ArgoCD CR
 			argoCD.Namespace = nsScoped.Name

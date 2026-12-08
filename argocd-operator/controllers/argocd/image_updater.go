@@ -27,7 +27,7 @@ import (
 
 const (
 	DefaultImageUpdaterImage      = "quay.io/argoprojlabs/argocd-image-updater"
-	DefaultImageUpdaterTag        = "v1.5.0"
+	DefaultImageUpdaterTag        = "v1.5.1"
 	ArgocdImageUpdaterConfigCM    = "argocd-image-updater-config"
 	ArgocdImageUpdaterSSHConfigCM = "argocd-image-updater-ssh-config"
 	ArgocdImageUpdaterSecret      = "argocd-image-updater-secret" // #nosec G101
@@ -840,6 +840,7 @@ func (r *ReconcileArgoCD) reconcileImageUpdaterDeployment(cr *argoproj.ArgoCD, s
 	}
 
 	podSpec := &desiredDeployment.Spec.Template.Spec
+	podSpec.AutomountServiceAccountToken = new(true)
 	podSpec.SecurityContext = &corev1.PodSecurityContext{
 		RunAsNonRoot: new(true),
 	}
@@ -1010,6 +1011,12 @@ func (r *ReconcileArgoCD) reconcileImageUpdaterDeployment(cr *argoproj.ArgoCD, s
 		SecurityContext: argoutil.DefaultSecurityContext(),
 		VolumeMounts:    volumeMounts,
 	}}
+
+	imageUpdaterReplicas := int32(1)
+	if isIdled(cr) {
+		imageUpdaterReplicas = 0
+	}
+	desiredDeployment.Spec.Replicas = &imageUpdaterReplicas
 
 	return r.reconcileDeploymentHelper(cr, desiredDeployment, "image updater", cr.Spec.ImageUpdater.Enabled)
 }

@@ -20,12 +20,14 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"hash"
 	"os"
 	"reflect"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -35,6 +37,7 @@ import (
 	"github.com/distribution/reference"
 	"github.com/go-logr/logr"
 	certificates "k8s.io/api/certificates/v1beta1"
+	"k8s.io/utils/ptr"
 
 	"github.com/redhat-developer/gitops-operator/argocd-operator/api/v1alpha1"
 	argoproj "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
@@ -56,6 +59,7 @@ import (
 	v1 "k8s.io/api/rbac/v1"
 	apiregistrationv1 "k8s.io/kube-aggregator/pkg/apis/apiregistration/v1"
 
+	"k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -366,9 +370,21 @@ func getArgoContainerImage(cr *argoproj.ArgoCD) string {
 	return argoutil.CombineImageTag(img, tag)
 }
 
-// getArgoServerInsecure returns the insecure value for the ArgoCD Server component.
+// getArgoServerInsecure returns the effective insecure value for the ArgoCD Server component.
+// extraCommandArgs are appended after the spec flag in the server command, so the last
+// --insecure / --insecure=<bool> occurrence wins.
 func getArgoServerInsecure(cr *argoproj.ArgoCD) bool {
-	return cr.Spec.Server.Insecure
+	insecure := cr.Spec.Server.Insecure
+	for _, a := range cr.Spec.Server.ExtraCommandArgs {
+		if a == "--insecure" {
+			insecure = true
+		} else if v, ok := strings.CutPrefix(a, "--insecure="); ok {
+			if b, err := strconv.ParseBool(v); err == nil {
+				insecure = b
+			}
+		}
+	}
+	return insecure
 }
 
 func isRedisTLSVerificationDisabled(cr *argoproj.ArgoCD) bool {
@@ -713,10 +729,31 @@ func (r *ReconcileArgoCD) reconcileResources(cr *argoproj.ArgoCD, argocdStatus *
 		return err
 	}
 
-	if !reflect.DeepEqual(cr.Spec.Notifications, argoproj.ArgoCDNotifications{}) || len(r.ManagedNotificationsSourceNamespaces) > 0 {
+	aiError := r.migrateLegacyAINotifications(cr)
+	aiEnabled := AINotificationsEnabled(cr)
+	if aiEnabled && aiError == nil {
+		aiError = r.setAINotificationsManaged(cr, true)
+	}
+	userNotifications := !reflect.DeepEqual(cr.Spec.Notifications, argoproj.ArgoCDNotifications{}) || len(r.ManagedNotificationsSourceNamespaces) > 0
+	if userNotifications || (aiEnabled && aiError == nil) {
 		log.Info("reconciling Notifications controller")
 		if err := r.reconcileNotificationsController(cr); err != nil {
-			return err
+			// Defer AI-only failures even when disabled notifications retain settings.
+			if !aiEnabled || isNotificationsEnabled(cr) {
+				return err
+			}
+			aiError = err
+		}
+	}
+	if aiEnabled && aiError == nil {
+		aiError = r.reconcileAINotifications(cr)
+	} else if !aiEnabled && aiError == nil && hasManagedAINotifications(cr) {
+		aiError = r.cleanupAINotifications(cr)
+		if aiError == nil && !userNotifications {
+			aiError = r.cleanupAIOnlyNotificationsController(cr)
+		}
+		if aiError == nil {
+			aiError = r.setAINotificationsManaged(cr, false)
 		}
 	}
 
@@ -738,7 +775,11 @@ func (r *ReconcileArgoCD) reconcileResources(cr *argoproj.ArgoCD, argocdStatus *
 	}
 
 	if err := r.ReconcileNetworkPolicies(cr); err != nil {
-		return err
+		var aiPolicyError *aiNotificationsNetworkPolicyError
+		if !errors.As(err, &aiPolicyError) {
+			return err
+		}
+		aiError = err
 	}
 
 	if err := r.reconcileArgoCDAgent(cr); err != nil {
@@ -749,7 +790,7 @@ func (r *ReconcileArgoCD) reconcileResources(cr *argoproj.ArgoCD, argocdStatus *
 		return err
 	}
 
-	return nil
+	return aiError
 }
 
 func (r *ReconcileArgoCD) deleteClusterResources(cr *argoproj.ArgoCD) error {
@@ -915,6 +956,7 @@ func (r *ReconcileArgoCD) setResourceWatches(bldr *builder.Builder, clusterResou
 	// Watch for changes to sub-resources owned by ArgoCD instances.
 	bldr.Owns(&corev1.ConfigMap{})
 	bldr.Owns(&corev1.Secret{})
+	bldr.Owns(&corev1.ServiceAccount{})
 	bldr.Owns(&corev1.Service{})
 	bldr.Owns(&appsv1.Deployment{})
 	bldr.Owns(&networkingv1.Ingress{})
@@ -931,6 +973,12 @@ func (r *ReconcileArgoCD) setResourceWatches(bldr *builder.Builder, clusterResou
 	bldr.Owns(&v1.Role{})
 	bldr.Owns(&v1.RoleBinding{})
 	bldr.Owns(&v1alpha1.NotificationsConfiguration{})
+
+	// Also route shared enrollment changes and changes to notification inputs
+	// whose ownership metadata may be absent, including deleted configurations.
+	bldr.Watches(&corev1.Secret{}, handler.EnqueueRequestsFromMapFunc(r.aiNotificationDependencyRequests))
+	bldr.Watches(&corev1.ConfigMap{}, handler.EnqueueRequestsFromMapFunc(r.aiNotificationDependencyRequests))
+	bldr.Watches(&v1alpha1.NotificationsConfiguration{}, handler.EnqueueRequestsFromMapFunc(r.aiNotificationDependencyRequests))
 
 	bldr.Watches(&argoproj.NamespaceManagement{}, handler.EnqueueRequestsFromMapFunc(nmMapper), builder.WithPredicates(r.namespaceManagementFilterPredicate()))
 
@@ -2021,44 +2069,38 @@ func (r *ReconcileArgoCD) handleArgoCDNamespaceManagementUpdate(valNew, valOld *
 	return true
 }
 
+// handleNamespaceManagementUpdate cleans up after a NamespaceManagement CR is pointed at another
+// instance and reports whether the event must be enqueued. It is enqueued whenever .spec.managedBy
+// changes, even if the cleanup here is skipped or fails: the reconcile rebuilds consent and prunes
+// the grants the previous instance no longer has (e.g. Image Updater RBAC).
 func (r *ReconcileArgoCD) handleNamespaceManagementUpdate(oldNSMgmt, newNSMgmt *argoproj.NamespaceManagement, k8sClient kubernetes.Interface) bool {
+	// Status-only updates come from our own reconcile; enqueuing them would loop.
+	if oldNSMgmt.Spec.ManagedBy == newNSMgmt.Spec.ManagedBy {
+		return false
+	}
+
 	// The CR's own namespace is the one withdrawing consent, so its labels decide whether the
 	// old manager keeps access.
 	ns := &corev1.Namespace{}
 	if err := r.Get(context.TODO(), types.NamespacedName{Name: oldNSMgmt.Namespace}, ns); err != nil {
-		return false
+		return true
 	}
 
 	// Skip Update if the namespace still grants the old manager access through its managed-by label
 	if isNamespaceLabelledManagedBy(ns, oldNSMgmt.Spec.ManagedBy) {
 		log.Info(fmt.Sprintf("Namespace %s still managed by same ArgoCD instance via label, skipping update cleanup", oldNSMgmt.Namespace))
-		return false
-	}
-
-	// If `.spec.managedBy` changes, trigger reconciliation
-	if oldNSMgmt.Spec.ManagedBy != newNSMgmt.Spec.ManagedBy {
-		if err := cleanupRBACsForNamespaceManagement(oldNSMgmt.Spec.ManagedBy, oldNSMgmt.Namespace, k8sClient); err != nil {
-			return false
-		}
 		return true
 	}
-	return false
+
+	_ = cleanupRBACsForNamespaceManagement(oldNSMgmt.Spec.ManagedBy, oldNSMgmt.Namespace, k8sClient) // logged inside
+	return true
 }
 
+// handleNamespaceManagementDelete cleans up after a NamespaceManagement CR is deleted and reports
+// whether the event must be enqueued. It is enqueued whenever the CR named a managing instance,
+// even if the cleanup here is skipped or fails, so that instance's reconcile prunes the grants
+// that lost their consent.
 func (r *ReconcileArgoCD) handleNamespaceManagementDelete(nsMgmt *argoproj.NamespaceManagement, k8sClient kubernetes.Interface) bool {
-	// The CR's own namespace is the one withdrawing consent, so its labels decide whether the
-	// manager keeps access.
-	ns := &corev1.Namespace{}
-	if err := r.Get(context.TODO(), types.NamespacedName{Name: nsMgmt.Namespace}, ns); err != nil {
-		return false
-	}
-
-	// Skip cleanup if the namespace still grants the manager access through its managed-by label
-	if isNamespaceLabelledManagedBy(ns, nsMgmt.Spec.ManagedBy) {
-		log.Info(fmt.Sprintf("Namespace %s still managed by same ArgoCD instance via label, skipping delete cleanup", nsMgmt.Namespace))
-		return false
-	}
-
 	// Retrieve the ArgoCD instance that was managing this namespace
 	argocdNamespace := nsMgmt.Spec.ManagedBy
 	if argocdNamespace == "" {
@@ -2067,10 +2109,21 @@ func (r *ReconcileArgoCD) handleNamespaceManagementDelete(nsMgmt *argoproj.Names
 		return false
 	}
 
-	if err := cleanupRBACsForNamespaceManagement(argocdNamespace, nsMgmt.Namespace, k8sClient); err != nil {
-		return false
+	// The CR's own namespace is the one withdrawing consent, so its labels decide whether the
+	// manager keeps access.
+	ns := &corev1.Namespace{}
+	if err := r.Get(context.TODO(), types.NamespacedName{Name: nsMgmt.Namespace}, ns); err != nil {
+		return true
 	}
-	return false
+
+	// Skip cleanup if the namespace still grants the manager access through its managed-by label
+	if isNamespaceLabelledManagedBy(ns, nsMgmt.Spec.ManagedBy) {
+		log.Info(fmt.Sprintf("Namespace %s still managed by same ArgoCD instance via label, skipping delete cleanup", nsMgmt.Namespace))
+		return true
+	}
+
+	_ = cleanupRBACsForNamespaceManagement(argocdNamespace, nsMgmt.Namespace, k8sClient) // logged inside
+	return true
 }
 
 func cleanupRBACsForNamespaceManagement(argocdNamespace, nms string, k8sClient kubernetes.Interface) error {
@@ -2171,6 +2224,7 @@ func (r *ReconcileArgoCD) reconcileDeploymentHelper(cr *argoproj.ArgoCD, desired
 	}
 
 	// deployment exists and should. Reconcile deployment if changed
+	argoutil.SetPodSpecDefaults(&desiredDeployment.Spec.Template.Spec)
 	changes := updateNodePlacement(existingDeployment, desiredDeployment)
 
 	if existingDeployment.Spec.Template.Spec.Containers[0].Image != desiredDeployment.Spec.Template.Spec.Containers[0].Image {
@@ -2184,53 +2238,53 @@ func (r *ReconcileArgoCD) reconcileDeploymentHelper(cr *argoproj.ArgoCD, desired
 		changes = append(changes, "image pull policy")
 	}
 
-	if !reflect.DeepEqual(existingDeployment.Spec.Template.Spec.Containers[0].Command, desiredDeployment.Spec.Template.Spec.Containers[0].Command) {
+	if !equality.Semantic.DeepEqual(existingDeployment.Spec.Template.Spec.Containers[0].Command, desiredDeployment.Spec.Template.Spec.Containers[0].Command) {
 		existingDeployment.Spec.Template.Spec.Containers[0].Command = desiredDeployment.Spec.Template.Spec.Containers[0].Command
 		changes = append(changes, "container command")
 	}
 
-	if !reflect.DeepEqual(existingDeployment.Spec.Template.Spec.Containers[0].Env,
+	if !equality.Semantic.DeepEqual(existingDeployment.Spec.Template.Spec.Containers[0].Env,
 		desiredDeployment.Spec.Template.Spec.Containers[0].Env) {
 		existingDeployment.Spec.Template.Spec.Containers[0].Env = desiredDeployment.Spec.Template.Spec.Containers[0].Env
 		changes = append(changes, "container env")
 	}
 
-	if !reflect.DeepEqual(existingDeployment.Spec.Template.Spec.Volumes, desiredDeployment.Spec.Template.Spec.Volumes) {
+	if !equality.Semantic.DeepEqual(existingDeployment.Spec.Template.Spec.Volumes, desiredDeployment.Spec.Template.Spec.Volumes) {
 		existingDeployment.Spec.Template.Spec.Volumes = desiredDeployment.Spec.Template.Spec.Volumes
 		changes = append(changes, "volumes")
 	}
 
-	if !reflect.DeepEqual(existingDeployment.Spec.Replicas, desiredDeployment.Spec.Replicas) {
+	if ptr.Deref(existingDeployment.Spec.Replicas, 1) != ptr.Deref(desiredDeployment.Spec.Replicas, 1) {
 		existingDeployment.Spec.Replicas = desiredDeployment.Spec.Replicas
 		changes = append(changes, "replicas")
 	}
 
-	if !reflect.DeepEqual(existingDeployment.Spec.Template.Spec.Containers[0].VolumeMounts, desiredDeployment.Spec.Template.Spec.Containers[0].VolumeMounts) {
+	if !equality.Semantic.DeepEqual(existingDeployment.Spec.Template.Spec.Containers[0].VolumeMounts, desiredDeployment.Spec.Template.Spec.Containers[0].VolumeMounts) {
 		existingDeployment.Spec.Template.Spec.Containers[0].VolumeMounts = desiredDeployment.Spec.Template.Spec.Containers[0].VolumeMounts
 		changes = append(changes, "container volume mounts")
 	}
 
-	if !reflect.DeepEqual(existingDeployment.Spec.Template.Spec.Containers[0].Resources, desiredDeployment.Spec.Template.Spec.Containers[0].Resources) {
+	if !equality.Semantic.DeepEqual(existingDeployment.Spec.Template.Spec.Containers[0].Resources, desiredDeployment.Spec.Template.Spec.Containers[0].Resources) {
 		existingDeployment.Spec.Template.Spec.Containers[0].Resources = desiredDeployment.Spec.Template.Spec.Containers[0].Resources
 		changes = append(changes, "container resources")
 	}
 
-	if !reflect.DeepEqual(existingDeployment.Spec.Template.Spec.Containers[0].SecurityContext, desiredDeployment.Spec.Template.Spec.Containers[0].SecurityContext) {
+	if !equality.Semantic.DeepEqual(existingDeployment.Spec.Template.Spec.Containers[0].SecurityContext, desiredDeployment.Spec.Template.Spec.Containers[0].SecurityContext) {
 		existingDeployment.Spec.Template.Spec.Containers[0].SecurityContext = desiredDeployment.Spec.Template.Spec.Containers[0].SecurityContext
 		changes = append(changes, "container security context")
 	}
 
-	if !reflect.DeepEqual(existingDeployment.Spec.Template.Spec.SecurityContext, desiredDeployment.Spec.Template.Spec.SecurityContext) {
+	if !equality.Semantic.DeepEqual(existingDeployment.Spec.Template.Spec.SecurityContext, desiredDeployment.Spec.Template.Spec.SecurityContext) {
 		existingDeployment.Spec.Template.Spec.SecurityContext = desiredDeployment.Spec.Template.Spec.SecurityContext
 		changes = append(changes, "pod security context")
 	}
 
-	if !reflect.DeepEqual(existingDeployment.Spec.Template.Spec.ServiceAccountName, desiredDeployment.Spec.Template.Spec.ServiceAccountName) {
+	if !equality.Semantic.DeepEqual(existingDeployment.Spec.Template.Spec.ServiceAccountName, desiredDeployment.Spec.Template.Spec.ServiceAccountName) {
 		existingDeployment.Spec.Template.Spec.ServiceAccountName = desiredDeployment.Spec.Template.Spec.ServiceAccountName
 		changes = append(changes, "service account name")
 	}
 
-	if !reflect.DeepEqual(existingDeployment.Spec.Template.Spec.Containers[0].Args, desiredDeployment.Spec.Template.Spec.Containers[0].Args) {
+	if !equality.Semantic.DeepEqual(existingDeployment.Spec.Template.Spec.Containers[0].Args, desiredDeployment.Spec.Template.Spec.Containers[0].Args) {
 		existingDeployment.Spec.Template.Spec.Containers[0].Args = desiredDeployment.Spec.Template.Spec.Containers[0].Args
 		changes = append(changes, "container args")
 	}
@@ -2240,19 +2294,24 @@ func (r *ReconcileArgoCD) reconcileDeploymentHelper(cr *argoproj.ArgoCD, desired
 		changes = append(changes, "priority class name")
 	}
 
-	if !reflect.DeepEqual(existingDeployment.Labels, desiredDeployment.Labels) {
+	if !equality.Semantic.DeepEqual(existingDeployment.Labels, desiredDeployment.Labels) {
 		existingDeployment.Labels = desiredDeployment.Labels
 		changes = append(changes, "labels")
 	}
 
-	if !reflect.DeepEqual(existingDeployment.Spec.Template.Labels, desiredDeployment.Spec.Template.Labels) {
+	if !equality.Semantic.DeepEqual(existingDeployment.Spec.Template.Labels, desiredDeployment.Spec.Template.Labels) {
 		existingDeployment.Spec.Template.Labels = desiredDeployment.Spec.Template.Labels
 		changes = append(changes, "pod labels")
 	}
 
-	if !reflect.DeepEqual(existingDeployment.Spec.Selector, desiredDeployment.Spec.Selector) {
+	if !equality.Semantic.DeepEqual(existingDeployment.Spec.Selector, desiredDeployment.Spec.Selector) {
 		existingDeployment.Spec.Selector = desiredDeployment.Spec.Selector
 		changes = append(changes, "selector")
+	}
+
+	if !equality.Semantic.DeepEqual(existingDeployment.Spec.Template.Spec.AutomountServiceAccountToken, desiredDeployment.Spec.Template.Spec.AutomountServiceAccountToken) {
+		existingDeployment.Spec.Template.Spec.AutomountServiceAccountToken = desiredDeployment.Spec.Template.Spec.AutomountServiceAccountToken
+		changes = append(changes, "autoMountServiceAccountToken")
 	}
 
 	if len(changes) > 0 {
@@ -2304,7 +2363,7 @@ func (r *ReconcileArgoCD) reconcileGitOpsPromoter(cr *argoproj.ArgoCD) error {
 	}
 
 	log.Info("reconciling GitOps Promoter's Controller Deployment")
-	if _, err = gitopspromoter.ReconcilePromoterControllerDeployment(r.Client, controllerCompName, sa, cr, r.Scheme); err != nil {
+	if _, err = gitopspromoter.ReconcilePromoterControllerDeployment(r.Client, controllerCompName, sa, cr, r.Scheme, r.CentralTLSConfigProfile); err != nil {
 		return err
 	}
 
@@ -2338,6 +2397,11 @@ func (r *ReconcileArgoCD) reconcileGitOpsPromoter(cr *argoproj.ArgoCD) error {
 
 	log.Info("reconciling GitOps Promoter's API Server Service")
 	if _, err = gitopspromoter.ReconcilePromoterAPIServerService(r.Client, apiServerCompName, cr); err != nil {
+		return err
+	}
+
+	log.Info("reconciling GitOps Promoter's API Server serving certificate Secret")
+	if _, err = gitopspromoter.ReconcilePromoterAPIServerServingCertSecret(r.Client, cr, r.Scheme); err != nil {
 		return err
 	}
 

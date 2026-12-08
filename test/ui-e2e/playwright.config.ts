@@ -53,7 +53,6 @@ export default defineConfig({
       },
     },
 
-    // Update chromium project
     {
       name: 'chromium',
       dependencies: ['setup'],
@@ -66,6 +65,8 @@ export default defineConfig({
 
     {
       name: 'firefox',
+      //chrome only. firefox has no console login
+      testIgnore: '**/monitoring/**',
       use: { 
         ...devices['Desktop Firefox'],
       },
