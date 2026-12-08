@@ -77,7 +77,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 		// imageUpdaterRoleName returns the expected Role name created by the operator
 		// in a watch namespace for the Image Updater.
 		imageUpdaterRoleName := func(ns string) string {
-			return argoutil.TruncateWithHash(fmt.Sprintf("%s-argocd-image-updater-controller_%s", argocdName, ns), argoutil.GetMaxLabelLength())
+			return argoutil.TruncateWithHash(fmt.Sprintf("%s_argocd-image-updater-controller_%s", argocdName, ns), argoutil.GetMaxLabelLength())
 		}
 
 		// imageUpdaterRoleBindingName returns the expected RoleBinding name (possibly truncated).

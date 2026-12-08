@@ -2469,7 +2469,7 @@ func TestImageUpdaterRBAC_CoexistsWithSourceNamespaces(t *testing.T) {
 // (apps-in-any-namespace) feature. pruneImageUpdaterNamespaceRBAC must delete a legacy-named,
 // Image-Updater-labeled Role/RoleBinding even when its namespace is still desired, since the
 // current reconcile pass already created the new-named replacement.
-func TestPruneImageUpdaterNamespaceRBAC_MigratesLegacyName(t *testing.T) {
+func TestDeleteLegacyImageUpdaterRBACForNamespace_MigratesLegacyName(t *testing.T) {
 	logf.SetLogger(ZapLogger(true))
 	const targetNS = "target-ns"
 
@@ -2506,8 +2506,9 @@ func TestPruneImageUpdaterNamespaceRBAC_MigratesLegacyName(t *testing.T) {
 	require.NoError(t, r.reconcileImageUpdaterRoleBindingForNamespace(targetNS, a, newRole, sa))
 	require.NotEqual(t, legacyRole.Name, newRole.Name)
 
-	// ...and pruning, even though targetNS is still desired, must remove the legacy-named objects.
-	require.NoError(t, r.pruneImageUpdaterNamespaceRBAC(a, map[string]any{targetNS: nil}))
+	// ...and the per-namespace migration step, run only after the replacement exists, must remove
+	// the legacy-named objects even though targetNS is still desired.
+	require.NoError(t, r.deleteLegacyImageUpdaterRBACForNamespace(targetNS, a))
 
 	err = r.Get(context.TODO(), types.NamespacedName{Name: legacyRole.Name, Namespace: targetNS}, &rbacv1.Role{})
 	assert.True(t, errors.IsNotFound(err), "legacy-named role should have been migrated away")
