@@ -480,7 +480,6 @@ func (r *ReconcileArgoCD) reconcileDexDeployment(cr *argoproj.ArgoCD) error {
 		Image:           getArgoContainerImage(cr),
 		ImagePullPolicy: argoutil.GetImagePullPolicy(cr.Spec.ImagePullPolicy),
 		Name:            "copyutil",
-		Resources:       getDexResources(cr),
 		SecurityContext: argoutil.DefaultSecurityContext(),
 		VolumeMounts:    dexVolumeMounts,
 	}}
