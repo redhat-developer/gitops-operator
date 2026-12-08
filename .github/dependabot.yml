@@ -13,8 +13,10 @@ updates:
       - dependency-name: "github.com/stretchr/testify"
       - dependency-name: "github.com/onsi/gomega"
       - dependency-name: "github.com/onsi/ginkgo/v2"
-      # Skip k8s.io: these need to be kept in sync with upstream argocd via 'hack/update-dependencies-script' (or manually)
+      # These need to be kept in sync with upstream argocd via 'hack/update-dependencies-script' (or manually)
       - dependency-name: "k8s.io/*"
+      - dependency-name: "github.com/argoproj/argo-cd/gitops-engine"
+      - dependency-name: "github.com/redhat-developer/gitops-operator/argocd-operator"
       # Only suggest patch updates. Rest is manually controlled.
       - dependency-name: "github.com/argoproj-labs/argocd-image-updater"
         update-types:
@@ -34,8 +36,10 @@ updates:
       - dependency-name: "github.com/stretchr/testify"
       - dependency-name: "github.com/onsi/gomega"
       - dependency-name: "github.com/onsi/ginkgo/v2"
-      # Skip k8s.io: these need to be kept in sync with upstream argocd via 'hack/update-dependencies-script' (or manually)
+      # These need to be kept in sync with upstream argocd via 'hack/update-dependencies-script' (or manually)
       - dependency-name: "k8s.io/*"
+      - dependency-name: "github.com/argoproj/argo-cd/gitops-engine"
+      - dependency-name: "github.com/redhat-developer/gitops-operator/argocd-operator"
       # Only suggest patch updates. Rest is manually controlled.
       - dependency-name: "github.com/argoproj-labs/argocd-image-updater"
         update-types:
@@ -55,8 +59,10 @@ updates:
       - dependency-name: "github.com/stretchr/testify"
       - dependency-name: "github.com/onsi/gomega"
       - dependency-name: "github.com/onsi/ginkgo/v2"
-      # Skip k8s.io: these need to be kept in sync with upstream argocd via 'hack/update-dependencies-script' (or manually)
+      # These need to be kept in sync with upstream argocd via 'hack/update-dependencies-script' (or manually)
       - dependency-name: "k8s.io/*"
+      - dependency-name: "github.com/argoproj/argo-cd/gitops-engine"
+      - dependency-name: "github.com/redhat-developer/gitops-operator/argocd-operator"
       # Only suggest patch updates. Rest is manually controlled.
       - dependency-name: "github.com/argoproj-labs/argocd-image-updater"
         update-types:
@@ -86,8 +92,10 @@ updates:
       - dependency-name: "github.com/stretchr/testify"
       - dependency-name: "github.com/onsi/gomega"
       - dependency-name: "github.com/onsi/ginkgo/v2"
-      # Skip k8s.io: these need to be kept in sync with upstream argocd via 'hack/update-dependencies-script' (or manually)
+      # These need to be kept in sync with upstream argocd via 'hack/update-dependencies-script' (or manually)
       - dependency-name: "k8s.io/*"
+      - dependency-name: "github.com/argoproj/argo-cd/gitops-engine/v3"
+      - dependency-name: "github.com/redhat-developer/gitops-operator/argocd-operator"
       # Only suggest patch updates. Rest is manually controlled.
       - dependency-name: "github.com/argoproj-labs/argocd-image-updater"
         update-types:
@@ -117,8 +125,10 @@ updates:
       - dependency-name: "github.com/stretchr/testify"
       - dependency-name: "github.com/onsi/gomega"
       - dependency-name: "github.com/onsi/ginkgo/v2"
-      # Skip k8s.io: these need to be kept in sync with upstream argocd via 'hack/update-dependencies-script' (or manually)
+      # These need to be kept in sync with upstream argocd via 'hack/update-dependencies-script' (or manually)
       - dependency-name: "k8s.io/*"
+      - dependency-name: "github.com/argoproj/argo-cd/gitops-engine/v3"
+      - dependency-name: "github.com/redhat-developer/gitops-operator/argocd-operator"
       # Only suggest patch updates. Rest is manually controlled.
       - dependency-name: "github.com/argoproj-labs/argocd-image-updater"
         update-types:
