@@ -294,14 +294,17 @@ func (r *ReconcileArgoCD) reconcileRoleForApplicationSourceNamespaces(name strin
 
 		// Defense-in-depth: this Role is looked up purely by name, which can collide with a
 		// legacy-named Image Updater Role (see imageUpdaterRoleNameForNamespace in
-		// image_updater.go). Defer to Image Updater only while its reconciler can still run and
-		// migrate this namespace off the legacy name itself (reconcileImageUpdaterController,
-		// gated on IsImageUpdaterAPIAvailable, runs later in the same reconcileResources pass --
-		// see util.go). If the Image Updater CRD has been removed, that reconciler never runs at
-		// all -- not even to clean up after being disabled -- so deferring unconditionally would
-		// leave this namespace permanently stuck with no sourceNamespaces Role, since nothing
-		// would ever clear the label. In that case, reclaim the Role instead of skipping it.
-		if !created && existingRole.Labels[imageUpdaterManagedNamespaceLabel] == "true" && IsImageUpdaterAPIAvailable() {
+		// image_updater.go). Defer to Image Updater unless its CRD has been confirmed absent
+		// (IsImageUpdaterAPIConfirmedAbsent): while the CRD is present, reconcileImageUpdaterController
+		// runs later in the same reconcileResources pass and can migrate this namespace off the
+		// legacy name itself; while discovery is merely unknown (e.g. a transient API server
+		// error during the one-time startup InspectCluster call -- see util.go), Image Updater may
+		// still be actively using this Role, so reclaiming it here would strip a live grant with
+		// no later step to recreate it. Only once the CRD is confirmed absent does
+		// reconcileImageUpdaterController never run at all -- not even to clean up after being
+		// disabled -- making it safe, and necessary, to reclaim the Role instead of leaving it
+		// permanently stuck.
+		if !created && existingRole.Labels[imageUpdaterManagedNamespaceLabel] == "true" && !IsImageUpdaterAPIConfirmedAbsent() {
 			log.Info("skipping sourceNamespaces reconciliation of Role: it is managed by Image Updater", "role", existingRole.Name, "namespace", existingRole.Namespace)
 			continue
 		}
@@ -320,8 +323,8 @@ func (r *ReconcileArgoCD) reconcileRoleForApplicationSourceNamespaces(name strin
 			log.Error(err, fmt.Sprintf("failed to add label from namespace [%s]", namespace.Name))
 		}
 
-		// Reclaiming a Role that still carries the Image Updater labels (only reachable here when
-		// IsImageUpdaterAPIAvailable() is false, per the guard above): strip them so a
+		// Reclaiming a Role that still carries the Image Updater labels (only reachable here once
+		// IsImageUpdaterAPIConfirmedAbsent() is true, per the guard above): strip them so a
 		// reinstalled Image Updater CRD doesn't later mistake this Role, now owned by
 		// sourceNamespaces, for one of its own.
 		reclaimedFromImageUpdater := existingRole.Labels[imageUpdaterManagedNamespaceLabel] == "true"

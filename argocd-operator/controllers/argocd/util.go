@@ -84,6 +84,7 @@ const (
 var (
 	versionAPIFound            = false
 	imageUpdaterAPIFound       = false
+	imageUpdaterAPIChecked     = false
 	clusterTrustBundleAPIFound = false
 )
 
@@ -95,6 +96,17 @@ func IsVersionAPIAvailable() bool {
 // IsImageUpdaterAPIAvailable returns true if the image updater api is present
 func IsImageUpdaterAPIAvailable() bool {
 	return imageUpdaterAPIFound
+}
+
+// IsImageUpdaterAPIConfirmedAbsent returns true only once discovery has successfully run and
+// confirmed the Image Updater CRD is not installed. Unlike !IsImageUpdaterAPIAvailable(), it
+// returns false both while the CRD is present and while discovery itself has failed or not yet
+// run (see verifyImageUpdaterAPI / InspectCluster) -- callers that would otherwise destructively
+// reclaim Image Updater's RBAC (role.go, rolebinding.go) must not treat a transient discovery
+// failure the same as a confirmed-absent CRD, since InspectCluster only runs once at manager
+// startup and a false negative there would otherwise persist for the operator's whole lifetime.
+func IsImageUpdaterAPIConfirmedAbsent() bool {
+	return imageUpdaterAPIChecked && !imageUpdaterAPIFound
 }
 
 func IsClusterTrustBundleAPIFound() bool {
@@ -118,6 +130,7 @@ func verifyImageUpdaterAPI() error {
 		return err
 	}
 	imageUpdaterAPIFound = found
+	imageUpdaterAPIChecked = true
 	return nil
 }
 
