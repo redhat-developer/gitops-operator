@@ -848,27 +848,12 @@ func (r *ReconcileArgoCD) reconcileRedisHAHealthConfigMap(cr *argoproj.ArgoCD, u
 	return r.Update(ctx, existingCM)
 }
 
-// isFipsEnabled reports whether the operator host is running in FIPS mode.
-// Logs an error and returns false when the checker is unset or cannot be read.
-func (r *ReconcileArgoCD) isFipsEnabled() bool {
-	if r.FipsConfigChecker == nil {
-		log.Error(fmt.Errorf("FIPS config checker is not configured"), "FIPS config checker cannot be nil")
-		return false
-	}
-	enabled, err := r.FipsConfigChecker.IsFipsEnabled()
-	if err != nil {
-		log.Error(err, "unable to determine FIPS mode; skipping FIPS TLS group filtering for Redis HAProxy")
-		return false
-	}
-	return enabled
-}
-
 // reconcileRedisHAConfigMap ensures the Redis HA ConfigMap is correctly reconciled.
 func (r *ReconcileArgoCD) reconcileRedisHAConfigMap(cr *argoproj.ArgoCD, useTLSForRedis bool) error {
 	ctx := context.TODO()
 	desired := newConfigMapWithName(common.ArgoCDRedisHAConfigMapName, cr)
 	desired.Data = map[string]string{
-		"haproxy.cfg":     argoutil.GetRedisHAProxyConfig(cr, useTLSForRedis, r.CentralTLSConfigProfile, r.isFipsEnabled()),
+		"haproxy.cfg":     argoutil.GetRedisHAProxyConfig(cr, useTLSForRedis, r.CentralTLSConfigProfile, argoutil.IsHostFipsEnabled(r.FipsConfigChecker, "Redis HAProxy")),
 		"haproxy_init.sh": argoutil.GetRedisHAProxyScript(cr),
 		"init.sh":         argoutil.GetRedisInitScript(cr, useTLSForRedis),
 		"redis.conf":      argoutil.GetRedisConf(useTLSForRedis),
