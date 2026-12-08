@@ -440,7 +440,7 @@ func TestReconcilePromoterControllerDeployment_PromoterDisabled(t *testing.T) {
 	sch := makeTestReconcilerScheme()
 	client := makeTestReconcilerClient(sch, resObjs)
 
-	deployment, err := ReconcilePromoterControllerDeployment(client, testCompName, sa, cr, sch, tlsProfile.TLSConfigProfile{}, nil, "")
+	deployment, err := ReconcilePromoterControllerDeployment(client, testCompName, sa, cr, sch, tlsProfile.TLSConfigProfile{}, nil)
 	assert.NoError(t, err)
 	assert.NotNil(t, deployment)
 
@@ -464,7 +464,7 @@ func TestReconcilePromoterControllerDeployment_PromoterEnabled(t *testing.T) {
 	sch := makeTestReconcilerScheme()
 	client := makeTestReconcilerClient(sch, resObjs)
 
-	deployment, err := ReconcilePromoterControllerDeployment(client, testCompName, sa, cr, sch, tlsProfile.TLSConfigProfile{}, nil, "")
+	deployment, err := ReconcilePromoterControllerDeployment(client, testCompName, sa, cr, sch, tlsProfile.TLSConfigProfile{}, nil)
 	assert.NoError(t, err)
 	assert.NotNil(t, deployment)
 
@@ -479,7 +479,7 @@ func TestReconcilePromoterControllerDeployment_PromoterEnabled(t *testing.T) {
 	assert.Equal(t, cr.Namespace, retrievedDeployment.Namespace)
 	assert.Equal(t, buildLabelsForPromoterResources(testCompName, cr), retrievedDeployment.Labels)
 
-	cfg := createControllerConfig(cr, tlsProfile.TLSConfigProfile{}, nil, "")
+	cfg := createControllerConfig(cr, tlsProfile.TLSConfigProfile{})
 	assert.Equal(t, cfg.command, retrievedDeployment.Spec.Template.Spec.Containers[0].Command)
 	assert.Equal(t, cfg.args, retrievedDeployment.Spec.Template.Spec.Containers[0].Args)
 	assert.Equal(t, cfg.securityContext, retrievedDeployment.Spec.Template.Spec.Containers[0].SecurityContext)
@@ -492,36 +492,36 @@ func TestReconcilePromoterControllerDeployment_PromoterEnabled(t *testing.T) {
 
 func TestReconcilePromoterControllerDeployment_SystemCATrust(t *testing.T) {
 	cr := makeTestArgoCD(withPromoterEnabled(true))
-	cr.Spec.Promoter.SystemCATrust = &argoproj.ArgoCDSystemCATrustSpec{
-		Secrets: []corev1.SecretProjection{{LocalObjectReference: corev1.LocalObjectReference{Name: "my-ca"}}},
-	}
 	sa := makeExistingServiceAccount(cr)
 	sch := makeTestReconcilerScheme()
 	cl := makeTestReconcilerClient(sch, []client.Object{cr})
-	sources := []corev1.VolumeProjection{{Secret: &cr.Spec.Promoter.SystemCATrust.Secrets[0]}}
+	injector := func(checksum string) func(*corev1.PodTemplateSpec) {
+		return func(template *corev1.PodTemplateSpec) {
+			template.Annotations = map[string]string{common.ArgoCDCATrustChecksum: checksum}
+			template.Spec.InitContainers = append(template.Spec.InitContainers, corev1.Container{Name: "update-ca-certificates"})
+			template.Spec.Volumes = append(template.Spec.Volumes, corev1.Volume{Name: "ca-trust"})
+			template.Spec.Containers[0].VolumeMounts = append(template.Spec.Containers[0].VolumeMounts, corev1.VolumeMount{Name: "ca-trust", MountPath: "/etc/ssl/certs/"})
+		}
+	}
 
-	deployment, err := ReconcilePromoterControllerDeployment(cl, testCompName, sa, cr, sch, tlsProfile.TLSConfigProfile{}, sources, "sum1")
+	deployment, err := ReconcilePromoterControllerDeployment(cl, testCompName, sa, cr, sch, tlsProfile.TLSConfigProfile{}, injector("sum1"))
 	assert.NoError(t, err)
-	podSpec := deployment.Spec.Template.Spec
 	assert.Equal(t, "sum1", deployment.Spec.Template.Annotations[common.ArgoCDCATrustChecksum])
-	assert.Len(t, podSpec.InitContainers, 1)
-	assert.Contains(t, podSpec.InitContainers[0].Args[0], "/etc/ssl/certs/ca-certificates.crt")
-	assert.Equal(t, sources, podSpec.Volumes[1].Projected.Sources)
-	assert.Contains(t, podSpec.Containers[0].Env, corev1.EnvVar{Name: "SSL_CERT_FILE", Value: caTrustBundleFile})
-	assert.Contains(t, podSpec.Containers[0].Env, corev1.EnvVar{Name: "GIT_SSL_CAINFO", Value: caTrustBundleFile})
+	assert.Len(t, deployment.Spec.Template.Spec.InitContainers, 1)
+	assert.Len(t, deployment.Spec.Template.Spec.Volumes, 2)
+	assert.Len(t, deployment.Spec.Template.Spec.Containers[0].VolumeMounts, 2)
 
 	// A changed CA source triggers a rollout, removing the trust config reverts the Deployment
-	deployment, err = ReconcilePromoterControllerDeployment(cl, testCompName, sa, cr, sch, tlsProfile.TLSConfigProfile{}, sources, "sum2")
+	deployment, err = ReconcilePromoterControllerDeployment(cl, testCompName, sa, cr, sch, tlsProfile.TLSConfigProfile{}, injector("sum2"))
 	assert.NoError(t, err)
 	assert.Equal(t, "sum2", deployment.Spec.Template.Annotations[common.ArgoCDCATrustChecksum])
 
-	cr.Spec.Promoter.SystemCATrust = nil
-	deployment, err = ReconcilePromoterControllerDeployment(cl, testCompName, sa, cr, sch, tlsProfile.TLSConfigProfile{}, nil, "")
+	deployment, err = ReconcilePromoterControllerDeployment(cl, testCompName, sa, cr, sch, tlsProfile.TLSConfigProfile{}, nil)
 	assert.NoError(t, err)
 	assert.NotContains(t, deployment.Spec.Template.Annotations, common.ArgoCDCATrustChecksum)
 	assert.Empty(t, deployment.Spec.Template.Spec.InitContainers)
 	assert.Equal(t, buildControllerVolumes(), deployment.Spec.Template.Spec.Volumes)
-	assert.Empty(t, deployment.Spec.Template.Spec.Containers[0].Env)
+	assert.Equal(t, buildControllerVolumeMounts(), deployment.Spec.Template.Spec.Containers[0].VolumeMounts)
 }
 
 func TestReconcilePromoterControllerDeployment_WithTLSProfile(t *testing.T) {
@@ -544,7 +544,7 @@ func TestReconcilePromoterControllerDeployment_WithTLSProfile(t *testing.T) {
 		},
 	}
 
-	deployment, err := ReconcilePromoterControllerDeployment(client, testCompName, sa, cr, sch, centralTLS, nil, "")
+	deployment, err := ReconcilePromoterControllerDeployment(client, testCompName, sa, cr, sch, centralTLS, nil)
 	assert.NoError(t, err)
 	assert.NotNil(t, deployment)
 

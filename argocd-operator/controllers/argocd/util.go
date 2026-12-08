@@ -2351,12 +2351,13 @@ func (r *ReconcileArgoCD) reconcileGitOpsPromoter(cr *argoproj.ArgoCD) error {
 	}
 
 	log.Info("reconciling GitOps Promoter's Controller Deployment")
-	var caTrustSources []corev1.VolumeProjection
-	var caTrustChecksum string
+	var injectCATrust func(*corev1.PodTemplateSpec)
 	if cr.Spec.Promoter != nil && cr.Spec.Promoter.SystemCATrust != nil {
-		caTrustSources, _, caTrustChecksum = r.caTrustVolumes(cr.Namespace, cr.Spec.Promoter.SystemCATrust)
+		injectCATrust = func(template *corev1.PodTemplateSpec) {
+			r.injectCATrust(cr.Namespace, cr.Spec.Promoter.SystemCATrust, template, "promoter")
+		}
 	}
-	if _, err = gitopspromoter.ReconcilePromoterControllerDeployment(r.Client, controllerCompName, sa, cr, r.Scheme, r.CentralTLSConfigProfile, caTrustSources, caTrustChecksum); err != nil {
+	if _, err = gitopspromoter.ReconcilePromoterControllerDeployment(r.Client, controllerCompName, sa, cr, r.Scheme, r.CentralTLSConfigProfile, injectCATrust); err != nil {
 		return err
 	}
 

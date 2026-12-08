@@ -128,7 +128,7 @@ spec:
               path: my-ca.crt
 ```
 
-The operator merges the referenced certificates with those from the image (unless `dropImageCertificates` is set to true) and points `SSL_CERT_FILE` and `GIT_SSL_CAINFO` of the controller to the merged bundle. The controller is rolled out again when a referenced certificate changes.
+The certificates are injected the same way as for the repo server: they are merged with those from the image (unless `dropImageCertificates` is set to true), and the controller is rolled out again when a referenced certificate changes.
 
 ### Argo CD UI Extension
 

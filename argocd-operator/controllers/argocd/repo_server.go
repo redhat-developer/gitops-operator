@@ -527,6 +527,15 @@ func (r *ReconcileArgoCD) reconcileRepoDeployment(cr *argocdoperatorv1beta1.Argo
 }
 
 // injectCATrustToContainers Creates the init container and volumes to trust CAs specified by `spec.repo.systemCATrust`.
+func (r *ReconcileArgoCD) injectCATrustToContainers(cr *argocdoperatorv1beta1.ArgoCD, deploy *appsv1.Deployment) {
+	if cr.Spec.Repo.SystemCATrust == nil {
+		return
+	}
+	r.injectCATrust(cr.Namespace, cr.Spec.Repo.SystemCATrust, &deploy.Spec.Template, "repo-server")
+}
+
+// injectCATrust Creates the init container and volumes to trust CAs specified by caTrust in the pod template.
+// The image, pull policy and resources of the first container are used for the init container.
 //
 // Take CAs from the `argocd-ca-trust-source` volume and mix it with the distro CAs into `argocd-ca-trust-target` volumes.
 // Several ubuntu-specific problems exist:
@@ -542,26 +551,22 @@ func (r *ReconcileArgoCD) reconcileRepoDeployment(cr *argocdoperatorv1beta1.Argo
 //
 // The production container is then mounted with `/etc/ssl/certs/` (`argocd-ca-trust-target`) and
 // `/usr/local/share/ca-certificates/` (`argocd-ca-trust-source`) providing read-only CAs needed.
-func (r *ReconcileArgoCD) injectCATrustToContainers(cr *argocdoperatorv1beta1.ArgoCD, deploy *appsv1.Deployment) {
-	if cr.Spec.Repo.SystemCATrust == nil {
-		return
-	}
-
-	sources, sourceNames, sourcesChecksum := r.caTrustVolumes(cr.Namespace, cr.Spec.Repo.SystemCATrust)
+func (r *ReconcileArgoCD) injectCATrust(namespace string, caTrust *argocdoperatorv1beta1.ArgoCDSystemCATrustSpec, template *corev1.PodTemplateSpec, component string) {
+	sources, sourceNames, sourcesChecksum := r.caTrustVolumes(namespace, caTrust)
 
 	// Update pod checksum so eventual update to sources causes deployment rollout
-	if deploy.Spec.Template.Annotations == nil {
-		deploy.Spec.Template.Annotations = make(map[string]string)
+	if template.Annotations == nil {
+		template.Annotations = make(map[string]string)
 	}
-	if old, ok := deploy.Spec.Template.Annotations[common.ArgoCDCATrustChecksum]; ok && old != sourcesChecksum {
-		log.Info("repo-server " + common.ArgoCDCATrustChecksum + " changed")
+	if old, ok := template.Annotations[common.ArgoCDCATrustChecksum]; ok && old != sourcesChecksum {
+		log.Info(component + " " + common.ArgoCDCATrustChecksum + " changed")
 	}
-	deploy.Spec.Template.Annotations[common.ArgoCDCATrustChecksum] = sourcesChecksum
+	template.Annotations[common.ArgoCDCATrustChecksum] = sourcesChecksum
 
 	volumeSource := "argocd-ca-trust-source"
 	volumeTarget := "argocd-ca-trust-target"
 
-	repoServerVolumes := []corev1.Volume{
+	caTrustPodVolumes := []corev1.Volume{
 		{
 			Name: volumeSource,
 			VolumeSource: corev1.VolumeSource{
@@ -580,17 +585,17 @@ func (r *ReconcileArgoCD) injectCATrustToContainers(cr *argocdoperatorv1beta1.Ar
 
 	// The `/tmp` volume can be user-provided, so the actual mount name must be looked up
 	volumeTmp := ""
-	for _, vm := range deploy.Spec.Template.Spec.Containers[0].VolumeMounts {
+	for _, vm := range template.Spec.Containers[0].VolumeMounts {
 		if vm.MountPath == "/tmp" {
 			volumeTmp = vm.Name
 			break
 		}
 	}
 
-	repoServerImage := getRepoServerContainerImage(cr)
-	deploy.Spec.Template.Spec.InitContainers = append(
-		deploy.Spec.Template.Spec.InitContainers,
-		caTrustInitContainer(cr, repoServerImage, volumeSource, volumeTarget, volumeTmp),
+	image := template.Spec.Containers[0].Image
+	template.Spec.InitContainers = append(
+		template.Spec.InitContainers,
+		caTrustInitContainer(caTrust.DropImageCertificates, template.Spec.Containers[0], volumeSource, volumeTarget, volumeTmp),
 	)
 
 	prodVolumeMounts := func() []corev1.VolumeMount {
@@ -602,11 +607,11 @@ func (r *ReconcileArgoCD) injectCATrustToContainers(cr *argocdoperatorv1beta1.Ar
 
 	// Inject to prod container and sidecars (plugins)
 	var containerNames []string
-	for i, container := range deploy.Spec.Template.Spec.Containers {
+	for i, container := range template.Spec.Containers {
 		// This can only work with ubuntu or compatible, so do not inject to potentially incompatible containers
-		if container.Image == repoServerImage {
+		if container.Image == image {
 			// Accessing by index because the container is a copy of the original struct
-			deploy.Spec.Template.Spec.Containers[i].VolumeMounts = append(deploy.Spec.Template.Spec.Containers[i].VolumeMounts, prodVolumeMounts()...)
+			template.Spec.Containers[i].VolumeMounts = append(template.Spec.Containers[i].VolumeMounts, prodVolumeMounts()...)
 			containerNames = append(containerNames, container.Name)
 		}
 	}
@@ -617,7 +622,7 @@ func (r *ReconcileArgoCD) injectCATrustToContainers(cr *argocdoperatorv1beta1.Ar
 		strings.Join(containerNames, ", "),
 	))
 
-	deploy.Spec.Template.Spec.Volumes = append(deploy.Spec.Template.Spec.Volumes, repoServerVolumes...)
+	template.Spec.Volumes = append(template.Spec.Volumes, caTrustPodVolumes...)
 }
 
 func (r *ReconcileArgoCD) caTrustVolumes(namespace string, caTrust *argocdoperatorv1beta1.ArgoCDSystemCATrustSpec) (sources []corev1.VolumeProjection, sourceNames []string, checksum string) {
@@ -701,17 +706,17 @@ func (r *ReconcileArgoCD) caTrustVolumes(namespace string, caTrust *argocdoperat
 	return sources, sourceNames, objectChecksum.hexSum()
 }
 
-func caTrustInitContainer(cr *argocdoperatorv1beta1.ArgoCD, argoImage string, volumeSource string, volumeTarget string, tmpVolume string) corev1.Container {
+func caTrustInitContainer(dropImageCertificates bool, mainContainer corev1.Container, volumeSource string, volumeTarget string, tmpVolume string) corev1.Container {
 	// This is where the image keeps its vendored CAs, look elsewhere if DropImageCertificates
 	imageCertPath := "/usr/share/ca-certificates"
-	if cr.Spec.Repo.SystemCATrust.DropImageCertificates {
+	if dropImageCertificates {
 		imageCertPath = "/systemCATrust.dropImageCertificates"
 	}
 
 	return corev1.Container{
 		Name:            "update-ca-certificates",
-		Image:           argoImage,
-		ImagePullPolicy: argoutil.GetImagePullPolicy(cr.Spec.ImagePullPolicy),
+		Image:           mainContainer.Image,
+		ImagePullPolicy: mainContainer.ImagePullPolicy,
 		Env: proxyEnvVars(corev1.EnvVar{
 			Name:  "IMAGE_CERT_PATH",
 			Value: imageCertPath,
@@ -747,7 +752,7 @@ func caTrustInitContainer(cr *argocdoperatorv1beta1.ArgoCD, argoImage string, vo
 				MountPath: "/tmp",
 			},
 		},
-		Resources:       getArgoRepoResources(cr),
+		Resources:       mainContainer.Resources,
 		SecurityContext: argoutil.DefaultSecurityContext(),
 	}
 }
