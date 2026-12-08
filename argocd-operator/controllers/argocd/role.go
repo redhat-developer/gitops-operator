@@ -294,8 +294,14 @@ func (r *ReconcileArgoCD) reconcileRoleForApplicationSourceNamespaces(name strin
 
 		// Defense-in-depth: this Role is looked up purely by name, which can collide with a
 		// legacy-named Image Updater Role (see imageUpdaterRoleNameForNamespace in
-		// image_updater.go). Never claim or overwrite a Role that Image Updater owns.
-		if !created && existingRole.Labels[imageUpdaterManagedNamespaceLabel] == "true" {
+		// image_updater.go). Defer to Image Updater only while its reconciler can still run and
+		// migrate this namespace off the legacy name itself (reconcileImageUpdaterController,
+		// gated on IsImageUpdaterAPIAvailable, runs later in the same reconcileResources pass --
+		// see util.go). If the Image Updater CRD has been removed, that reconciler never runs at
+		// all -- not even to clean up after being disabled -- so deferring unconditionally would
+		// leave this namespace permanently stuck with no sourceNamespaces Role, since nothing
+		// would ever clear the label. In that case, reclaim the Role instead of skipping it.
+		if !created && existingRole.Labels[imageUpdaterManagedNamespaceLabel] == "true" && IsImageUpdaterAPIAvailable() {
 			log.Info("skipping sourceNamespaces reconciliation of Role: it is managed by Image Updater", "role", existingRole.Name, "namespace", existingRole.Namespace)
 			continue
 		}
@@ -314,8 +320,18 @@ func (r *ReconcileArgoCD) reconcileRoleForApplicationSourceNamespaces(name strin
 			log.Error(err, fmt.Sprintf("failed to add label from namespace [%s]", namespace.Name))
 		}
 
+		// Reclaiming a Role that still carries the Image Updater labels (only reachable here when
+		// IsImageUpdaterAPIAvailable() is false, per the guard above): strip them so a
+		// reinstalled Image Updater CRD doesn't later mistake this Role, now owned by
+		// sourceNamespaces, for one of its own.
+		reclaimedFromImageUpdater := existingRole.Labels[imageUpdaterManagedNamespaceLabel] == "true"
+		if reclaimedFromImageUpdater {
+			delete(existingRole.Labels, imageUpdaterManagedNamespaceLabel)
+			delete(existingRole.Labels, imageUpdaterOwnerNamespaceLabel)
+		}
+
 		// if the Rules differ, update the Role
-		if !created && !reflect.DeepEqual(existingRole.Rules, role.Rules) {
+		if !created && (reclaimedFromImageUpdater || !reflect.DeepEqual(existingRole.Rules, role.Rules)) {
 			existingRole.Rules = role.Rules
 			argoutil.LogResourceUpdate(log, &existingRole, "updating policy rules")
 			if err := r.Update(context.TODO(), &existingRole); err != nil {

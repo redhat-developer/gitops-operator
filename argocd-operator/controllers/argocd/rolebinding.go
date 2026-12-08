@@ -301,9 +301,16 @@ func (r *ReconcileArgoCD) reconcileRoleBinding(name string, rules []v1.PolicyRul
 			if roleBindingExists {
 				// Defense-in-depth: this RoleBinding is looked up purely by name, which can
 				// collide with a legacy-named Image Updater RoleBinding (see
-				// imageUpdaterRoleNameForNamespace in image_updater.go). Never claim, update or
-				// delete a RoleBinding that Image Updater owns.
-				if existingRoleBinding.Labels[imageUpdaterManagedNamespaceLabel] == "true" {
+				// imageUpdaterRoleNameForNamespace in image_updater.go). Defer to Image Updater
+				// only while its reconciler can still run and migrate this namespace off the
+				// legacy name itself (reconcileImageUpdaterController, gated on
+				// IsImageUpdaterAPIAvailable, runs later in the same reconcileResources pass --
+				// see util.go). If the Image Updater CRD has been removed, that reconciler never
+				// runs at all -- not even to clean up after being disabled -- so deferring
+				// unconditionally would leave this namespace permanently stuck with no
+				// sourceNamespaces RoleBinding. In that case, reclaim it instead of skipping it.
+				reclaimedFromImageUpdater := existingRoleBinding.Labels[imageUpdaterManagedNamespaceLabel] == "true"
+				if reclaimedFromImageUpdater && IsImageUpdaterAPIAvailable() {
 					log.Info("skipping sourceNamespaces reconciliation of RoleBinding: it is managed by Image Updater", "rolebinding", existingRoleBinding.Name, "namespace", existingRoleBinding.Namespace)
 					continue
 				}
@@ -318,8 +325,15 @@ func (r *ReconcileArgoCD) reconcileRoleBinding(name string, rules []v1.PolicyRul
 						return err
 					}
 				} else {
+					// Reclaiming a RoleBinding that still carries the Image Updater label (only
+					// reachable here when IsImageUpdaterAPIAvailable() is false): strip it so a
+					// reinstalled Image Updater CRD doesn't later mistake this RoleBinding, now
+					// owned by sourceNamespaces, for one of its own.
+					if reclaimedFromImageUpdater {
+						delete(existingRoleBinding.Labels, imageUpdaterManagedNamespaceLabel)
+					}
 					// if the Subjects differ, update the role bindings
-					if !reflect.DeepEqual(roleBinding.Subjects, existingRoleBinding.Subjects) {
+					if reclaimedFromImageUpdater || !reflect.DeepEqual(roleBinding.Subjects, existingRoleBinding.Subjects) {
 						existingRoleBinding.Subjects = roleBinding.Subjects
 						argoutil.LogResourceUpdate(log, existingRoleBinding, "updating subjects")
 						if err = r.Update(context.TODO(), existingRoleBinding); err != nil {
