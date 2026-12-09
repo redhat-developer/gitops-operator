@@ -783,6 +783,21 @@ func (r *ReconcileArgoCD) reconcileResources(cr *argoproj.ArgoCD, argocdStatus *
 		if err := r.reconcileImageUpdaterController(cr); err != nil {
 			return err
 		}
+
+		// reconcileImageUpdaterController may have just deleted a legacy-named Role/RoleBinding
+		// that the sourceNamespaces pass above deferred to earlier in this same reconcile (see
+		// deleteLegacyImageUpdaterRBACForNamespace in image_updater.go). Re-run the
+		// sourceNamespaces Role/RoleBinding reconciliation now so that namespace's grant is
+		// recreated under its own name immediately, rather than staying missing until some
+		// unrelated event triggers another reconcile.
+		if err := r.reconcileRoles(cr); err != nil {
+			log.Info(err.Error())
+			return err
+		}
+		if err := r.reconcileRoleBindings(cr); err != nil {
+			log.Info(err.Error())
+			return err
+		}
 	} else {
 		log.Info("ImageUpdater CRD not found, skipping reconciliation of Image Updater controller. Please install argocd-image-updater CRD to use this feature.")
 	}
