@@ -19,6 +19,7 @@ import (
 	"fmt"
 
 	routev1 "github.com/openshift/api/route/v1"
+	apiextensions "k8s.io/apiextensions-apiserver/pkg/client/clientset/clientset"
 	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -85,6 +86,42 @@ func IsAPIRegistered(group string, version string) (bool, error) {
 		}
 	}
 	log.Info(fmt.Sprintf("%s/%s API is registered", group, version))
+	return true, nil
+}
+
+// VerifyCRD returns true only if the CustomResourceDefinition with the given name (e.g.
+// "imageupdaters.argocd-image-updater.argoproj.io") is installed in the cluster. Unlike VerifyAPI,
+// it does not fall back to an APIService lookup on a discovery error: that fallback only applies
+// to aggregated APIs, and a plain CRD never registers an APIService object at all, so the fallback
+// would misreport a genuinely installed CRD as absent any time discovery itself has a transient
+// hiccup. Checking the CRD object directly means a caller can tell a confirmed "not installed"
+// (nil error, false) apart from "could not determine" (non-nil error) -- the latter must not be
+// treated as confirmed absence by callers that would otherwise take a destructive action based on
+// it (see IsImageUpdaterAPIConfirmedAbsent in controllers/argocd).
+func VerifyCRD(name string) (bool, error) {
+	cfg, err := config.GetConfig()
+	if err != nil {
+		log.Error(err, "unable to get k8s config")
+		return false, err
+	}
+
+	client, err := apiextensions.NewForConfig(cfg)
+	if err != nil {
+		log.Error(err, "unable to create an apiextensions client")
+		return false, fmt.Errorf("unable to create an apiextensions client. error: %w", err)
+	}
+
+	_, err = client.ApiextensionsV1().CustomResourceDefinitions().Get(context.TODO(), name, metav1.GetOptions{})
+	if err != nil {
+		if errors.IsNotFound(err) {
+			log.Info(fmt.Sprintf("CustomResourceDefinition %s is not installed", name))
+			return false, nil
+		}
+		message := fmt.Sprintf("CustomResourceDefinition %s lookup failed.", name)
+		log.Error(err, message)
+		return false, fmt.Errorf("%s error: %w", message, err)
+	}
+	log.Info(fmt.Sprintf("CustomResourceDefinition %s is installed", name))
 	return true, nil
 }
 

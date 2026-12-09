@@ -340,6 +340,84 @@ func TestReconcileArgoCD_reconcileRoleBinding_forSourceNamespaces(t *testing.T) 
 	assert.Equal(t, argoutil.GetMaxLabelLength(), len(roleBinding.Name), "RoleBinding name should be exactly maxLabelLength characters")
 }
 
+// TestReconcileRoleBindingForApplicationSourceNamespaces_ImageUpdaterLabelHandoff is a regression
+// test for GITOPS-12032: a RoleBinding carrying imageUpdaterManagedNamespaceLabel can collide by
+// name with a legacy Image Updater RoleBinding (see imageUpdaterRoleNameForNamespace in
+// image_updater.go). sourceNamespaces must defer to Image Updater while its CRD is present or its
+// availability is merely unknown, and must only reclaim the RoleBinding once the CRD is confirmed
+// absent (IsImageUpdaterAPIConfirmedAbsent) -- see the equivalent Role-side test and role.go for
+// the full rationale.
+func TestReconcileRoleBindingForApplicationSourceNamespaces_ImageUpdaterLabelHandoff(t *testing.T) {
+	logf.SetLogger(ZapLogger(true))
+	defer func() { imageUpdaterAPIFound, imageUpdaterAPIChecked = false, false }()
+
+	const ns = "shared-ns"
+	a := makeTestArgoCD()
+	allowClusterConfigNamespaces(t, a.Namespace)
+	a.Spec.SourceNamespaces = []string{ns}
+
+	resObjs := []client.Object{a}
+	subresObjs := []client.Object{a}
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme)
+	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, []runtime.Object{})
+	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+
+	assert.NoError(t, createNamespace(r, a.Namespace, ""))
+	assert.NoError(t, createNamespaceManagedByClusterArgoCDLabel(r, ns, a.Namespace))
+
+	legacyBindingName := getRoleBindingNameForSourceNamespaces(a.Name, ns)
+
+	// Simulate a legacy, Image-Updater-labeled RoleBinding left behind under the shared name,
+	// with Subjects that differ from what sourceNamespaces would set.
+	legacyBinding := &rbacv1.RoleBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      legacyBindingName,
+			Namespace: ns,
+			Labels: map[string]string{
+				imageUpdaterManagedNamespaceLabel: "true",
+			},
+		},
+		Subjects: []rbacv1.Subject{
+			{Kind: rbacv1.ServiceAccountKind, Name: "argocd-image-updater-controller", Namespace: a.Namespace},
+		},
+		RoleRef: rbacv1.RoleRef{
+			APIGroup: rbacv1.GroupName,
+			Kind:     "Role",
+			Name:     getRoleNameForApplicationSourceNamespaces(ns, a),
+		},
+	}
+	assert.NoError(t, r.Create(context.TODO(), legacyBinding))
+
+	workloadIdentifier := common.ArgoCDServerComponent
+
+	assertDeferred := func(msg string) {
+		t.Helper()
+		deferred := &rbacv1.RoleBinding{}
+		assert.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: legacyBindingName, Namespace: ns}, deferred))
+		assert.Equal(t, "true", deferred.Labels[imageUpdaterManagedNamespaceLabel], "RoleBinding must still be deferred to Image Updater: "+msg)
+		assert.Equal(t, legacyBinding.Subjects, deferred.Subjects, "sourceNamespaces must not have touched the RoleBinding: "+msg)
+	}
+
+	// While the Image Updater CRD is present, sourceNamespaces must defer to it.
+	imageUpdaterAPIFound, imageUpdaterAPIChecked = true, true
+	assert.NoError(t, r.reconcileRoleBinding(workloadIdentifier, policyRuleForApplicationController(), a))
+	assertDeferred("CRD present")
+
+	// While Image Updater's availability is unknown, sourceNamespaces must still defer.
+	imageUpdaterAPIFound, imageUpdaterAPIChecked = false, false
+	assert.NoError(t, r.reconcileRoleBinding(workloadIdentifier, policyRuleForApplicationController(), a))
+	assertDeferred("discovery unknown")
+
+	// Once the Image Updater CRD is confirmed absent, sourceNamespaces must reclaim the RoleBinding.
+	imageUpdaterAPIFound, imageUpdaterAPIChecked = false, true
+	assert.NoError(t, r.reconcileRoleBinding(workloadIdentifier, policyRuleForApplicationController(), a))
+
+	reclaimed := &rbacv1.RoleBinding{}
+	assert.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: legacyBindingName, Namespace: ns}, reclaimed))
+	assert.NotEqual(t, legacyBinding.Subjects, reclaimed.Subjects, "sourceNamespaces must reclaim the RoleBinding once the Image Updater CRD is confirmed absent")
+	assert.NotContains(t, reclaimed.Labels, imageUpdaterManagedNamespaceLabel, "reclaimed RoleBinding must have Image Updater label stripped")
+}
+
 func TestReconcileArgoCD_reconcileRoleBinding_skipsTerminatingSourceNamespaces(t *testing.T) {
 	logf.SetLogger(ZapLogger(true))
 	terminatingSourceNamespace := "terminating-source-ns"
