@@ -2464,6 +2464,86 @@ func TestImageUpdaterRBAC_CoexistsWithSourceNamespaces(t *testing.T) {
 	assert.Equal(t, sa.Name, imageUpdaterRoleBinding.Subjects[0].Name)
 }
 
+// TestSourceNamespaceRBAC_RecreatedAfterImageUpdaterMigrationInSamePass is a regression test for
+// GITOPS-12032: when the sourceNamespaces Role/RoleBinding pass defers to a legacy-named,
+// Image-Updater-labeled object, and the Image Updater RBAC pass immediately afterwards deletes
+// that same object as part of migrating the namespace off the legacy name (see
+// deleteLegacyImageUpdaterRBACForNamespace in image_updater.go), the source-namespace grant must
+// not stay missing until some unrelated event triggers another reconcile. reconcileResources
+// (util.go) re-runs reconcileRoles/reconcileRoleBindings once more immediately after
+// reconcileImageUpdaterController specifically to close this gap; this test exercises that same
+// three-step sequence directly.
+func TestSourceNamespaceRBAC_RecreatedAfterImageUpdaterMigrationInSamePass(t *testing.T) {
+	logf.SetLogger(ZapLogger(true))
+	const sharedNamespace = "team-c"
+
+	a := makeTestArgoCD(func(a *argoproj.ArgoCD) {
+		a.Spec.ImageUpdater.Enabled = true
+		a.Spec.ImageUpdater.Env = []v1.EnvVar{{Name: "IMAGE_UPDATER_WATCH_NAMESPACES", Value: sharedNamespace}}
+	})
+	a.Spec.SourceNamespaces = []string{sharedNamespace}
+	allowClusterConfigNamespaces(t, a.Namespace)
+
+	resObjs := []client.Object{a}
+	subresObjs := []client.Object{a}
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme)
+	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, []runtime.Object{})
+	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+
+	require.NoError(t, createNamespace(r, a.Namespace, ""))
+	require.NoError(t, createNamespaceManagedByClusterArgoCDLabel(r, sharedNamespace, a.Namespace))
+
+	sa, err := r.reconcileImageUpdaterServiceAccount(a)
+	require.NoError(t, err)
+	require.NotNil(t, sa)
+
+	// Simulate a namespace that still has pre-migration Image Updater RBAC under the legacy,
+	// shared name that sourceNamespaces also uses.
+	legacyRoleName := getRoleNameForApplicationSourceNamespaces(sharedNamespace, a)
+	legacyRole := newRoleForApplicationSourceNamespaces(sharedNamespace, policyRuleForRoleManagerRoleForImageUpdaterController(), a)
+	legacyRole.Labels[imageUpdaterManagedNamespaceLabel] = "true"
+	legacyRole.Labels[imageUpdaterOwnerNamespaceLabel] = a.Namespace
+	require.NoError(t, r.Create(context.TODO(), legacyRole))
+
+	legacyRoleBindingName := getRoleBindingNameForSourceNamespaces(a.Name, sharedNamespace)
+	legacyRoleBinding := newRoleBindingForSupportNamespaces(a, sharedNamespace)
+	legacyRoleBinding.Labels[imageUpdaterManagedNamespaceLabel] = "true"
+	legacyRoleBinding.RoleRef = rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: legacyRoleName}
+	legacyRoleBinding.Subjects = []rbacv1.Subject{{Kind: rbacv1.ServiceAccountKind, Name: sa.Name, Namespace: sa.Namespace}}
+	require.NoError(t, r.Create(context.TODO(), legacyRoleBinding))
+
+	// Exercise the exact sequence reconcileResources (util.go) now runs in a single pass: the
+	// sourceNamespaces pass defers to the legacy object, the Image Updater RBAC pass migrates the
+	// namespace off it (deleting the legacy Role/RoleBinding), and the sourceNamespaces pass runs
+	// again to recreate its grant under that now-freed name.
+	require.NoError(t, r.reconcileRoles(a))
+	require.NoError(t, r.reconcileRoleBindings(a))
+	_, err = r.reconcileImageUpdaterRBAC(a, sa, sharedNamespace, []string{sharedNamespace})
+	require.NoError(t, err)
+	require.NoError(t, r.reconcileRoles(a))
+	require.NoError(t, r.reconcileRoleBindings(a))
+
+	sourceNSRole := &rbacv1.Role{}
+	require.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: legacyRoleName, Namespace: sharedNamespace}, sourceNSRole),
+		"sourceNamespaces Role must be recreated in the same pass, not left missing")
+	assert.Equal(t, policyRuleForServerApplicationSourceNamespaces(), sourceNSRole.Rules)
+	assert.NotEqual(t, "true", sourceNSRole.Labels[imageUpdaterManagedNamespaceLabel])
+
+	sourceNSRoleBinding := &rbacv1.RoleBinding{}
+	require.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: legacyRoleBindingName, Namespace: sharedNamespace}, sourceNSRoleBinding),
+		"sourceNamespaces RoleBinding must be recreated in the same pass, not left missing")
+	require.Len(t, sourceNSRoleBinding.Subjects, 2)
+	assert.Equal(t, getServiceAccountName(a.Name, common.ArgoCDServerComponent), sourceNSRoleBinding.Subjects[0].Name)
+	assert.Equal(t, getServiceAccountName(a.Name, common.ArgoCDApplicationControllerComponent), sourceNSRoleBinding.Subjects[1].Name)
+	assert.NotEqual(t, "true", sourceNSRoleBinding.Labels[imageUpdaterManagedNamespaceLabel])
+
+	imageUpdaterRoleName := imageUpdaterRoleNameForNamespace(sharedNamespace, a)
+	require.NotEqual(t, legacyRoleName, imageUpdaterRoleName, "Image Updater and sourceNamespaces Roles must not share a name")
+	imageUpdaterRole := &rbacv1.Role{}
+	require.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: imageUpdaterRoleName, Namespace: sharedNamespace}, imageUpdaterRole))
+	assert.Equal(t, "true", imageUpdaterRole.Labels[imageUpdaterManagedNamespaceLabel])
+}
+
 // TestPruneImageUpdaterNamespaceRBAC_MigratesLegacyName is a regression test for GITOPS-12032:
 // Image Updater's per-namespace Role/RoleBinding used to share a name with the sourceNamespaces
 // (apps-in-any-namespace) feature. pruneImageUpdaterNamespaceRBAC must delete a legacy-named,
