@@ -323,7 +323,8 @@ func TestReconcileRoleForApplicationSourceNamespaces_TerminatingNamespace(t *tes
 // the Role, since reconcileImageUpdaterController never runs at all to do so itself.
 func TestReconcileRoleForApplicationSourceNamespaces_ImageUpdaterLabelHandoff(t *testing.T) {
 	logf.SetLogger(ZapLogger(true))
-	defer func() { imageUpdaterAPIFound, imageUpdaterAPIChecked = false, false }()
+	origFound, origChecked := imageUpdaterAPIFound, imageUpdaterAPIChecked
+	defer func() { imageUpdaterAPIFound, imageUpdaterAPIChecked = origFound, origChecked }()
 
 	const ns = "shared-ns"
 	a := makeTestArgoCD()

@@ -631,7 +631,7 @@ func (r *ReconcileArgoCD) redisShouldUseTLS(cr *argoproj.ArgoCD) bool {
 // as a normal error so controller-runtime schedules a retry with backoff for this ArgoCD CR,
 // instead of silently finishing the reconcile and leaving the retry to depend on some unrelated
 // event or cache resync happening to trigger another one.
-var errImageUpdaterAPICheckPending = errors.New("Image Updater API availability unknown; CRD lookup needs a retry")
+var errImageUpdaterAPICheckPending = errors.New("image Updater API availability unknown; CRD lookup needs a retry")
 
 // ensureImageUpdaterAPIChecked retries verifyImageUpdaterAPI's CRD lookup when it hasn't
 // succeeded yet. That lookup normally only runs once, from InspectCluster at manager startup
