@@ -53,8 +53,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 		It("should set ARGOCD_RECONCILIATION_TIMEOUT with appSync value", func() {
 
-			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(cleanupFunc)
+			ns := fixture.CreatePerTestNs()
 
 			By("creating ArgoCD CR")
 			argoCD := &argov1beta1api.ArgoCD{
@@ -95,8 +94,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		})
 
 		It("should set environment variable ARGOCD_RECONCILIATION_TIMEOUT with timeout.reconciliation value in configmap", func() {
-			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(cleanupFunc)
+			ns := fixture.CreatePerTestNs()
 
 			By("creating ArgoCD CR with timeout.reconciliation value in configmap")
 			argoCD := &argov1beta1api.ArgoCD{
@@ -160,8 +158,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		})
 
 		It("Validate the precedence of the appSync value over the timeout.reconciliation value in configmap", func() {
-			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(cleanupFunc)
+			ns := fixture.CreatePerTestNs()
 
 			By("creating ArgoCD CR with appSync value and timeout.reconciliation value in configmap")
 			argoCD := &argov1beta1api.ArgoCD{

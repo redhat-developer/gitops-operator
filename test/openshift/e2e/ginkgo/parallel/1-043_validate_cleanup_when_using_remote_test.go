@@ -54,8 +54,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		It("verifies the when remote redis and remote repo server are enabled, that the redis/repo server workloads are not running, and also that when remote is disabled the workloads return", func() {
 
 			By("creating simple namespace-scoped Argo CD instance")
-			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(cleanupFunc)
+			ns := fixture.CreatePerTestNs()
 
 			argoCD := &argov1beta1api.ArgoCD{
 				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},

@@ -51,8 +51,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		It("verifies that setting .spec.rbac.policy on ArgoCD CR sets the corresponding ConfigMaps, verifies that updating works as well, and verifies that deprecated settings are removed if detected ", func() {
 
 			By("creating a basic Argo CD instance with custom RBAC policy")
-			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(cleanupFunc)
+			ns := fixture.CreatePerTestNs()
 
 			policyStr := `
 # Custom role without logs permissions

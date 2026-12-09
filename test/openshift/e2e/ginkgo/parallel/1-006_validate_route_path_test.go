@@ -52,8 +52,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			fixture.EnsureRunningOnOpenShift()
 
-			ns, nsCleanup := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(nsCleanup)
+			ns := fixture.CreatePerTestNs()
 
 			By("creating Argo CD with server route path configured")
 			argoCD := &argov1beta1api.ArgoCD{

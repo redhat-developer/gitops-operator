@@ -51,8 +51,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 		It("verifies that enableRolloutsUI can be enabled/disabled on ArgoCD CR, and the server Deployment is updated accordingly", func() {
 			By("creating simple Argo CD instance enableRolloutsUI: true")
-			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(cleanupFunc)
+			ns := fixture.CreatePerTestNs()
 
 			argoCD := &argov1beta1api.ArgoCD{
 				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},

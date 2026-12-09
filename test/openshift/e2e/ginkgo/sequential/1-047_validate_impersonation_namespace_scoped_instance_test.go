@@ -67,9 +67,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 		It("creates a namespace-scoped Argo CD instance, then verifies that when impersonation is enabled, that Argo CD is not able to deploy to a Namespace which the appproject does not have access to", func() {
 
 			By("creating simple namespace-scoped Argo CD instance with impersonation enabled")
-			var cleanupFunc func()
-			argoCD_NS, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(cleanupFunc)
+			argoCD_NS := fixture.CreatePerTestNs()
 
 			By("creating ArgoCD instance with application.sync.impersonation.enabled")
 			argoCD := &argov1beta1api.ArgoCD{
@@ -96,7 +94,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Eventually(argocdCMConfigMap).Should(configmapFixture.HaveStringDataKeyValue("application.sync.impersonation.enabled", "true"))
 
 			By("creating guestbook namespace which we will deploy to")
-			guestbookNS, cleanupFunc = fixture.CreateManagedNamespaceWithCleanupFunc("guestbook-1-047", argoCD.Namespace)
+			guestbookNS, cleanupFunc := fixture.CreateManagedNamespaceWithCleanupFunc("guestbook-1-047", argoCD.Namespace)
 			DeferCleanup(cleanupFunc)
 
 			By("creating ServiceAccount in guestbook NS that Argo CD will deploy with")

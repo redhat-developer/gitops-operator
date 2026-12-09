@@ -54,8 +54,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		It("should preserve original naming for short CR names (backward compatibility)", func() {
 
 			By("creating namespace for test")
-			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(cleanupFunc)
+			ns := fixture.CreatePerTestNs()
 
 			// Use a short CR name that does not need abbreviation
 			crName := "example-argocd"
@@ -140,8 +139,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		It("should abbreviate naming only for long CR names", func() {
 
 			By("creating namespace for test")
-			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(cleanupFunc)
+			ns := fixture.CreatePerTestNs()
 
 			// Use a long CR name that will trigger abbreviation
 			crName := "this-name-will-push-the-char-limit"
@@ -213,8 +211,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 		It("should preserve Redis HA naming for short CR names (backward compatibility)", func() {
 			By("creating namespace for test")
-			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(cleanupFunc)
+			ns := fixture.CreatePerTestNs()
 
 			crName := "example-argocd"
 
@@ -267,8 +264,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 		It("should abbreviate Redis HA naming for long CR names", func() {
 			By("creating namespace for test")
-			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(cleanupFunc)
+			ns := fixture.CreatePerTestNs()
 
 			// Use a CR name long enough that {cr}-redis-ha-server exceeds the 52-char StatefulSet limit
 			crName := "this-is-a-very-long-argocd-cr-name-for-testing"
@@ -333,8 +329,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 		It("should migrate existing application controller StatefulSet from old long name to abbreviated name", func() {
 			By("creating namespace for test")
-			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(cleanupFunc)
+			ns := fixture.CreatePerTestNs()
 
 			crName := "this-name-will-push-the-char-limit"
 
@@ -445,8 +440,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 		It("should migrate existing Redis HA StatefulSet from old long name to abbreviated name", func() {
 			By("creating namespace for test")
-			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(cleanupFunc)
+			ns := fixture.CreatePerTestNs()
 
 			crName := "this-is-a-very-long-argocd-cr-name-for-testing"
 

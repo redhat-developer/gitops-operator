@@ -50,8 +50,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		It("verifies that .status.condition correct reports configuration errors, such as sso dex and keycloak", Label("openshift"), func() {
 
 			By("create an Argo CD instance with empty SSO, which is invalid")
-			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(cleanupFunc)
+			ns := fixture.CreatePerTestNs()
 
 			argoCD := &argov1beta1api.ArgoCD{
 				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},

@@ -54,8 +54,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		It("verifies that changes to .spec.sso.rbac.policy are set on the argocd-rbac-cm ConfigMap", func() {
 
 			By("creating a namespace-scoped ArgoCD instance with rbac policy, and with mock dex connector configuration")
-			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(cleanupFunc)
+			ns := fixture.CreatePerTestNs()
 
 			argoCD := &argov1beta1api.ArgoCD{
 				ObjectMeta: metav1.ObjectMeta{

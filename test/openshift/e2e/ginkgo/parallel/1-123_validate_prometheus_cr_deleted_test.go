@@ -59,8 +59,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 		It("verifies Prometheus CR is NOT created and deleted if it exists", func() {
 
-			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(cleanupFunc)
+			ns := fixture.CreatePerTestNs()
 
 			By("creating ArgoCD instance with prometheus.enabled: true")
 			argoCD := &argov1beta1api.ArgoCD{
@@ -187,8 +186,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		})
 
 		It("verifies Prometheus Route and Ingress are deleted if they exist", func() {
-			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(cleanupFunc)
+			ns := fixture.CreatePerTestNs()
 
 			By("creating ArgoCD instance with prometheus enabled")
 			argoCD := &argov1beta1api.ArgoCD{

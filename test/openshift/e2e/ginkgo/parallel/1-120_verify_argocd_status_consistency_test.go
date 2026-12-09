@@ -22,7 +22,6 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -51,7 +50,6 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		var (
 			k8sClient client.Client
 			ctx       context.Context
-			ns        *corev1.Namespace
 		)
 
 		BeforeEach(func() {
@@ -62,14 +60,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 		})
 
-		AfterEach(func() {
-			fixture.OutputDebugOnFail(ns)
-		})
-
-		It("cycle throughs each component of .status.phase, and ensures that enabling/disabling the components will affect the .status.phase as expected.", func() {
-			var cleanupFunc func()
-			ns, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(cleanupFunc)
+		It("cycle through each component of .status.phase, and ensures that enabling/disabling the components will affect the .status.phase as expected.", func() {
+			ns := fixture.CreatePerTestNs()
 
 			type componentEnabler struct {
 				// name of the component to be enabled/disabled

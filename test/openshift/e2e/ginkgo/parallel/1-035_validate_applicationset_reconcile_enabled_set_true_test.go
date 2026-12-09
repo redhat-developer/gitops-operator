@@ -49,8 +49,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		})
 
 		It("individually verifies that Argo CD workloads can be enabled and disabled via ArgoCD CR, beginning with all workloads enabled", func() {
-			testNS, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(cleanupFunc)
+			testNS := fixture.CreatePerTestNs()
 
 			eventuallyDeploymentsExist := func(deploymentsShouldExist []string) {
 				for _, deployment := range deploymentsShouldExist {

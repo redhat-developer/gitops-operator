@@ -53,8 +53,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		It("verifies setting local user in ArgoCD CR creates the appropriate Argo CD resources, and that they are recreated if deleted", func() {
 
 			By("creating namespace-scoped Argo CD instance in a new namespace, with a single local user")
-			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(cleanupFunc)
+			ns := fixture.CreatePerTestNs()
 
 			argoCD := &argov1beta1api.ArgoCD{
 				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
@@ -197,8 +196,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		It("verifies that if left over resources exist after the local user is deleted from ArgoCD CR, the resources are deleted", func() {
 
 			By("creating namespace-scoped Argo CD instance in a new namespace, with no local users")
-			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(cleanupFunc)
+			ns := fixture.CreatePerTestNs()
 
 			argoCD := &argov1beta1api.ArgoCD{
 				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
