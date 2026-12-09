@@ -3,6 +3,7 @@ package argocd
 import (
 	"context"
 	b64 "encoding/base64"
+	"errors"
 	"os"
 	"reflect"
 	"strings"
@@ -2070,4 +2071,46 @@ func TestGetRepoServerAddressWithCustomDomain(t *testing.T) {
 			assert.Equal(t, tt.expectedAddr, result)
 		})
 	}
+}
+
+// TestEnsureImageUpdaterAPIChecked_RetriesUntilSuccess is a regression test for GITOPS-12032:
+// verifyImageUpdaterAPI's CRD lookup normally only runs once, at manager startup. A transient
+// failure there must not permanently latch imageUpdaterAPIChecked as "unknown" (see
+// IsImageUpdaterAPIConfirmedAbsent) -- ensureImageUpdaterAPIChecked is called on every
+// reconcileResources pass specifically so a later, successful lookup can still resolve it.
+func TestEnsureImageUpdaterAPIChecked_RetriesUntilSuccess(t *testing.T) {
+	origFn := verifyImageUpdaterAPIFunc
+	defer func() {
+		verifyImageUpdaterAPIFunc = origFn
+		imageUpdaterAPIFound, imageUpdaterAPIChecked = false, false
+	}()
+
+	calls := 0
+	verifyImageUpdaterAPIFunc = func() error {
+		calls++
+		return errors.New("simulated transient failure")
+	}
+
+	// Unknown: a failed lookup must leave the state "unknown" rather than panicking or wrongly
+	// latching onto "confirmed absent" -- this is exactly what lets a later reconcile retry
+	// successfully once the cluster/CRD becomes reachable.
+	imageUpdaterAPIFound, imageUpdaterAPIChecked = false, false
+	ensureImageUpdaterAPIChecked()
+	assert.Equal(t, 1, calls)
+	assert.False(t, imageUpdaterAPIChecked, "a failed lookup must stay 'unknown', not latch as confirmed absent")
+
+	// Retried on what simulates a later reconcile, and this time it succeeds.
+	verifyImageUpdaterAPIFunc = func() error {
+		calls++
+		imageUpdaterAPIFound, imageUpdaterAPIChecked = true, true
+		return nil
+	}
+	ensureImageUpdaterAPIChecked()
+	assert.Equal(t, 2, calls)
+	assert.True(t, imageUpdaterAPIChecked)
+	assert.True(t, imageUpdaterAPIFound)
+
+	// Already resolved: must be a no-op now, i.e. must not contact a cluster again.
+	ensureImageUpdaterAPIChecked()
+	assert.Equal(t, 2, calls, "must not call the lookup again once resolved")
 }

@@ -845,7 +845,20 @@ func (r *ReconcileArgoCD) deleteLegacyImageUpdaterRBACForNamespace(ns string, cr
 		} else {
 			owned = bindingOwned
 		}
-		if owned {
+		// Two same-named Argo CD instances watching the same namespace share this legacy Role's
+		// and RoleBinding's name (both are keyed only by cr.Name and the target namespace -- see
+		// getRoleNameForApplicationSourceNamespaces / getRoleBindingNameForSourceNamespaces).
+		// If a previous partial write left the Role's owner label pointing at this instance while
+		// the RoleBinding's subjects still belong to the other instance (bindingOwned false,
+		// despite the binding being Image-Updater-managed and still referencing this Role),
+		// deleting the Role now would leave that binding pointing at a Role that no longer
+		// exists, breaking the other instance's grant until its own reconcile replaces it. Defer
+		// to that still-live binding instead; the owning instance's own migration pass will
+		// delete this Role once its binding no longer references it.
+		referencedByOtherInstanceBinding := bindingErr == nil && !bindingOwned &&
+			legacyBinding.Labels[imageUpdaterManagedNamespaceLabel] == "true" &&
+			legacyBinding.RoleRef.Name == legacyRoleName
+		if owned && !referencedByOtherInstanceBinding {
 			argoutil.LogResourceDeletion(log, legacyRole, "superseded by renamed Image Updater RBAC")
 			if err := r.Delete(context.TODO(), legacyRole); err != nil && !errors.IsNotFound(err) {
 				return false, err

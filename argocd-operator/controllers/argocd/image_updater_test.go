@@ -2602,3 +2602,57 @@ func TestDeleteLegacyImageUpdaterRBACForNamespace_MigratesLegacyName(t *testing.
 	assert.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: newRole.Name, Namespace: targetNS}, &rbacv1.Role{}))
 	assert.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: newRole.Name, Namespace: targetNS}, &rbacv1.RoleBinding{}))
 }
+
+// TestDeleteLegacyImageUpdaterRBACForNamespace_KeepsRoleReferencedByOtherInstanceBinding is a
+// regression test for GITOPS-12032: two same-named Argo CD instances (same cr.Name, different
+// cr.Namespace) watching the same target namespace share the legacy Role and RoleBinding names,
+// since those names are keyed only by cr.Name and the target namespace (see
+// getRoleNameForApplicationSourceNamespaces / getRoleBindingNameForSourceNamespaces). If a
+// previous partial write left the legacy Role's owner label pointing at this instance while the
+// legacy RoleBinding's subjects still belong to the other instance, deleting the Role here would
+// leave that still-live binding pointing at a Role that no longer exists, breaking the other
+// instance's Image Updater grant until its own reconcile replaces it. The Role must be kept until
+// that binding no longer references it.
+func TestDeleteLegacyImageUpdaterRBACForNamespace_KeepsRoleReferencedByOtherInstanceBinding(t *testing.T) {
+	logf.SetLogger(ZapLogger(true))
+	const targetNS = "shared-target-ns"
+	const otherInstanceNamespace = "other-argocd-ns"
+
+	a := makeTestArgoCD(func(a *argoproj.ArgoCD) {
+		a.Spec.ImageUpdater.Enabled = true
+	})
+
+	resObjs := []client.Object{a}
+	subresObjs := []client.Object{a}
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme)
+	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, []runtime.Object{})
+	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+
+	rules := policyRuleForRoleManagerRoleForImageUpdaterController()
+
+	// The legacy Role's owner label points at this instance (a.Namespace)...
+	legacyRole := newRoleForApplicationSourceNamespaces(targetNS, rules, a)
+	legacyRole.Labels[imageUpdaterManagedNamespaceLabel] = "true"
+	legacyRole.Labels[imageUpdaterOwnerNamespaceLabel] = a.Namespace
+	require.NoError(t, r.Create(context.TODO(), legacyRole))
+
+	// ...but the legacy RoleBinding (same shared name) still grants the OTHER, same-named
+	// instance's ServiceAccount, simulating a previous partial write that updated the Role's
+	// owner label but failed before the RoleBinding's subjects were updated to match.
+	legacyRoleBinding := newRoleBindingForSupportNamespaces(a, targetNS)
+	legacyRoleBinding.Labels[imageUpdaterManagedNamespaceLabel] = "true"
+	legacyRoleBinding.RoleRef = rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: legacyRole.Name}
+	legacyRoleBinding.Subjects = []rbacv1.Subject{
+		{Kind: rbacv1.ServiceAccountKind, Name: "argocd-image-updater-controller", Namespace: otherInstanceNamespace},
+	}
+	require.NoError(t, r.Create(context.TODO(), legacyRoleBinding))
+
+	migrated, err := r.deleteLegacyImageUpdaterRBACForNamespace(targetNS, a)
+	require.NoError(t, err)
+	assert.False(t, migrated, "nothing should be deleted while the other instance's binding still references the Role")
+
+	assert.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: legacyRole.Name, Namespace: targetNS}, &rbacv1.Role{}),
+		"legacy Role must be kept: deleting it would leave the other instance's RoleBinding dangling")
+	assert.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: legacyRoleBinding.Name, Namespace: targetNS}, &rbacv1.RoleBinding{}),
+		"the other instance's RoleBinding must not be touched")
+}
