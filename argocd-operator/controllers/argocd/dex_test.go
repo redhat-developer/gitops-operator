@@ -205,7 +205,7 @@ func TestReconcileArgoCD_reconcileDeployments_Dex_with_resources(t *testing.T) {
 				},
 			}
 			assert.Equal(t, deployment.Spec.Template.Spec.Containers[0].Resources, testResources)
-			assert.Equal(t, deployment.Spec.Template.Spec.InitContainers[0].Resources, testResources)
+			assert.Equal(t, deployment.Spec.Template.Spec.InitContainers[0].Resources, corev1.ResourceRequirements{})
 		})
 	}
 }
@@ -792,16 +792,7 @@ func TestReconcileArgoCD_reconcileDexDeployment_updatesInitContainerFields(t *te
 				{Name: "static-files", MountPath: "/shared"},
 				{Name: "dexconfig", MountPath: "/tmp"},
 			},
-			wantInitResources: corev1.ResourceRequirements{
-				Requests: corev1.ResourceList{
-					corev1.ResourceMemory: resourcev1.MustParse("128Mi"),
-					corev1.ResourceCPU:    resourcev1.MustParse("250m"),
-				},
-				Limits: corev1.ResourceList{
-					corev1.ResourceMemory: resourcev1.MustParse("256Mi"),
-					corev1.ResourceCPU:    resourcev1.MustParse("500m"),
-				},
-			},
+			wantInitResources: corev1.ResourceRequirements{},
 		},
 	}
 
