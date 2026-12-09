@@ -385,6 +385,10 @@ func (r *ReconcileArgoCD) internalReconcile(ctx context.Context, request ctrl.Re
 			reqLogger.Info(err.Error())
 			return reconcile.Result{RequeueAfter: 5 * time.Second}, argocd, argoCDStatus, nil
 		}
+		if errs.Is(err, errSourceNamespaceRBACHandoffPending) {
+			reqLogger.Info(err.Error())
+			return reconcile.Result{RequeueAfter: 5 * time.Second}, argocd, argoCDStatus, nil
+		}
 		// Error reconciling ArgoCD sub-resources - requeue the request.
 		return reconcile.Result{}, argocd, argoCDStatus, err
 	}

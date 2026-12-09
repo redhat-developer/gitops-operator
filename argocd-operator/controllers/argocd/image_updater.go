@@ -2,6 +2,7 @@ package argocd
 
 import (
 	"context"
+	stderrors "errors"
 	"fmt"
 	"os"
 	"reflect"
@@ -46,6 +47,19 @@ const (
 	// RoleBinding-derived ownership confirmation.
 	imageUpdaterOwnerNamespaceLabel = "argocd.argoproj.io/image-updater-owner-namespace"
 )
+
+// errSourceNamespaceRBACHandoffPending is returned by reconcileImageUpdaterRBAC (wrapped up
+// through reconcileImageUpdaterController) when this pass deleted a legacy-named,
+// Image-Updater-labeled Role or RoleBinding that the sourceNamespaces reconciler may have
+// deferred to earlier in the very same reconcileResources pass (see role.go, rolebinding.go, and
+// the immediate same-pass re-run of reconcileRoles/reconcileRoleBindings in util.go). It is not a
+// failure: the Image Updater side of the reconcile completed successfully. It signals that the
+// immediate re-run of reconcileRoles/reconcileRoleBindings right after it is only best-effort,
+// because the informer cache backing r.Get can still return the just-deleted object for a short
+// window after the Delete above -- so the caller must also force a guaranteed follow-up reconcile
+// (by propagating this as an error) rather than risk the source-namespace grant staying missing
+// in a quiet cluster until an unrelated event triggers one.
+var errSourceNamespaceRBACHandoffPending = stderrors.New("legacy Image Updater RBAC migrated for one or more namespaces; source-namespace RBAC needs a follow-up reconcile")
 
 // imageUpdaterRoleNameForNamespace gives Image Updater's per-namespace Role/RoleBinding their
 // own name, distinct from the sourceNamespaces (apps-in-any-namespace) Role/RoleBinding for the
@@ -145,7 +159,12 @@ func (r *ReconcileArgoCD) reconcileImageUpdaterControllerEnabled(cr *argoproj.Ar
 	// narrowed set, not the raw expandedNamespaces, so the pod never watches a namespace it has
 	// no RBAC in.
 	effectiveNamespaces, err := r.reconcileImageUpdaterRBAC(cr, sa, watchNamespaces, expandedNamespaces)
-	if err != nil {
+	// errSourceNamespaceRBACHandoffPending does not mean this function failed: it is carried
+	// through to the end so the rest of Image Updater's own reconciliation still completes, and
+	// surfaced only once everything below succeeds, so the caller (reconcileResources) can force
+	// a follow-up reconcile for the sourceNamespaces handoff (see the sentinel's doc comment).
+	handoffPending := stderrors.Is(err, errSourceNamespaceRBACHandoffPending)
+	if err != nil && !handoffPending {
 		return err
 	}
 
@@ -197,6 +216,9 @@ func (r *ReconcileArgoCD) reconcileImageUpdaterControllerEnabled(cr *argoproj.Ar
 		return err
 	}
 
+	if handoffPending {
+		return errSourceNamespaceRBACHandoffPending
+	}
 	return nil
 }
 
@@ -356,6 +378,7 @@ func (r *ReconcileArgoCD) reconcileImageUpdaterRBAC(cr *argoproj.ArgoCD, sa *cor
 			}
 		}
 
+		handoffPending := false
 		for _, ns := range consentedNamespaces {
 			log.Info("reconciling Image Updater manager role", "namespace", ns)
 			nsRole, err := r.reconcileImageUpdaterRoleForNamespace(ns, cr, policyRuleForRoleManagerRoleForImageUpdaterController())
@@ -372,10 +395,15 @@ func (r *ReconcileArgoCD) reconcileImageUpdaterRBAC(cr *argoproj.ArgoCD, sa *cor
 			// new-named replacement above exists, so a namespace that stays watched is never left
 			// without Image Updater manager RBAC if this migration step itself fails.
 			if nsRole != nil {
-				if err := r.deleteLegacyImageUpdaterRBACForNamespace(ns, cr); err != nil {
+				migrated, err := r.deleteLegacyImageUpdaterRBACForNamespace(ns, cr)
+				if err != nil {
 					return nil, err
 				}
+				handoffPending = handoffPending || migrated
 			}
+		}
+		if handoffPending {
+			return consentedNamespaces, errSourceNamespaceRBACHandoffPending
 		}
 		return consentedNamespaces, nil
 	}
@@ -782,12 +810,18 @@ func (r *ReconcileArgoCD) pruneImageUpdaterNamespaceRBAC(cr *argoproj.ArgoCD, de
 // itself is confirmed via its subject namespace. The Role is deleted before the RoleBinding so
 // that, if this call is interrupted after deleting the Role, the RoleBinding survives to let a
 // retry re-confirm ownership of a legacy, unlabeled Role.
-func (r *ReconcileArgoCD) deleteLegacyImageUpdaterRBACForNamespace(ns string, cr *argoproj.ArgoCD) error {
+// deleteLegacyImageUpdaterRBACForNamespace deletes ns's legacy-named, Image-Updater-owned
+// Role/RoleBinding, if any. The returned bool reports whether anything was actually deleted: the
+// caller uses it to decide whether a sourceNamespaces reconcile that deferred to this same object
+// earlier in the pass needs a guaranteed follow-up reconcile (see errSourceNamespaceRBACHandoffPending).
+func (r *ReconcileArgoCD) deleteLegacyImageUpdaterRBACForNamespace(ns string, cr *argoproj.ArgoCD) (bool, error) {
+	deleted := false
+
 	legacyRoleName := getRoleNameForApplicationSourceNamespaces(ns, cr)
 	legacyRole := &rbacv1.Role{}
 	roleErr := r.Get(context.TODO(), types.NamespacedName{Name: legacyRoleName, Namespace: ns}, legacyRole)
 	if roleErr != nil && !errors.IsNotFound(roleErr) {
-		return fmt.Errorf("failed to get legacy Image Updater role %s/%s: %w", ns, legacyRoleName, roleErr)
+		return false, fmt.Errorf("failed to get legacy Image Updater role %s/%s: %w", ns, legacyRoleName, roleErr)
 	}
 	roleFound := roleErr == nil && legacyRole.Labels[imageUpdaterManagedNamespaceLabel] == "true"
 
@@ -795,7 +829,7 @@ func (r *ReconcileArgoCD) deleteLegacyImageUpdaterRBACForNamespace(ns string, cr
 	legacyBinding := &rbacv1.RoleBinding{}
 	bindingErr := r.Get(context.TODO(), types.NamespacedName{Name: legacyBindingName, Namespace: ns}, legacyBinding)
 	if bindingErr != nil && !errors.IsNotFound(bindingErr) {
-		return fmt.Errorf("failed to get legacy Image Updater role binding %s/%s: %w", ns, legacyBindingName, bindingErr)
+		return false, fmt.Errorf("failed to get legacy Image Updater role binding %s/%s: %w", ns, legacyBindingName, bindingErr)
 	}
 	// The label check is required here, unlike a plain subject-namespace check, because the
 	// legacy name is also the name sourceNamespaces uses for its own RoleBinding: without it, a
@@ -814,19 +848,21 @@ func (r *ReconcileArgoCD) deleteLegacyImageUpdaterRBACForNamespace(ns string, cr
 		if owned {
 			argoutil.LogResourceDeletion(log, legacyRole, "superseded by renamed Image Updater RBAC")
 			if err := r.Delete(context.TODO(), legacyRole); err != nil && !errors.IsNotFound(err) {
-				return err
+				return false, err
 			}
+			deleted = true
 		}
 	}
 
 	if bindingOwned {
 		argoutil.LogResourceDeletion(log, legacyBinding, "superseded by renamed Image Updater RBAC")
 		if err := r.Delete(context.TODO(), legacyBinding); err != nil && !errors.IsNotFound(err) {
-			return err
+			return false, err
 		}
+		deleted = true
 	}
 
-	return nil
+	return deleted, nil
 }
 
 func (r *ReconcileArgoCD) reconcileImageUpdaterClusterRole(cr *argoproj.ArgoCD) (*rbacv1.ClusterRole, error) {

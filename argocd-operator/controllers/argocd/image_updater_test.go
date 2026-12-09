@@ -2519,7 +2519,8 @@ func TestSourceNamespaceRBAC_RecreatedAfterImageUpdaterMigrationInSamePass(t *te
 	require.NoError(t, r.reconcileRoles(a))
 	require.NoError(t, r.reconcileRoleBindings(a))
 	_, err = r.reconcileImageUpdaterRBAC(a, sa, sharedNamespace, []string{sharedNamespace})
-	require.NoError(t, err)
+	require.ErrorIs(t, err, errSourceNamespaceRBACHandoffPending,
+		"reconcileImageUpdaterRBAC must signal the sourceNamespaces handoff so the caller forces a follow-up reconcile")
 	require.NoError(t, r.reconcileRoles(a))
 	require.NoError(t, r.reconcileRoleBindings(a))
 
@@ -2588,7 +2589,9 @@ func TestDeleteLegacyImageUpdaterRBACForNamespace_MigratesLegacyName(t *testing.
 
 	// ...and the per-namespace migration step, run only after the replacement exists, must remove
 	// the legacy-named objects even though targetNS is still desired.
-	require.NoError(t, r.deleteLegacyImageUpdaterRBACForNamespace(targetNS, a))
+	migrated, err := r.deleteLegacyImageUpdaterRBACForNamespace(targetNS, a)
+	require.NoError(t, err)
+	assert.True(t, migrated, "deleteLegacyImageUpdaterRBACForNamespace must report that it deleted the legacy objects")
 
 	err = r.Get(context.TODO(), types.NamespacedName{Name: legacyRole.Name, Namespace: targetNS}, &rbacv1.Role{})
 	assert.True(t, errors.IsNotFound(err), "legacy-named role should have been migrated away")
