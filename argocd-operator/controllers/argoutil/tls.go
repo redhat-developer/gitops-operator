@@ -295,25 +295,45 @@ var supportedOpenSSLTLSGroups = map[configv1.TLSGroup]struct{}{
 	configv1.TLSGroupSecP384r1MLKEM1024: {},
 }
 
+// openSSLFIPSCompliantTLSGroups lists OpenSSL TLS groups that remain usable when
+// the host is in FIPS mode. Per RHEL OpenSSL (see Red Hat KB 7119430), only NIST
+// curves and hybrids built on them work under the FIPS provider; X25519 and
+// X25519MLKEM768 are rejected and cause httpd mod_ssl to fail with AH02407 when
+// configured via SSLOpenSSLConfCmd Groups.
+var openSSLFIPSCompliantTLSGroups = map[configv1.TLSGroup]struct{}{
+	configv1.TLSGroupSecP256r1:          {},
+	configv1.TLSGroupSecP384r1:          {},
+	configv1.TLSGroupSecP521r1:          {},
+	configv1.TLSGroupSecP256r1MLKEM768:  {},
+	configv1.TLSGroupSecP384r1MLKEM1024: {},
+}
+
 // MapOpenShiftTLSGroupsToOpenSSL converts OpenShift TLS groups to a
 // colon-separated OpenSSL Groups string. Unknown groups are skipped and logged.
-// component is included in the log message to identify the caller
+// When fipsEnabled is true, groups that are not FIPS-compliant for OpenSSL are
+// also skipped. component is included in the log message to identify the caller
 // (e.g. "Redis HAProxy", "gitops-plugin httpd").
-func MapOpenShiftTLSGroupsToOpenSSL(groups []configv1.TLSGroup, component string) string {
+func MapOpenShiftTLSGroupsToOpenSSL(groups []configv1.TLSGroup, component string, fipsEnabled bool) string {
 	if len(groups) == 0 {
 		return ""
 	}
 	names := make([]string, 0, len(groups))
 	skipped := make([]configv1.TLSGroup, 0)
 	for _, group := range groups {
-		if _, ok := supportedOpenSSLTLSGroups[group]; ok {
-			names = append(names, string(group))
+		if _, ok := supportedOpenSSLTLSGroups[group]; !ok {
+			skipped = append(skipped, group)
 			continue
 		}
-		skipped = append(skipped, group)
+		if fipsEnabled {
+			if _, ok := openSSLFIPSCompliantTLSGroups[group]; !ok {
+				skipped = append(skipped, group)
+				continue
+			}
+		}
+		names = append(names, string(group))
 	}
 	if len(skipped) > 0 {
-		log.Info("skipping unsupported TLS curve preference groups", "component", component, "groups", skipped)
+		log.Info("skipping unsupported TLS curve preference groups", "component", component, "fipsEnabled", fipsEnabled, "groups", skipped)
 	}
 	return strings.Join(names, ":")
 }
