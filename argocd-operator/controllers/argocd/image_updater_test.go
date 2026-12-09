@@ -2475,6 +2475,14 @@ func TestImageUpdaterRBAC_CoexistsWithSourceNamespaces(t *testing.T) {
 // three-step sequence directly.
 func TestSourceNamespaceRBAC_RecreatedAfterImageUpdaterMigrationInSamePass(t *testing.T) {
 	logf.SetLogger(ZapLogger(true))
+	// This migration requires the Image Updater API to be present. Earlier reconciles may
+	// have cached its absence, which makes sourceNamespaces reclaim the legacy RBAC instead.
+	origFound, origChecked := imageUpdaterAPIFound, imageUpdaterAPIChecked
+	t.Cleanup(func() {
+		imageUpdaterAPIFound, imageUpdaterAPIChecked = origFound, origChecked
+	})
+	imageUpdaterAPIFound, imageUpdaterAPIChecked = true, true
+
 	const sharedNamespace = "team-c"
 
 	a := makeTestArgoCD(func(a *argoproj.ArgoCD) {
