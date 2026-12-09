@@ -780,16 +780,19 @@ func (r *ReconcileArgoCD) reconcileResources(cr *argoproj.ArgoCD, argocdStatus *
 
 	if IsImageUpdaterAPIAvailable() {
 		log.Info("reconciling Image Updater controller")
-		if err := r.reconcileImageUpdaterController(cr); err != nil {
+		err := r.reconcileImageUpdaterController(cr)
+		// errSourceNamespaceRBACHandoffPending is not a failure: Image Updater's own
+		// reconciliation completed, but it deleted a legacy-named Role/RoleBinding that the
+		// sourceNamespaces pass above may have deferred to earlier in this same reconcile (see
+		// deleteLegacyImageUpdaterRBACForNamespace in image_updater.go).
+		handoffPending := errors.Is(err, errSourceNamespaceRBACHandoffPending)
+		if err != nil && !handoffPending {
 			return err
 		}
 
-		// reconcileImageUpdaterController may have just deleted a legacy-named Role/RoleBinding
-		// that the sourceNamespaces pass above deferred to earlier in this same reconcile (see
-		// deleteLegacyImageUpdaterRBACForNamespace in image_updater.go). Re-run the
-		// sourceNamespaces Role/RoleBinding reconciliation now so that namespace's grant is
-		// recreated under its own name immediately, rather than staying missing until some
-		// unrelated event triggers another reconcile.
+		// Re-run the sourceNamespaces Role/RoleBinding reconciliation now so that namespace's
+		// grant is recreated under its own name immediately in the common case, rather than
+		// staying missing until some unrelated event triggers another reconcile.
 		if err := r.reconcileRoles(cr); err != nil {
 			log.Info(err.Error())
 			return err
@@ -797,6 +800,16 @@ func (r *ReconcileArgoCD) reconcileResources(cr *argoproj.ArgoCD, argocdStatus *
 		if err := r.reconcileRoleBindings(cr); err != nil {
 			log.Info(err.Error())
 			return err
+		}
+
+		if handoffPending {
+			// The immediate re-run above is only best-effort: the informer cache backing r.Get
+			// can still return the Role/RoleBinding just deleted by reconcileImageUpdaterController
+			// for a short window, which could make that re-run defer again and miss recreating
+			// the grant. Returning an error here forces controller-runtime to requeue and retry,
+			// by which point the cache will have caught up, guaranteeing the grant is eventually
+			// recreated instead of only opportunistically.
+			return errSourceNamespaceRBACHandoffPending
 		}
 	} else {
 		log.Info("ImageUpdater CRD not found, skipping reconciliation of Image Updater controller. Please install argocd-image-updater CRD to use this feature.")
