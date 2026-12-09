@@ -626,7 +626,32 @@ func (r *ReconcileArgoCD) redisShouldUseTLS(cr *argoproj.ArgoCD) bool {
 }
 
 // reconcileResources will reconcile common ArgoCD resources.
+// ensureImageUpdaterAPIChecked retries verifyImageUpdaterAPI's CRD lookup when it hasn't
+// succeeded yet. That lookup normally only runs once, from InspectCluster at manager startup
+// (SetupWithManager). A transient failure there would otherwise leave imageUpdaterAPIChecked
+// false forever, with IsImageUpdaterAPIAvailable and IsImageUpdaterAPIConfirmedAbsent both stuck
+// reporting "unknown" for the operator's whole lifetime -- disabling Image Updater entirely and
+// leaving sourceNamespaces permanently deferring to any legacy-labeled Role/RoleBinding,
+// recoverable only by restarting the operator. Calling this on every reconcile until it succeeds
+// retries it using the reconcile loop's own resync/backoff as the retry cadence instead of a
+// separate background retry loop. A failed attempt leaves the state unchanged (still "unknown"),
+// so it is always safe to call again.
+func ensureImageUpdaterAPIChecked() {
+	if imageUpdaterAPIChecked {
+		return
+	}
+	if err := verifyImageUpdaterAPIFunc(); err != nil {
+		log.Error(err, "could not verify ImageUpdater API, will retry on a later reconcile")
+	}
+}
+
+// verifyImageUpdaterAPIFunc is a seam so tests can simulate a failing or succeeding CRD lookup
+// without depending on real cluster connectivity.
+var verifyImageUpdaterAPIFunc = verifyImageUpdaterAPI
+
 func (r *ReconcileArgoCD) reconcileResources(cr *argoproj.ArgoCD, argocdStatus *argoproj.ArgoCDStatus) error {
+	ensureImageUpdaterAPIChecked()
+
 	if err := r.ensureSourceNamespacesAllowed(cr); err != nil {
 		return err
 	}
