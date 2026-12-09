@@ -312,16 +312,19 @@ func TestReconcileRoleForApplicationSourceNamespaces_TerminatingNamespace(t *tes
 }
 
 // TestReconcileRoleForApplicationSourceNamespaces_ImageUpdaterLabelHandoff is a regression test
-// for GITOPS-12032: a Role carrying imageUpdaterManagedNamespaceLabel must never be touched by
-// sourceNamespaces, since it can collide by name with a legacy Image Updater Role (see
-// imageUpdaterRoleNameForNamespace in image_updater.go). This holds unconditionally -- Image
-// Updater CRD availability is deliberately not consulted here, since that signal can itself be
-// unreliable (a transient discovery failure looks identical to a genuinely absent CRD, and
-// InspectCluster only runs once at manager startup -- see util.go), and treating it as
-// authoritative enough to reclaim RBAC risks destructively overwriting a grant Image Updater is
-// still actively using.
+// for GITOPS-12032: a Role carrying imageUpdaterManagedNamespaceLabel can collide by name with a
+// legacy Image Updater Role (see imageUpdaterRoleNameForNamespace in image_updater.go).
+// sourceNamespaces must defer to Image Updater while its CRD is present or its availability is
+// merely unknown (a transient discovery failure looks identical to a genuinely absent CRD, and
+// InspectCluster only runs once at manager startup -- see util.go), since reclaiming the Role in
+// either case risks destructively overwriting a grant Image Updater is still actively using. Only
+// once the CRD is confirmed absent (IsImageUpdaterAPIConfirmedAbsent, backed by a direct
+// CustomResourceDefinition lookup) is it safe -- and necessary -- for sourceNamespaces to reclaim
+// the Role, since reconcileImageUpdaterController never runs at all to do so itself.
 func TestReconcileRoleForApplicationSourceNamespaces_ImageUpdaterLabelHandoff(t *testing.T) {
 	logf.SetLogger(ZapLogger(true))
+	defer func() { imageUpdaterAPIFound, imageUpdaterAPIChecked = false, false }()
+
 	const ns = "shared-ns"
 	a := makeTestArgoCD()
 	allowClusterConfigNamespaces(t, a.Namespace)
@@ -353,14 +356,34 @@ func TestReconcileRoleForApplicationSourceNamespaces_ImageUpdaterLabelHandoff(t 
 	}
 	assert.NoError(t, r.Create(context.TODO(), legacyRole))
 
-	// Reconcile twice to prove the deferral is stable, not a one-shot artifact.
+	assertDeferred := func(msg string) {
+		t.Helper()
+		deferred := &v1.Role{}
+		assert.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: legacyRoleName, Namespace: ns}, deferred))
+		assert.Equal(t, "true", deferred.Labels[imageUpdaterManagedNamespaceLabel], "Role must still be deferred to Image Updater: "+msg)
+		assert.NotEqual(t, expectedRules, deferred.Rules, "sourceNamespaces must not have touched the Role: "+msg)
+	}
+
+	// While the Image Updater CRD is present, sourceNamespaces must defer to it.
+	imageUpdaterAPIFound, imageUpdaterAPIChecked = true, true
 	assert.NoError(t, r.reconcileRoleForApplicationSourceNamespaces(common.ArgoCDServerComponent, expectedRules, a))
+	assertDeferred("CRD present")
+
+	// While Image Updater's availability is unknown (e.g. a transient discovery failure),
+	// sourceNamespaces must still defer rather than risk reclaiming a live grant.
+	imageUpdaterAPIFound, imageUpdaterAPIChecked = false, false
+	assert.NoError(t, r.reconcileRoleForApplicationSourceNamespaces(common.ArgoCDServerComponent, expectedRules, a))
+	assertDeferred("discovery unknown")
+
+	// Once the Image Updater CRD is confirmed absent, sourceNamespaces must reclaim the Role.
+	imageUpdaterAPIFound, imageUpdaterAPIChecked = false, true
 	assert.NoError(t, r.reconcileRoleForApplicationSourceNamespaces(common.ArgoCDServerComponent, expectedRules, a))
 
-	deferred := &v1.Role{}
-	assert.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: legacyRoleName, Namespace: ns}, deferred))
-	assert.Equal(t, "true", deferred.Labels[imageUpdaterManagedNamespaceLabel], "Role must still be deferred to Image Updater")
-	assert.NotEqual(t, expectedRules, deferred.Rules, "sourceNamespaces must not have touched the Role")
+	reclaimed := &v1.Role{}
+	assert.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: legacyRoleName, Namespace: ns}, reclaimed))
+	assert.Equal(t, expectedRules, reclaimed.Rules, "sourceNamespaces must reclaim the Role once the Image Updater CRD is confirmed absent")
+	assert.NotContains(t, reclaimed.Labels, imageUpdaterManagedNamespaceLabel, "reclaimed Role must have Image Updater labels stripped")
+	assert.NotContains(t, reclaimed.Labels, imageUpdaterOwnerNamespaceLabel, "reclaimed Role must have Image Updater labels stripped")
 }
 
 func TestReconcileArgoCD_RoleHooks(t *testing.T) {

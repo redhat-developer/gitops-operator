@@ -81,9 +81,14 @@ const (
 	repositoryCredentialsWarning = "Warning: Argo CD RepositoryCredentials field is deprecated from ArgoCD, field will be ignored." // #nosec G101
 )
 
+// imageUpdaterCRDName is the Image Updater CustomResourceDefinition's object name, used to check
+// its installation status directly (see verifyImageUpdaterAPI) rather than through API discovery.
+const imageUpdaterCRDName = "imageupdaters.argocd-image-updater.argoproj.io"
+
 var (
 	versionAPIFound            = false
 	imageUpdaterAPIFound       = false
+	imageUpdaterAPIChecked     = false
 	clusterTrustBundleAPIFound = false
 )
 
@@ -95,6 +100,21 @@ func IsVersionAPIAvailable() bool {
 // IsImageUpdaterAPIAvailable returns true if the image updater api is present
 func IsImageUpdaterAPIAvailable() bool {
 	return imageUpdaterAPIFound
+}
+
+// IsImageUpdaterAPIConfirmedAbsent returns true only once verifyImageUpdaterAPI has successfully
+// looked up the Image Updater CustomResourceDefinition and confirmed it does not exist. Unlike
+// !IsImageUpdaterAPIAvailable(), it returns false both while the CRD is present and while the
+// lookup itself failed or has not yet run (e.g. a transient API server error during the one-time
+// startup InspectCluster call -- see below): callers that would otherwise destructively reclaim
+// Image Updater's RBAC (role.go, rolebinding.go) must not treat that unknown state the same as a
+// confirmed-absent CRD, since InspectCluster runs only once at manager startup and a false
+// negative there would otherwise persist for the operator's whole lifetime. The lookup is a direct
+// CustomResourceDefinition Get (argoutil.VerifyCRD) rather than API discovery, because discovery's
+// fallback path only applies to aggregated APIs and would otherwise misreport a genuinely
+// installed, plain CRD as absent whenever discovery itself has a transient hiccup.
+func IsImageUpdaterAPIConfirmedAbsent() bool {
+	return imageUpdaterAPIChecked && !imageUpdaterAPIFound
 }
 
 func IsClusterTrustBundleAPIFound() bool {
@@ -111,13 +131,14 @@ func verifyVersionAPI() error {
 	return nil
 }
 
-// verifyImageUpdaterAPI will verify that the ImageUpdater API is present.
+// verifyImageUpdaterAPI will verify that the Image Updater CRD is present.
 func verifyImageUpdaterAPI() error {
-	found, err := argoutil.VerifyAPI("argocd-image-updater.argoproj.io", "v1alpha1")
+	found, err := argoutil.VerifyCRD(imageUpdaterCRDName)
 	if err != nil {
 		return err
 	}
 	imageUpdaterAPIFound = found
+	imageUpdaterAPIChecked = true
 	return nil
 }
 
