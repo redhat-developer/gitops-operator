@@ -2083,9 +2083,10 @@ func TestGetRepoServerAddressWithCustomDomain(t *testing.T) {
 // reconcileResources pass specifically so a later, successful lookup can still resolve it.
 func TestEnsureImageUpdaterAPIChecked_RetriesUntilSuccess(t *testing.T) {
 	origFn := verifyImageUpdaterAPIFunc
+	origFound, origChecked := imageUpdaterAPIFound, imageUpdaterAPIChecked
 	defer func() {
 		verifyImageUpdaterAPIFunc = origFn
-		imageUpdaterAPIFound, imageUpdaterAPIChecked = false, false
+		imageUpdaterAPIFound, imageUpdaterAPIChecked = origFound, origChecked
 	}()
 
 	calls := 0
@@ -2136,9 +2137,10 @@ func TestEnsureImageUpdaterAPIChecked_RetriesUntilSuccess(t *testing.T) {
 func TestReconcileResources_SchedulesRetryWhenImageUpdaterAPICheckFails(t *testing.T) {
 	logf.SetLogger(ZapLogger(true))
 	origFn := verifyImageUpdaterAPIFunc
+	origFound, origChecked := imageUpdaterAPIFound, imageUpdaterAPIChecked
 	defer func() {
 		verifyImageUpdaterAPIFunc = origFn
-		imageUpdaterAPIFound, imageUpdaterAPIChecked = false, false
+		imageUpdaterAPIFound, imageUpdaterAPIChecked = origFound, origChecked
 	}()
 
 	imageUpdaterAPIFound, imageUpdaterAPIChecked = false, false

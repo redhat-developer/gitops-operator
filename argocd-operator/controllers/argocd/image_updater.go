@@ -877,11 +877,13 @@ func (r *ReconcileArgoCD) deleteLegacyImageUpdaterRBACForNamespace(ns string, cr
 	return deleted, nil
 }
 
-// legacyRoleReferencedByOtherInstanceBinding reports whether any Image-Updater-managed
-// RoleBinding in ns -- regardless of its name -- still references roleName via its RoleRef and
-// grants a different, same-named Argo CD instance's ServiceAccount (see
-// deleteLegacyImageUpdaterRBACForNamespace for why the legacy-named RoleBinding alone isn't
-// enough to check).
+// legacyRoleReferencedByOtherInstanceBinding reports whether any RoleBinding in ns -- regardless
+// of its name or whether it carries the Image Updater label -- still references roleName via its
+// RoleRef and grants a ServiceAccount belonging to a different, same-named Argo CD instance (see
+// deleteLegacyImageUpdaterRBACForNamespace for why the legacy-named RoleBinding alone, its label,
+// and its first Subject alone aren't enough to check). The label is not required here: a binding
+// a previous partial write left unlabeled, or whose managing instance predates the label, would
+// otherwise be invisible to this check even though it still references the Role.
 func (r *ReconcileArgoCD) legacyRoleReferencedByOtherInstanceBinding(ns, roleName string, cr *argoproj.ArgoCD) (bool, error) {
 	bindingList := &rbacv1.RoleBindingList{}
 	if err := r.List(context.TODO(), bindingList, client.InNamespace(ns)); err != nil {
@@ -892,12 +894,10 @@ func (r *ReconcileArgoCD) legacyRoleReferencedByOtherInstanceBinding(ns, roleNam
 		if binding.RoleRef.Kind != "Role" || binding.RoleRef.Name != roleName {
 			continue
 		}
-		if binding.Labels[imageUpdaterManagedNamespaceLabel] != "true" {
-			continue
-		}
-		owned := len(binding.Subjects) > 0 && binding.Subjects[0].Namespace == cr.Namespace
-		if !owned {
-			return true, nil
+		for _, subject := range binding.Subjects {
+			if subject.Kind == rbacv1.ServiceAccountKind && subject.Namespace != cr.Namespace {
+				return true, nil
+			}
 		}
 	}
 	return false, nil

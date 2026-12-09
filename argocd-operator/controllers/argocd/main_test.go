@@ -25,5 +25,10 @@ import (
 // tests can override this with t.Setenv.
 func TestMain(m *testing.M) {
 	os.Setenv("ARGOCD_OPERATOR_NAMESPACE", testNamespace)
+
+	// Model a successful startup lookup with no Image Updater CRD installed.
+	// Unit tests use fake clients and must not query a real cluster. Tests for
+	// discovery failures explicitly override and restore this state.
+	imageUpdaterAPIFound, imageUpdaterAPIChecked = false, true
 	os.Exit(m.Run())
 }

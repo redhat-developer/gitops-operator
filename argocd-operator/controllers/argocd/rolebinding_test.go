@@ -349,7 +349,8 @@ func TestReconcileArgoCD_reconcileRoleBinding_forSourceNamespaces(t *testing.T) 
 // the full rationale.
 func TestReconcileRoleBindingForApplicationSourceNamespaces_ImageUpdaterLabelHandoff(t *testing.T) {
 	logf.SetLogger(ZapLogger(true))
-	defer func() { imageUpdaterAPIFound, imageUpdaterAPIChecked = false, false }()
+	origFound, origChecked := imageUpdaterAPIFound, imageUpdaterAPIChecked
+	defer func() { imageUpdaterAPIFound, imageUpdaterAPIChecked = origFound, origChecked }()
 
 	const ns = "shared-ns"
 	a := makeTestArgoCD()

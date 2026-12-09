@@ -2719,3 +2719,103 @@ func TestDeleteLegacyImageUpdaterRBACForNamespace_KeepsRoleReferencedByDifferent
 	assert.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: foreignBinding.Name, Namespace: targetNS}, &rbacv1.RoleBinding{}),
 		"the other instance's RoleBinding must not be touched")
 }
+
+// TestDeleteLegacyImageUpdaterRBACForNamespace_KeepsRoleReferencedByUnlabeledBinding is a
+// regression test for a second CodeRabbit follow-up on GITOPS-12032:
+// legacyRoleReferencedByOtherInstanceBinding must not require the Image Updater label to
+// recognize a referencing RoleBinding. A binding a previous partial write left unlabeled, or
+// whose managing instance predates the label, must still protect the Role it references.
+func TestDeleteLegacyImageUpdaterRBACForNamespace_KeepsRoleReferencedByUnlabeledBinding(t *testing.T) {
+	logf.SetLogger(ZapLogger(true))
+	const targetNS = "shared-target-ns-3"
+	const otherInstanceNamespace = "other-argocd-ns-3"
+
+	a := makeTestArgoCD(func(a *argoproj.ArgoCD) {
+		a.Spec.ImageUpdater.Enabled = true
+	})
+
+	resObjs := []client.Object{a}
+	subresObjs := []client.Object{a}
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme)
+	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, []runtime.Object{})
+	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+
+	rules := policyRuleForRoleManagerRoleForImageUpdaterController()
+
+	legacyRole := newRoleForApplicationSourceNamespaces(targetNS, rules, a)
+	legacyRole.Labels[imageUpdaterManagedNamespaceLabel] = "true"
+	legacyRole.Labels[imageUpdaterOwnerNamespaceLabel] = a.Namespace
+	require.NoError(t, r.Create(context.TODO(), legacyRole))
+
+	// This RoleBinding references the legacy Role and grants the OTHER instance's ServiceAccount,
+	// but carries no Image Updater label at all.
+	unlabeledBinding := &rbacv1.RoleBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "unlabeled-binding",
+			Namespace: targetNS,
+		},
+		RoleRef: rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: legacyRole.Name},
+		Subjects: []rbacv1.Subject{
+			{Kind: rbacv1.ServiceAccountKind, Name: "argocd-image-updater-controller", Namespace: otherInstanceNamespace},
+		},
+	}
+	require.NoError(t, r.Create(context.TODO(), unlabeledBinding))
+
+	migrated, err := r.deleteLegacyImageUpdaterRBACForNamespace(targetNS, a)
+	require.NoError(t, err)
+	assert.False(t, migrated, "nothing should be deleted while an unlabeled binding still references the Role")
+
+	assert.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: legacyRole.Name, Namespace: targetNS}, &rbacv1.Role{}),
+		"legacy Role must be kept: deleting it would leave the unlabeled RoleBinding dangling")
+}
+
+// TestDeleteLegacyImageUpdaterRBACForNamespace_KeepsRoleReferencedByNonFirstSubject is a
+// regression test for a second CodeRabbit follow-up on GITOPS-12032:
+// legacyRoleReferencedByOtherInstanceBinding must check every Subject on a referencing
+// RoleBinding, not just the first. A binding whose first Subject belongs to this instance but
+// whose second Subject belongs to a different instance must still protect the Role.
+func TestDeleteLegacyImageUpdaterRBACForNamespace_KeepsRoleReferencedByNonFirstSubject(t *testing.T) {
+	logf.SetLogger(ZapLogger(true))
+	const targetNS = "shared-target-ns-4"
+	const otherInstanceNamespace = "other-argocd-ns-4"
+
+	a := makeTestArgoCD(func(a *argoproj.ArgoCD) {
+		a.Spec.ImageUpdater.Enabled = true
+	})
+
+	resObjs := []client.Object{a}
+	subresObjs := []client.Object{a}
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme)
+	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, []runtime.Object{})
+	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+
+	rules := policyRuleForRoleManagerRoleForImageUpdaterController()
+
+	legacyRole := newRoleForApplicationSourceNamespaces(targetNS, rules, a)
+	legacyRole.Labels[imageUpdaterManagedNamespaceLabel] = "true"
+	legacyRole.Labels[imageUpdaterOwnerNamespaceLabel] = a.Namespace
+	require.NoError(t, r.Create(context.TODO(), legacyRole))
+
+	// The first Subject belongs to this instance (would look "owned" if only Subjects[0] were
+	// checked), but the second belongs to a different instance.
+	multiSubjectBinding := &rbacv1.RoleBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "multi-subject-binding",
+			Namespace: targetNS,
+			Labels:    map[string]string{imageUpdaterManagedNamespaceLabel: "true"},
+		},
+		RoleRef: rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: legacyRole.Name},
+		Subjects: []rbacv1.Subject{
+			{Kind: rbacv1.ServiceAccountKind, Name: "argocd-image-updater-controller", Namespace: a.Namespace},
+			{Kind: rbacv1.ServiceAccountKind, Name: "argocd-image-updater-controller", Namespace: otherInstanceNamespace},
+		},
+	}
+	require.NoError(t, r.Create(context.TODO(), multiSubjectBinding))
+
+	migrated, err := r.deleteLegacyImageUpdaterRBACForNamespace(targetNS, a)
+	require.NoError(t, err)
+	assert.False(t, migrated, "nothing should be deleted while any subject of a referencing binding belongs to another instance")
+
+	assert.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: legacyRole.Name, Namespace: targetNS}, &rbacv1.Role{}),
+		"legacy Role must be kept: deleting it would leave the multi-subject RoleBinding dangling for the other instance")
+}
