@@ -2664,3 +2664,58 @@ func TestDeleteLegacyImageUpdaterRBACForNamespace_KeepsRoleReferencedByOtherInst
 	assert.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: legacyRoleBinding.Name, Namespace: targetNS}, &rbacv1.RoleBinding{}),
 		"the other instance's RoleBinding must not be touched")
 }
+
+// TestDeleteLegacyImageUpdaterRBACForNamespace_KeepsRoleReferencedByDifferentlyNamedBinding is a
+// regression test for a CodeRabbit follow-up on GITOPS-12032: deleteLegacyImageUpdaterRBACForNamespace
+// must check every RoleBinding in the namespace for a reference to the legacy Role, not just the
+// one under the legacy shared name. A RoleBinding under a different name can still set its RoleRef
+// to the legacy Role and grant another, same-named instance's ServiceAccount; deleting the Role
+// without checking for that reference would leave it dangling.
+func TestDeleteLegacyImageUpdaterRBACForNamespace_KeepsRoleReferencedByDifferentlyNamedBinding(t *testing.T) {
+	logf.SetLogger(ZapLogger(true))
+	const targetNS = "shared-target-ns-2"
+	const otherInstanceNamespace = "other-argocd-ns-2"
+
+	a := makeTestArgoCD(func(a *argoproj.ArgoCD) {
+		a.Spec.ImageUpdater.Enabled = true
+	})
+
+	resObjs := []client.Object{a}
+	subresObjs := []client.Object{a}
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme)
+	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, []runtime.Object{})
+	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+
+	rules := policyRuleForRoleManagerRoleForImageUpdaterController()
+
+	// The legacy Role's owner label points at this instance (a.Namespace), and there is no
+	// RoleBinding under the legacy shared name at all.
+	legacyRole := newRoleForApplicationSourceNamespaces(targetNS, rules, a)
+	legacyRole.Labels[imageUpdaterManagedNamespaceLabel] = "true"
+	legacyRole.Labels[imageUpdaterOwnerNamespaceLabel] = a.Namespace
+	require.NoError(t, r.Create(context.TODO(), legacyRole))
+
+	// A differently named, Image-Updater-managed RoleBinding still references the legacy Role via
+	// its RoleRef and grants the OTHER, same-named instance's ServiceAccount.
+	foreignBinding := &rbacv1.RoleBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "some-other-name-entirely",
+			Namespace: targetNS,
+			Labels:    map[string]string{imageUpdaterManagedNamespaceLabel: "true"},
+		},
+		RoleRef: rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: legacyRole.Name},
+		Subjects: []rbacv1.Subject{
+			{Kind: rbacv1.ServiceAccountKind, Name: "argocd-image-updater-controller", Namespace: otherInstanceNamespace},
+		},
+	}
+	require.NoError(t, r.Create(context.TODO(), foreignBinding))
+
+	migrated, err := r.deleteLegacyImageUpdaterRBACForNamespace(targetNS, a)
+	require.NoError(t, err)
+	assert.False(t, migrated, "nothing should be deleted while a differently named binding still references the Role")
+
+	assert.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: legacyRole.Name, Namespace: targetNS}, &rbacv1.Role{}),
+		"legacy Role must be kept: deleting it would leave the differently named RoleBinding dangling")
+	assert.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: foreignBinding.Name, Namespace: targetNS}, &rbacv1.RoleBinding{}),
+		"the other instance's RoleBinding must not be touched")
+}

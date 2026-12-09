@@ -626,6 +626,13 @@ func (r *ReconcileArgoCD) redisShouldUseTLS(cr *argoproj.ArgoCD) bool {
 }
 
 // reconcileResources will reconcile common ArgoCD resources.
+// errImageUpdaterAPICheckPending is returned by ensureImageUpdaterAPIChecked when
+// verifyImageUpdaterAPI's CRD lookup has not yet succeeded. reconcileResources propagates it
+// as a normal error so controller-runtime schedules a retry with backoff for this ArgoCD CR,
+// instead of silently finishing the reconcile and leaving the retry to depend on some unrelated
+// event or cache resync happening to trigger another one.
+var errImageUpdaterAPICheckPending = errors.New("Image Updater API availability unknown; CRD lookup needs a retry")
+
 // ensureImageUpdaterAPIChecked retries verifyImageUpdaterAPI's CRD lookup when it hasn't
 // succeeded yet. That lookup normally only runs once, from InspectCluster at manager startup
 // (SetupWithManager). A transient failure there would otherwise leave imageUpdaterAPIChecked
@@ -636,13 +643,15 @@ func (r *ReconcileArgoCD) redisShouldUseTLS(cr *argoproj.ArgoCD) bool {
 // retries it using the reconcile loop's own resync/backoff as the retry cadence instead of a
 // separate background retry loop. A failed attempt leaves the state unchanged (still "unknown"),
 // so it is always safe to call again.
-func ensureImageUpdaterAPIChecked() {
+func ensureImageUpdaterAPIChecked() error {
 	if imageUpdaterAPIChecked {
-		return
+		return nil
 	}
 	if err := verifyImageUpdaterAPIFunc(); err != nil {
 		log.Error(err, "could not verify ImageUpdater API, will retry on a later reconcile")
+		return errImageUpdaterAPICheckPending
 	}
+	return nil
 }
 
 // verifyImageUpdaterAPIFunc is a seam so tests can simulate a failing or succeeding CRD lookup
@@ -650,7 +659,9 @@ func ensureImageUpdaterAPIChecked() {
 var verifyImageUpdaterAPIFunc = verifyImageUpdaterAPI
 
 func (r *ReconcileArgoCD) reconcileResources(cr *argoproj.ArgoCD, argocdStatus *argoproj.ArgoCDStatus) error {
-	ensureImageUpdaterAPIChecked()
+	if err := ensureImageUpdaterAPIChecked(); err != nil {
+		return err
+	}
 
 	if err := r.ensureSourceNamespacesAllowed(cr); err != nil {
 		return err
