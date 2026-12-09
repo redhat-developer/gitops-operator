@@ -84,7 +84,6 @@ const (
 var (
 	versionAPIFound            = false
 	imageUpdaterAPIFound       = false
-	imageUpdaterAPIChecked     = false
 	clusterTrustBundleAPIFound = false
 )
 
@@ -96,17 +95,6 @@ func IsVersionAPIAvailable() bool {
 // IsImageUpdaterAPIAvailable returns true if the image updater api is present
 func IsImageUpdaterAPIAvailable() bool {
 	return imageUpdaterAPIFound
-}
-
-// IsImageUpdaterAPIConfirmedAbsent returns true only once discovery has successfully run and
-// confirmed the Image Updater CRD is not installed. Unlike !IsImageUpdaterAPIAvailable(), it
-// returns false both while the CRD is present and while discovery itself has failed or not yet
-// run (see verifyImageUpdaterAPI / InspectCluster) -- callers that would otherwise destructively
-// reclaim Image Updater's RBAC (role.go, rolebinding.go) must not treat a transient discovery
-// failure the same as a confirmed-absent CRD, since InspectCluster only runs once at manager
-// startup and a false negative there would otherwise persist for the operator's whole lifetime.
-func IsImageUpdaterAPIConfirmedAbsent() bool {
-	return imageUpdaterAPIChecked && !imageUpdaterAPIFound
 }
 
 func IsClusterTrustBundleAPIFound() bool {
@@ -130,7 +118,6 @@ func verifyImageUpdaterAPI() error {
 		return err
 	}
 	imageUpdaterAPIFound = found
-	imageUpdaterAPIChecked = true
 	return nil
 }
 
@@ -1400,23 +1387,38 @@ func (r *ReconcileArgoCD) removeUnmanagedSourceNamespaceResources(cr *argoproj.A
 		}
 
 		if !managedNamespace {
-			if err := r.cleanupUnmanagedSourceNamespaceResources(cr, ns); err != nil {
+			fullyCleaned, err := r.cleanupUnmanagedSourceNamespaceResources(cr, ns)
+			if err != nil {
 				log.Error(err, fmt.Sprintf("error cleaning up resources for namespace %s", ns))
 				continue
 			}
-			delete(r.ManagedSourceNamespaces, ns)
+			// If an Image-Updater-owned Role/RoleBinding was left in place (see
+			// cleanupUnmanagedSourceNamespaceResources), keep tracking this namespace so cleanup
+			// is retried on a later reconcile instead of being forgotten here: dropping it from
+			// r.ManagedSourceNamespaces now would mean this function never revisits it again, and
+			// the stale sourceNamespaces grant would never get removed.
+			if fullyCleaned {
+				delete(r.ManagedSourceNamespaces, ns)
+			}
 		}
 	}
 	return nil
 }
 
-func (r *ReconcileArgoCD) cleanupUnmanagedSourceNamespaceResources(cr *argoproj.ArgoCD, ns string) error {
+// cleanupUnmanagedSourceNamespaceResources removes the sourceNamespaces Role/RoleBinding and the
+// managed-by-cluster-argocd label for a namespace no longer in .spec.sourceNamespaces. The
+// returned bool is false if a Role or RoleBinding under that name was found to be owned by Image
+// Updater instead (see the defense-in-depth checks below) and therefore left untouched -- callers
+// must not treat that as success, since the stale sourceNamespaces grant then still needs
+// retrying on a later reconcile (see removeUnmanagedSourceNamespaceResources).
+func (r *ReconcileArgoCD) cleanupUnmanagedSourceNamespaceResources(cr *argoproj.ArgoCD, ns string) (bool, error) {
+	fullyCleaned := true
 	namespace := corev1.Namespace{}
 	if err := r.Get(context.TODO(), types.NamespacedName{Name: ns}, &namespace); err != nil {
 		if !apierrors.IsNotFound(err) {
-			return err
+			return false, err
 		}
-		return nil
+		return true, nil
 	}
 	// Remove managed-by-cluster-argocd from the namespace
 	delete(namespace.Labels, common.ArgoCDManagedByClusterArgoCDLabel)
@@ -1430,7 +1432,7 @@ func (r *ReconcileArgoCD) cleanupUnmanagedSourceNamespaceResources(cr *argoproj.
 	roleName := getRoleNameForApplicationSourceNamespaces(namespace.Name, cr)
 	if err := r.Get(context.TODO(), types.NamespacedName{Name: roleName, Namespace: namespace.Name}, &existingRole); err != nil {
 		if !apierrors.IsNotFound(err) {
-			return fmt.Errorf("failed to fetch the role for the service account associated with %s : %s", common.ArgoCDServerComponent, err)
+			return false, fmt.Errorf("failed to fetch the role for the service account associated with %s : %s", common.ArgoCDServerComponent, err)
 		}
 	}
 	if existingRole.Name != "" {
@@ -1440,10 +1442,11 @@ func (r *ReconcileArgoCD) cleanupUnmanagedSourceNamespaceResources(cr *argoproj.
 		// (pruneImageUpdaterNamespaceRBAC) is responsible for migrating it off the legacy name.
 		if existingRole.Labels[imageUpdaterManagedNamespaceLabel] == "true" {
 			log.Info("skipping deletion of Role: it is managed by Image Updater, not sourceNamespaces", "role", existingRole.Name, "namespace", existingRole.Namespace)
+			fullyCleaned = false
 		} else {
 			argoutil.LogResourceDeletion(log, &existingRole, "cleaning up unmanaged source namespace")
 			if err := r.Delete(context.TODO(), &existingRole); err != nil {
-				return err
+				return false, err
 			}
 		}
 	}
@@ -1452,21 +1455,22 @@ func (r *ReconcileArgoCD) cleanupUnmanagedSourceNamespaceResources(cr *argoproj.
 	roleBindingName := getRoleBindingNameForSourceNamespaces(cr.Name, namespace.Name)
 	if err := r.Get(context.TODO(), types.NamespacedName{Name: roleBindingName, Namespace: namespace.Name}, existingRoleBinding); err != nil {
 		if !apierrors.IsNotFound(err) {
-			return fmt.Errorf("failed to get the rolebinding associated with %s : %s", common.ArgoCDServerComponent, err)
+			return false, fmt.Errorf("failed to get the rolebinding associated with %s : %s", common.ArgoCDServerComponent, err)
 		}
 	}
 	if existingRoleBinding.Name != "" {
 		// Defense-in-depth: same ownership guard as the Role above.
 		if existingRoleBinding.Labels[imageUpdaterManagedNamespaceLabel] == "true" {
 			log.Info("skipping deletion of RoleBinding: it is managed by Image Updater, not sourceNamespaces", "rolebinding", existingRoleBinding.Name, "namespace", existingRoleBinding.Namespace)
+			fullyCleaned = false
 		} else {
 			argoutil.LogResourceDeletion(log, existingRoleBinding, "cleaning up unmanaged source namespace")
 			if err := r.Delete(context.TODO(), existingRoleBinding); err != nil {
-				return err
+				return false, err
 			}
 		}
 	}
-	return nil
+	return fullyCleaned, nil
 }
 
 func (r *ReconcileArgoCD) cleanupAllSourceNamespaces(cr *argoproj.ArgoCD) {
@@ -1475,8 +1479,12 @@ func (r *ReconcileArgoCD) cleanupAllSourceNamespaces(cr *argoproj.ArgoCD) {
 	}
 
 	for ns := range r.ManagedSourceNamespaces {
-		if err := r.cleanupUnmanagedSourceNamespaceResources(cr, ns); err != nil {
+		fullyCleaned, err := r.cleanupUnmanagedSourceNamespaceResources(cr, ns)
+		if err != nil {
 			log.Error(err, fmt.Sprintf("error cleaning up resources for namespace %s", ns))
+			continue
+		}
+		if !fullyCleaned {
 			continue
 		}
 		delete(r.ManagedSourceNamespaces, ns)
