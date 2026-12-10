@@ -93,7 +93,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				},
 			}))
 
-			Expect(*initContainer.SecurityContext).To(Equal(corev1.SecurityContext{
+			expectedSecurityContext := corev1.SecurityContext{
 				AllowPrivilegeEscalation: new(false),
 				Capabilities: &corev1.Capabilities{
 					Drop: []corev1.Capability{
@@ -105,7 +105,11 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				SeccompProfile: &corev1.SeccompProfile{
 					Type: corev1.SeccompProfileTypeRuntimeDefault,
 				},
-			}))
+			}
+			if !fixture.RunningOnOpenShift() {
+				expectedSecurityContext.RunAsUser = new(int64(1000))
+			}
+			Expect(*initContainer.SecurityContext).To(Equal(expectedSecurityContext))
 
 			By("verifying argo cd server has expected extensions volume")
 			Expect(argoCDServer).Should(deploymentFixture.HaveSpecTemplateSpecVolume(corev1.Volume{
