@@ -172,8 +172,14 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 					Expect(secContext).ToNot(BeNil(), "init container %s has no security context", container.Name)
 					Expect(*secContext).To(Equal(expectedSecurityContext), "init container %s has unexpected security context", container.Name)
 
-					Expect(container.Resources.Limits).To(Not(BeNil()), "init container %s has no limits", container.Name)
-					Expect(container.Resources.Requests).To(Not(BeNil()), "init container %s has no requests", container.Name)
+					if fixture.RunningOnOpenShift() && deployment == "argocd-dex-server" {
+						// For dex-server deployment, init container 'copyutil' must not have resource limits
+						Expect(container.Resources.Limits).To(BeNil(), "init container %s has limits", container.Name)
+						Expect(container.Resources.Requests).To(BeNil(), "init container %s has requests", container.Name)
+					} else {
+						Expect(container.Resources.Limits).To(Not(BeNil()), "init container %s has no limits", container.Name)
+						Expect(container.Resources.Requests).To(Not(BeNil()), "init container %s has no requests", container.Name)
+					}
 				}
 			}
 		})
