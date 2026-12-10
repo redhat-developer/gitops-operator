@@ -154,7 +154,7 @@ func (r *ReconcileArgoCD) reconcileRedisStatefulSet(cr *argoproj.ArgoCD) error {
 				"/data/conf/redis.conf",
 			},
 			Command: []string{
-				"redis-server",
+				"valkey-server",
 			},
 			Env:             redisEnv,
 			Image:           argoutil.GetRedisHAContainerImage(cr),
@@ -219,7 +219,7 @@ func (r *ReconcileArgoCD) reconcileRedisStatefulSet(cr *argoproj.ArgoCD) error {
 				"/data/conf/sentinel.conf",
 			},
 			Command: []string{
-				"redis-sentinel",
+				"valkey-sentinel",
 			},
 			Env:             redisEnv,
 			Image:           argoutil.GetRedisHAContainerImage(cr),
@@ -273,10 +273,10 @@ func (r *ReconcileArgoCD) reconcileRedisStatefulSet(cr *argoproj.ArgoCD) error {
 								// Check if TLS is enabled for Redis
 								useTLS := r.redisShouldUseTLS(cr)
 								if useTLS {
-									// Use TLS for redis-cli when connecting to sentinel
-									return "sleep 30; redis-cli -p 26379 --tls --cert /app/config/redis/tls/tls.crt --key /app/config/redis/tls/tls.key --insecure sentinel reset argocd"
+									// Use TLS for valkey-cli when connecting to sentinel
+									return "sleep 30; valkey-cli -p 26379 --tls --cert /app/config/redis/tls/tls.crt --key /app/config/redis/tls/tls.key --insecure sentinel reset argocd"
 								}
-								return "sleep 30; redis-cli -p 26379 sentinel reset argocd"
+								return "sleep 30; valkey-cli -p 26379 sentinel reset argocd"
 							}(),
 						},
 					},

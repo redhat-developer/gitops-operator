@@ -205,8 +205,8 @@ const (
 	// ArgoCDDefaultRedisHAProxyVersion is the default Redis HAProxy image tag to use when not specified.
 	ArgoCDDefaultRedisHAProxyVersion = "sha256:09b826a755db651927a63ec73c5d98e9f68883665169d3911053e2146e0584fe" // 3.3.17-alpine (3.3.17, OpenSSL 3.5)
 
-	// ArgoCDDefaultValkeyImage is the Redis container image to use when not specified.
-	ArgoCDDefaultValkeyImage = "registry.redhat.io/rhel9/valkey"
+	// ArgoCDDefaultValkeyImage is the Valkey container image to use when not specified.
+	ArgoCDDefaultValkeyImage = "docker.io/valkey/valkey"
 
 	// ArgoCDDefaultRedisPort is the default listen port for Redis.
 	ArgoCDDefaultRedisPort = 6379
@@ -218,14 +218,10 @@ const (
 	ArgoCDDefaultRedisSuffix = "redis"
 
 	// ArgoCDDefaultValkeyVersion is the Valkey container image tag to use when not specified.
-
-	// TODO: CHECK IF ALPINE
-	// we should endup with somethihng like this: registry.redhat.io/rhel9/valkey-8@sha256:b02e72d0e1e5dc1438c46797db5d102b23e8d3c63adfb372b908d93364c55a39
-	ArgoCDDefaultValkeyVersion = "sha256:b02e72d0e1e5dc1438c46797db5d102b23e8d3c63adfb372b908d93364c55a39" // 8.9.9
+	ArgoCDDefaultValkeyVersion = "sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a" // 9.2.2-alpine
 
 	// ArgoCDDefaultValkeyVersionHA is the Valkey container image tag to use when not specified in HA mode.
-	// TODO: CHECK IF ALPINE
-	ArgoCDDefaultValkeyVersionHA = "sha256:b02e72d0e1e5dc1438c46797db5d102b23e8d3c63adfb372b908d93364c55a39" // 8.9.9
+	ArgoCDDefaultValkeyVersionHA = "sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a" // 9.2.2-alpine
 
 	// ArgoCDDefaultRepoMetricsPort is the default listen port for the Argo CD repo server metrics.
 	ArgoCDDefaultRepoMetricsPort = 8084
