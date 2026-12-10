@@ -7,10 +7,16 @@ VERSION ?= ""
 
 # ARGO_CD_TARGET_VERSION is the target version that argocd-operator will install.
 # Update this when you upgrade the Argo CD dependencies of the project.
-# After updating, call 'make update-dependencies'.
+# After updating, call 'make update-dependencies' or `make update-dependencies-argocd`.
 # Notes:
 # - String should NOT begin with 'v' prefix, e.g. 'v3.1.1'
 ARGO_CD_TARGET_VERSION ?= 3.6.2
+
+# GITOPS_PROMOTER_VERSION is the target version that argocd-operator will install.
+# Update this when you want to upgrade the dependency in the project.
+# When updated, run `make update-dependencies` or `make update-dependencies-gitops-promoter` to
+# install everything.
+GITOPS_PROMOTER_VERSION ?= 0.49.0
 
 # Try to detect Docker or Podman
 CONTAINER_RUNTIME := $(shell command -v docker 2> /dev/null || command -v podman 2> /dev/null)

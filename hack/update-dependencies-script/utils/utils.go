@@ -3,6 +3,7 @@ package utils
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -169,4 +170,50 @@ func CloneRepoIntoTempDir(repoURL, latestReleaseVersionTag string) (string, erro
 	newWorkDir := filepath.Join(tmpDir, outputDir)
 
 	return newWorkDir, nil
+}
+
+// RetrieveSHA256DigestUsingSkopeo determines the SHA256 digest value for a given container image
+func RetrieveSHA256DigestUsingSkopeo(url string) (*ProcessedContainerImage, error) {
+	stdout, _, err := RunCommandWithWorkDir("", "skopeo", "inspect", "--no-tags", "--override-os", "linux", "--override-arch", "amd64", "docker://"+url)
+	if err != nil {
+		return nil, fmt.Errorf("unexpected skopeo error: %w", err)
+	}
+
+	// Skopeo inspect output looks like this:
+	// 	{
+	//     "Name": "quay.io/argoproj/argocd",
+	//     "Digest": "sha256:a36ab0c0860c77159c16e04c7e786e7a282f04889ba9318052f0b8897d6d2040",
+	//     "RepoTags": [],
+	//     "Created": "2025-08-25T15:56:23.164856076Z",
+	// 	# (...)
+	//     "Architecture": "amd64",
+	//     "Os": "linux",
+	// }
+
+	// Extract Digest value from JSON
+	var jsonMap map[string]any
+	if err := json.Unmarshal([]byte(stdout), &jsonMap); err != nil {
+		return nil, fmt.Errorf("unexpected unmarshal error: %w", err)
+	}
+
+	digestVal, ok := jsonMap["Digest"]
+	if !ok || digestVal == nil {
+		return nil, fmt.Errorf("unable to extract digest val for %s: key missing or nil", url)
+	}
+
+	sha256Digest, ok := digestVal.(string)
+	if !ok || sha256Digest == "" {
+		return nil, fmt.Errorf("unable to extract digest val for %s: not a valid string", url)
+	}
+
+	return &ProcessedContainerImage{
+		Version:      url[strings.Index(url, ":")+1:],
+		SHA256Digest: sha256Digest,
+	}, nil
+}
+
+// processedContainerImage is the return values for processedContainerImage
+type ProcessedContainerImage struct {
+	Version      string // version string portion of container image URL, e.g. 'v3.1.1'
+	SHA256Digest string // 'sha256:(...)' digest value of container image from skopeo. string includes 'sha256:' prefix
 }
