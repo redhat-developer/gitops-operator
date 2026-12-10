@@ -49,7 +49,6 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			ctx          context.Context
 			ns           *corev1.Namespace
 			testGitOpsNs *corev1.Namespace
-			cleanupFunc  func()
 		)
 
 		BeforeEach(func() {
@@ -62,15 +61,6 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 		AfterEach(func() {
 
 			fixture.OutputDebugOnFail(ns)
-
-			if testGitOpsNs != nil {
-				err := k8sClient.Delete(ctx, testGitOpsNs)
-				Expect(client.IgnoreNotFound(err)).To(Succeed())
-			}
-
-			if cleanupFunc != nil {
-				cleanupFunc()
-			}
 		})
 
 		It("verifies that you can add alternate namespaces to ARGOCD_CLUSTER_CONFIG_NAMESPACES, and that the clusterrole and binding created by this feature can be disabled via DefaultClusterScopedRoleDisabled", func() {
@@ -81,7 +71,9 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			}
 
 			By("creating new namespace alternate-role")
+			var cleanupFunc func()
 			ns, cleanupFunc = fixture.CreateNamespaceWithCleanupFunc("alternate-role")
+			DeferCleanup(cleanupFunc)
 
 			By("adding alternate-role to ARGOCD_CLUSTER_CONFIG_NAMESPACES in Subscription")
 
@@ -266,6 +258,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				ObjectMeta: metav1.ObjectMeta{Name: "test-gitops-ns"},
 			}
 			Eventually(testGitOpsNs).Should(k8sFixture.ExistByName())
+			// The spec deletes and recreates the namespace, so the cleanup has to tolerate it being gone.
+			DeferCleanup(func() {
+				Expect(client.IgnoreNotFound(k8sClient.Delete(ctx, testGitOpsNs))).To(Succeed())
+			})
 
 			pv := &corev1.PersistentVolume{
 				ObjectMeta: metav1.ObjectMeta{
