@@ -41,7 +41,7 @@ WORKDIR /
 COPY --from=builder /workspace/manager /usr/local/bin/manager
 
 # install valkey artifacts
-COPY build/valkey /var/lib/valkey
+COPY build/redis /var/lib/valkey
 
 USER 65532:65532
 
