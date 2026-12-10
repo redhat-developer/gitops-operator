@@ -38,10 +38,6 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			k8sClient client.Client
 			ns        *corev1.Namespace
 
-			nsCleanup        func()
-			gitServerCleanup func()
-			gitRepoCleanup   func()
-
 			helmDrySourceFiles = map[string]string{
 				"helm/Chart.yaml": `
 apiVersion: v2
@@ -100,18 +96,12 @@ patches:
 
 		AfterEach(func() {
 			fixture.OutputDebugOnFail(ns)
-
-			if gitRepoCleanup != nil {
-				gitRepoCleanup()
-			}
-			if gitServerCleanup != nil {
-				gitServerCleanup()
-			}
-			nsCleanup()
 		})
 
 		It("activate Commit Server by Source Hydrator config", Label("openshift"), func() {
+			var nsCleanup func()
 			ns, nsCleanup = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			DeferCleanup(nsCleanup)
 
 			csService := &corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: "example-commit-server", Namespace: ns.Name}}
 			csNetPol := &v1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{Name: "example-commit-server-network-policy", Namespace: ns.Name}}
@@ -169,7 +159,9 @@ patches:
 		})
 
 		It("apply CommitServer configuration options to the running CommitServer deployment", Label("openshift"), func() {
+			var nsCleanup func()
 			ns, nsCleanup = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			DeferCleanup(nsCleanup)
 
 			expectedCommand := []string{"/usr/local/bin/argocd-commit-server", "--loglevel", "info", "--logformat", "json"}
 			deploymentObjectKey := client.ObjectKey{Namespace: ns.Name, Name: "cs-options-commit-server"}
@@ -304,10 +296,12 @@ patches:
 		})
 
 		It("hydrate kustomize to another branch via ssh", Label("openshift"), func() {
+			var nsCleanup func()
 			ns, nsCleanup = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			DeferCleanup(nsCleanup)
 
 			server, cleanup := gitserverFixture.StartServer(ctx, k8sClient, ns)
-			gitServerCleanup = cleanup
+			DeferCleanup(cleanup)
 
 			argoCD := &argov1beta1api.ArgoCD{
 				ObjectMeta: metav1.ObjectMeta{
@@ -340,7 +334,7 @@ patches:
 			By("pushing dry source before creating the Application")
 			cleanup, err := repo.Clone(gitserverFixture.TransportSSH)
 			Expect(err).NotTo(HaveOccurred())
-			gitRepoCleanup = cleanup
+			DeferCleanup(cleanup)
 			dryCommit := gitserverFixture.Commit{
 				Branch: "dry",
 				Files:  kustomizeDrySourceFiles,
@@ -410,10 +404,12 @@ patches:
 		})
 
 		It("hydrate helm to another directory via https", Label("openshift"), func() {
+			var nsCleanup func()
 			ns, nsCleanup = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			DeferCleanup(nsCleanup)
 
 			server, cleanup := gitserverFixture.StartServer(ctx, k8sClient, ns)
-			gitServerCleanup = cleanup
+			DeferCleanup(cleanup)
 
 			argoCD := &argov1beta1api.ArgoCD{
 				ObjectMeta: metav1.ObjectMeta{
@@ -447,7 +443,7 @@ patches:
 			By("pushing dry source before creating the Application")
 			cleanup, err := repo.Clone(gitserverFixture.TransportHTTPS)
 			Expect(err).NotTo(HaveOccurred())
-			gitRepoCleanup = cleanup
+			DeferCleanup(cleanup)
 			dryCommit := gitserverFixture.Commit{
 				Branch: "main",
 				Files:  helmDrySourceFiles,

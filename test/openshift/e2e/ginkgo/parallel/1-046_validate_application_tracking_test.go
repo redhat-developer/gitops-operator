@@ -46,7 +46,6 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		var (
 			k8sClient              client.Client
 			ctx                    context.Context
-			cleanupfuncs           []func()
 			test_1_046_argocd_1_NS *corev1.Namespace
 			test_1_046_argocd_2_NS *corev1.Namespace
 			test_1_046_argocd_3_NS *corev1.Namespace
@@ -60,16 +59,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			k8sClient, _ = fixtureUtils.GetE2ETestKubeClient()
 			ctx = context.Background()
-			cleanupfuncs = make([]func(), 0)
 		})
 
 		AfterEach(func() {
-			defer func() {
-				for _, cleanupfunc := range cleanupfuncs {
-					cleanupfunc()
-				}
-			}()
-
 			fixture.OutputDebugOnFail(test_1_046_argocd_1_NS, test_1_046_argocd_2_NS, test_1_046_argocd_3_NS, source_ns_1_NS, source_ns_2_NS, source_ns_3_NS)
 		})
 
@@ -79,22 +71,22 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			var cleanupFunc func()
 
 			test_1_046_argocd_1_NS, cleanupFunc = fixture.CreateNamespaceWithCleanupFunc("test-1-046-argocd-1")
-			cleanupfuncs = append(cleanupfuncs, cleanupFunc)
+			DeferCleanup(cleanupFunc)
 
 			test_1_046_argocd_2_NS, cleanupFunc = fixture.CreateNamespaceWithCleanupFunc("test-1-046-argocd-2")
-			cleanupfuncs = append(cleanupfuncs, cleanupFunc)
+			DeferCleanup(cleanupFunc)
 
 			test_1_046_argocd_3_NS, cleanupFunc = fixture.CreateNamespaceWithCleanupFunc("test-1-046-argocd-3")
-			cleanupfuncs = append(cleanupfuncs, cleanupFunc)
+			DeferCleanup(cleanupFunc)
 
 			source_ns_1_NS, cleanupFunc = fixture.CreateNamespaceWithCleanupFunc("source-ns-1")
-			cleanupfuncs = append(cleanupfuncs, cleanupFunc)
+			DeferCleanup(cleanupFunc)
 
 			source_ns_2_NS, cleanupFunc = fixture.CreateNamespaceWithCleanupFunc("source-ns-2")
-			cleanupfuncs = append(cleanupfuncs, cleanupFunc)
+			DeferCleanup(cleanupFunc)
 
 			source_ns_3_NS, cleanupFunc = fixture.CreateNamespaceWithCleanupFunc("source-ns-3")
-			cleanupfuncs = append(cleanupfuncs, cleanupFunc)
+			DeferCleanup(cleanupFunc)
 
 			By("creating first Argo CD instance, with installationID 'instance-1', and annotation+label tracking")
 			argocd_1 := &argov1beta1api.ArgoCD{

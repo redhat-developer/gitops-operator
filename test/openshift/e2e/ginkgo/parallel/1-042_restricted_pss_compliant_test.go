@@ -54,8 +54,6 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 		AfterEach(func() {
 			Expect(ns).ToNot(BeNil())
-			defer fixture.DeleteNamespace(ns)
-
 			fixture.OutputDebugOnFail(ns.Name)
 
 		})
@@ -80,6 +78,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				},
 			}
 			Expect(k8sClient.Create(ctx, ns)).To(Succeed())
+			DeferCleanup(fixture.DeleteNamespace, ns)
 
 			By("creating an Argo CD instance in that namespace with various Argo CD components enabled")
 			argoCD := &argov1beta1api.ArgoCD{
