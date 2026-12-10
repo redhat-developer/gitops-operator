@@ -1,4 +1,9 @@
 inheritance: true
+reviews:
+  auto_review:
+    base_branches:
+      - "^v[1-9][.].*$"
+      - "^release-.*$"
 knowledge_base:
   linked_repositories:
     - repository: 'argoproj-labs/argocd-operator'
