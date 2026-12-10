@@ -8,7 +8,7 @@ require (
 	github.com/argoproj-labs/argo-rollouts-manager v0.10.1-0.20261113233154-b9d5c7863c95
 	github.com/argoproj-labs/argocd-image-updater v1.5.1
 	github.com/argoproj-labs/gitops-promoter v0.49.0
-	github.com/argoproj/argo-cd/gitops-engine/v3 v3.6.2
+	github.com/argoproj/argo-cd/gitops-engine/v3 v3.6.4
 	github.com/argoproj/argo-cd/v3 v3.6.2
 	github.com/argoproj/notifications-engine v0.5.1-0.20260503100631-0cff13b8a717
 	github.com/cert-manager/cert-manager v1.21.3
