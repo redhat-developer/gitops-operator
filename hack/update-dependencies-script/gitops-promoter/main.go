@@ -47,7 +47,13 @@ func main() {
 	// manifests (config/, bundle/) are maintained by the parent module.
 	gitopsOperatorRoot := filepath.Dir(argocdOperatorRoot)
 
-	targetVersion := os.Getenv(gitOpsPromoterVersionEnvVar)
+	// Environment variable takes precedence over makefile version
+	var targetVersion string
+	if envVar := os.Getenv(gitOpsPromoterVersionEnvVar); envVar != "" {
+		targetVersion = envVar
+	} else {
+		targetVersion = utils.ReadTargetVersionFromMakefile(gitopsOperatorRoot, "GITOPS_PROMOTER_VERSION")
+	}
 	if targetVersion == "" {
 		utils.ExitWithError(errors.New("No GitOps Promoter version was specified, please use the environment variable GITOPS_PROMOTER_VERSION to specify it"))
 	}
@@ -288,6 +294,7 @@ func upgradeCommonDefaultsGo(operatorRoot string, promoterTag string) utils.Proc
 		}
 		modified += line + "\n"
 	}
+	modified = strings.TrimRight(modified, "\n") + "\n"
 
 	if err := os.WriteFile(path, []byte(modified), 0o600); err != nil {
 		utils.ExitWithError(fmt.Errorf("failed to write new file: %w", err))

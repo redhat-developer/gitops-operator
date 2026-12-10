@@ -217,3 +217,41 @@ type ProcessedContainerImage struct {
 	Version      string // version string portion of container image URL, e.g. 'v3.1.1'
 	SHA256Digest string // 'sha256:(...)' digest value of container image from skopeo. string includes 'sha256:' prefix
 }
+
+// ReadTargetVersionFromMakefile reads the target version from supplied variable in Makefile
+func ReadTargetVersionFromMakefile(operatorRoot, variable string) string {
+	// Target version in Makefile looks like this:
+	// ARGO_CD_TARGET_VERSION ?= 3.1.1
+
+	fileToRead := filepath.Join(operatorRoot, "Makefile")
+
+	bytes, err := os.ReadFile(fileToRead) // #nosec G304 -- File is read with a trusted source
+	if err != nil {
+		ExitWithError(fmt.Errorf("unable to read %s: %v", fileToRead, err))
+		return ""
+	}
+
+	matches := GrepForString(string(bytes), fmt.Sprintf("%s ?= ", variable))
+
+	if len(matches) != 1 {
+		ExitWithError(fmt.Errorf("unexpected number of matches for %s: %v", variable, matches))
+		return ""
+	}
+
+	line := matches[0]
+
+	if strings.Contains(line, "#") {
+		ExitWithError(fmt.Errorf("version line should not contain any comments"))
+		return ""
+	}
+
+	setIndex := strings.Index(line, "?=")
+
+	res := strings.TrimSpace(line[setIndex+2:])
+
+	if !strings.HasPrefix(res, "v") {
+		res = "v" + res
+	}
+
+	return res
+}
