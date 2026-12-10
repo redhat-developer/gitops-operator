@@ -44,7 +44,7 @@ func main() {
 	gitopsOperatorRoot := filepath.Dir(argocdOperatorRoot)
 
 	// Version variable is in the form of 'v3.1.1', note the 'v' prefix
-	targetArgoCDVersion := readTargetVersionFromMakefile(gitopsOperatorRoot)
+	targetArgoCDVersion := utils.ReadTargetVersionFromMakefile(gitopsOperatorRoot, "ARGO_CD_TARGET_VERSION")
 
 	fmt.Println()
 	fmt.Println("Target Argo CD version from Makefile is", targetArgoCDVersion)
@@ -89,43 +89,6 @@ func main() {
 	fmt.Println("- You may wish to use a comparison tool to compare the 'manifests/install.yaml' file from the old and new versions of argo-cd, to verify no additional operator changes are required. ")
 	fmt.Println("- You may wish to run 'make test' to verify the dependencies are in a consistent state.")
 	fmt.Println()
-}
-
-func readTargetVersionFromMakefile(operatorRoot string) string {
-	// Target version in Makefile looks like this:
-	// ARGO_CD_TARGET_VERSION ?= 3.1.1
-
-	fileToRead := filepath.Join(operatorRoot, "Makefile")
-
-	bytes, err := os.ReadFile(fileToRead) // #nosec G304 -- File is read with a trusted source
-	if err != nil {
-		utils.ExitWithError(fmt.Errorf("unable to read %s: %v", fileToRead, err))
-		return ""
-	}
-
-	matches := utils.GrepForString(string(bytes), "ARGO_CD_TARGET_VERSION ?= ")
-
-	if len(matches) != 1 {
-		utils.ExitWithError(fmt.Errorf("unexpected number of matches for ARGO_CD_TARGET_VERSION: %v", matches))
-		return ""
-	}
-
-	line := matches[0]
-
-	if strings.Contains(line, "#") {
-		utils.ExitWithError(fmt.Errorf("version line should not contain any comments"))
-		return ""
-	}
-
-	setIndex := strings.Index(line, "?=")
-
-	res := strings.TrimSpace(line[setIndex+2:])
-
-	if !strings.HasPrefix(res, "v") {
-		res = "v" + res
-	}
-
-	return res
 }
 
 func replaceDexImageReferenceInDexTest(argocdOperatorRoot string, dexContainerImage *utils.ProcessedContainerImage) {

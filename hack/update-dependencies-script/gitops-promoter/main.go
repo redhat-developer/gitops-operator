@@ -281,7 +281,7 @@ func upgradeCommonDefaultsGo(operatorRoot string, promoterTag string) utils.Proc
 		utils.ExitWithError(fmt.Errorf("failed to get container info with skopeo: %w", err))
 	}
 
-	path := filepath.Join(operatorRoot, "common/defaults.go")
+	path := filepath.Join(operatorRoot, "common", "defaults.go")
 	lines := utils.GetFileContentsAsLines(path)
 
 	var modified string
@@ -296,7 +296,7 @@ func upgradeCommonDefaultsGo(operatorRoot string, promoterTag string) utils.Proc
 	}
 	modified = strings.TrimRight(modified, "\n") + "\n"
 
-	if err := os.WriteFile(path, []byte(modified), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(modified), 0o600); err != nil { // #nosec G703
 		utils.ExitWithError(fmt.Errorf("failed to write new file: %w", err))
 	}
 

@@ -106,7 +106,7 @@ jobs:
           go-version-file: "go.mod"
       - name: "Call update dependencies Makefile target"
         run: |
-          make update-dependencies
+          make update-dependencies-argocd
       - name: Ensure there is no unexpected diff in repository artifacts
         run: |
           git diff --ignore-matching-lines='.*createdAt:.*' --exit-code -- .
