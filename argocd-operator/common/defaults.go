@@ -194,7 +194,7 @@ const (
 	ArgoCDDefaultRBACScopes = "[groups]"
 
 	// ArgoCDDefaultRedisConfigPath is the default Redis configuration directory when not specified.
-	ArgoCDDefaultRedisConfigPath = "/var/lib/redis"
+	ArgoCDDefaultRedisConfigPath = "/var/lib/valkey"
 
 	// ArgoCDDefaultRedisHAReplicas is the defaul number of replicas for Redis when rinning in HA mode.
 	ArgoCDDefaultRedisHAReplicas = int32(3)
