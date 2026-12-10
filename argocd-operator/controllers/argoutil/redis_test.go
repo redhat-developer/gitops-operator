@@ -261,3 +261,129 @@ func TestGetRedisHAProxyConfigRenderedTLSValues(t *testing.T) {
 		})
 	}
 }
+
+// TestGetRedisConfRenderedTLSGroups verifies that curve preferences are rendered as tls-groups
+// in the Redis HA configuration when TLS is enabled.
+func TestGetRedisConfRenderedTLSGroups(t *testing.T) {
+	tests := []struct {
+		name                    string
+		useTLS                  bool
+		fipsEnabled             bool
+		centralTLSConfigProfile tlsprofile.TLSConfigProfile
+		expectedInOutput        []string
+		notExpectedInOutput     []string
+	}{
+		{
+			name:   "TLS with PQC curve preferences",
+			useTLS: true,
+			centralTLSConfigProfile: tlsprofile.TLSConfigProfile{
+				CurvePreferences: []configv1.TLSGroup{
+					configv1.TLSGroupX25519MLKEM768,
+					configv1.TLSGroupX25519,
+					configv1.TLSGroupSecP256r1,
+					configv1.TLSGroupSecP384r1,
+				},
+			},
+			expectedInOutput: []string{
+				"tls-port 6379",
+				"tls-groups X25519MLKEM768:X25519:secp256r1:secp384r1",
+			},
+		},
+		{
+			name:        "FIPS mode filters non-compliant OpenSSL curve preferences",
+			useTLS:      true,
+			fipsEnabled: true,
+			centralTLSConfigProfile: tlsprofile.TLSConfigProfile{
+				CurvePreferences: []configv1.TLSGroup{
+					configv1.TLSGroupX25519MLKEM768,
+					configv1.TLSGroupX25519,
+					configv1.TLSGroupSecP256r1,
+					configv1.TLSGroupSecP384r1,
+				},
+			},
+			expectedInOutput: []string{
+				"tls-port 6379",
+				"tls-groups secp256r1:secp384r1",
+			},
+			notExpectedInOutput: []string{
+				"X25519MLKEM768",
+				"tls-groups X25519",
+			},
+		},
+		{
+			name:        "FIPS mode omits tls-groups when all preferences are non-compliant",
+			useTLS:      true,
+			fipsEnabled: true,
+			centralTLSConfigProfile: tlsprofile.TLSConfigProfile{
+				CurvePreferences: []configv1.TLSGroup{
+					configv1.TLSGroupX25519MLKEM768,
+					configv1.TLSGroupX25519,
+				},
+			},
+			expectedInOutput: []string{
+				"tls-port 6379",
+			},
+			notExpectedInOutput: []string{
+				"tls-groups",
+			},
+		},
+		{
+			name:   "TLS without curve preferences omits tls-groups",
+			useTLS: true,
+			centralTLSConfigProfile: tlsprofile.TLSConfigProfile{
+				MinVersion: configv1.VersionTLS12,
+			},
+			expectedInOutput: []string{
+				"tls-port 6379",
+			},
+			notExpectedInOutput: []string{
+				"tls-groups",
+			},
+		},
+		{
+			name:   "TLS disabled omits tls-groups",
+			useTLS: false,
+			centralTLSConfigProfile: tlsprofile.TLSConfigProfile{
+				CurvePreferences: []configv1.TLSGroup{
+					configv1.TLSGroupX25519MLKEM768,
+				},
+			},
+			expectedInOutput: []string{
+				"port 6379",
+			},
+			notExpectedInOutput: []string{
+				"tls-groups",
+				"tls-port",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var capturedVars map[string]string
+			original := loadTemplateFile
+			defer func() {
+				loadTemplateFile = original
+			}()
+			loadTemplateFile = func(path string, vars map[string]string) (string, error) {
+				capturedVars = maps.Clone(vars)
+				return original(path, vars)
+			}
+
+			result := GetRedisConf(tt.useTLS, tt.centralTLSConfigProfile, tt.fipsEnabled)
+			t.Logf("Rendered redis.conf:\n%s", result)
+			for _, expected := range tt.expectedInOutput {
+				assert.Contains(t, result, expected)
+			}
+			for _, unexpected := range tt.notExpectedInOutput {
+				assert.NotContains(t, result, unexpected)
+			}
+			expectedGroups := MapOpenShiftTLSGroupsToOpenSSL(tt.centralTLSConfigProfile.CurvePreferences, "Redis", tt.fipsEnabled)
+			if tt.useTLS && expectedGroups != "" {
+				assert.Equal(t, expectedGroups, capturedVars["TLSGroups"])
+			} else {
+				assert.Empty(t, capturedVars["TLSGroups"])
+			}
+		})
+	}
+}

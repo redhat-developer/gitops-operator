@@ -90,11 +90,18 @@ func getRedisConfigPath() string {
 }
 
 // GetRedisConf will load the redis configuration from a template on disk for the given ArgoCD.
+// Curve preferences from the central TLS profile are rendered as tls-groups when present.
+// When fipsEnabled is true, OpenSSL curve preferences that are not FIPS-compliant are omitted.
 // If an error occurs, an empty string value will be returned.
-func GetRedisConf(useTLSForRedis bool) string {
+func GetRedisConf(useTLSForRedis bool, centralTLSConfigProfile tlsprofile.TLSConfigProfile, fipsEnabled bool) string {
 	path := fmt.Sprintf("%s/redis.conf.tpl", getRedisConfigPath())
 	params := map[string]string{
 		"UseTLS": strconv.FormatBool(useTLSForRedis),
+	}
+	if useTLSForRedis && !centralTLSConfigProfile.DisableClusterTLSProfile {
+		if curves := MapOpenShiftTLSGroupsToOpenSSL(centralTLSConfigProfile.CurvePreferences, "Redis", fipsEnabled); curves != "" {
+			params["TLSGroups"] = curves
+		}
 	}
 	conf, err := loadTemplateFile(path, params)
 	if err != nil {
@@ -257,11 +264,18 @@ func GetRedisHAResources(cr *argoproj.ArgoCD) corev1.ResourceRequirements {
 }
 
 // GetRedisSentinelConf will load the redis sentinel configuration from a template on disk for the given ArgoCD.
+// Curve preferences from the central TLS profile are rendered as tls-groups when present.
+// When fipsEnabled is true, OpenSSL curve preferences that are not FIPS-compliant are omitted.
 // If an error occurs, an empty string value will be returned.
-func GetRedisSentinelConf(useTLSForRedis bool) string {
+func GetRedisSentinelConf(useTLSForRedis bool, centralTLSConfigProfile tlsprofile.TLSConfigProfile, fipsEnabled bool) string {
 	path := fmt.Sprintf("%s/sentinel.conf.tpl", getRedisConfigPath())
 	params := map[string]string{
 		"UseTLS": strconv.FormatBool(useTLSForRedis),
+	}
+	if useTLSForRedis && !centralTLSConfigProfile.DisableClusterTLSProfile {
+		if curves := MapOpenShiftTLSGroupsToOpenSSL(centralTLSConfigProfile.CurvePreferences, "Redis Sentinel", fipsEnabled); curves != "" {
+			params["TLSGroups"] = curves
+		}
 	}
 	conf, err := loadTemplateFile(path, params)
 	if err != nil {

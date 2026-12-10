@@ -9,6 +9,9 @@ tls-ca-cert-file /app/config/redis/tls/tls.crt
 tls-key-file /app/config/redis/tls/tls.key
 tls-replication yes
 tls-auth-clients no
+{{- if .TLSGroups}}
+tls-groups {{.TLSGroups}}
+{{- end}}
 {{- end}}
 bind 0.0.0.0
     sentinel down-after-milliseconds argocd 10000
