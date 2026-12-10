@@ -5,7 +5,7 @@ go 1.26.2
 require (
 	github.com/argoproj-labs/argo-rollouts-manager v0.0.9
 	github.com/argoproj-labs/argocd-image-updater v1.2.4
-	github.com/argoproj-labs/argocd-operator v0.19.0-rc2.0.20260928130249-ebbd281a5634
+	github.com/argoproj-labs/argocd-operator v0.19.0-rc2.0.20261123015913-7df8c7c69b75
 	github.com/argoproj/argo-cd/gitops-engine v0.7.1-0.20250908182407-97ad5b59a627
 	github.com/argoproj/argo-cd/v3 v3.4.14
 	github.com/go-logr/logr v1.4.4
