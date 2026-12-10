@@ -1489,17 +1489,21 @@ func removeListVerbFromNamespacesRules(rules []rbacv1.PolicyRule) ([]rbacv1.Poli
 			continue
 		}
 
-		hasList := slices.Contains(rule.Verbs, "list")
-		if !hasList {
+		grantsNamespaceList := slices.Contains(rule.Verbs, "list") || slices.Contains(rule.Verbs, "*")
+		if !grantsNamespaceList {
 			modifiedRules = append(modifiedRules, rule)
 			continue
 		}
 		removedListFromNamespaces = true
 
 		var namespaceVerbs []string
-		for _, verb := range rule.Verbs {
-			if verb != "list" {
-				namespaceVerbs = append(namespaceVerbs, verb)
+		if slices.Contains(rule.Verbs, "*") {
+			namespaceVerbs = []string{"create", "delete", "get", "patch", "update", "watch"}
+		} else {
+			for _, verb := range rule.Verbs {
+				if verb != "list" {
+					namespaceVerbs = append(namespaceVerbs, verb)
+				}
 			}
 		}
 		if len(namespaceVerbs) > 0 {
