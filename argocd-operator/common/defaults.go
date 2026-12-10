@@ -218,10 +218,10 @@ const (
 	ArgoCDDefaultRedisSuffix = "redis"
 
 	// ArgoCDDefaultValkeyVersion is the Valkey container image tag to use when not specified.
-	ArgoCDDefaultValkeyVersion = "sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a" // 9.2.2-alpine
+	ArgoCDDefaultValkeyVersion = "sha256:3f9c5968701a17f16497f77396e2d1ea658c65533a455a0584d7d93fb6c072c8" // 9.2-alpine
 
 	// ArgoCDDefaultValkeyVersionHA is the Valkey container image tag to use when not specified in HA mode.
-	ArgoCDDefaultValkeyVersionHA = "sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a" // 9.2.2-alpine
+	ArgoCDDefaultValkeyVersionHA = "sha256:3f9c5968701a17f16497f77396e2d1ea658c65533a455a0584d7d93fb6c072c8" // 9.2-alpine
 
 	// ArgoCDDefaultRepoMetricsPort is the default listen port for the Argo CD repo server metrics.
 	ArgoCDDefaultRepoMetricsPort = 8084

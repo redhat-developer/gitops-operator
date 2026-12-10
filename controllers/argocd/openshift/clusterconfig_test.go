@@ -128,7 +128,7 @@ func newStatefulSet(cr *argoapp.ArgoCD) *appsv1.StatefulSet {
 				"/data/conf/redis.conf",
 			},
 			Command: []string{
-				"redis-server",
+				"valkey-server",
 			},
 			Image:           "dummy-image",
 			ImagePullPolicy: corev1.PullIfNotPresent,
@@ -158,7 +158,7 @@ func newStatefulSet(cr *argoapp.ArgoCD) *appsv1.StatefulSet {
 				"/data/conf/sentinel.conf",
 			},
 			Command: []string{
-				"redis-sentinel",
+				"valkey-sentinel",
 			},
 			Image:           "dummy-image",
 			ImagePullPolicy: corev1.PullIfNotPresent,
