@@ -37,10 +37,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 	Context("1-083_validate_kustomize_namereference", func() {
 
 		var (
-			k8sClient   client.Client
-			ctx         context.Context
-			ns          *corev1.Namespace
-			cleanupFunc func()
+			k8sClient client.Client
+			ctx       context.Context
+			ns        *corev1.Namespace
 		)
 
 		BeforeEach(func() {
@@ -53,17 +52,14 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		AfterEach(func() {
 
 			fixture.OutputDebugOnFail("namespace-gitops-2038")
-
-			if cleanupFunc != nil {
-				cleanupFunc()
-			}
 		})
 
 		It("verifies that when there is a 'configurations:' field in kustomization.yaml with a nameReference in the GitOps repository that it is properly processed and deployed by Argo CD", func() {
 
 			By("creating simple Argo CD instance")
+			var cleanupFunc func()
 			ns, cleanupFunc = fixture.CreateNamespaceWithCleanupFunc("namespace-gitops-2038")
-			defer cleanupFunc()
+			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
 				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
