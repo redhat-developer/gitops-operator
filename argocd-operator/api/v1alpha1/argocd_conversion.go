@@ -94,6 +94,7 @@ func (src *ArgoCD) ConvertTo(dstRaw conversion.Hub) error {
 	dst.Spec.Server = *ConvertAlphaToBetaServer(&src.Spec.Server)
 	dst.Spec.SourceNamespaces = src.Spec.SourceNamespaces
 	dst.Spec.StatusBadgeEnabled = src.Spec.StatusBadgeEnabled
+	dst.Spec.StatusBadgeRootUrl = src.Spec.StatusBadgeRootUrl
 	dst.Spec.TLS = *ConvertAlphaToBetaTLS(&src.Spec.TLS)
 	dst.Spec.UsersAnonymousEnabled = src.Spec.UsersAnonymousEnabled
 	dst.Spec.Version = src.Spec.Version
@@ -174,6 +175,7 @@ func (dst *ArgoCD) ConvertFrom(srcRaw conversion.Hub) error {
 	dst.Spec.Server = *ConvertBetaToAlphaServer(&src.Spec.Server)
 	dst.Spec.SourceNamespaces = src.Spec.SourceNamespaces
 	dst.Spec.StatusBadgeEnabled = src.Spec.StatusBadgeEnabled
+	dst.Spec.StatusBadgeRootUrl = src.Spec.StatusBadgeRootUrl
 	dst.Spec.TLS = *ConvertBetaToAlphaTLS(&src.Spec.TLS)
 	dst.Spec.UsersAnonymousEnabled = src.Spec.UsersAnonymousEnabled
 	dst.Spec.Version = src.Spec.Version

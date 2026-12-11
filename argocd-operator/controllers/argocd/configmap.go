@@ -457,6 +457,9 @@ func (r *ReconcileArgoCD) reconcileArgoConfigMap(cr *argoproj.ArgoCD) error {
 	cm.Data[common.ArgoCDKeyResourceInclusions] = getResourceInclusions(cr)
 	cm.Data[common.ArgoCDKeyResourceTrackingMethod] = getResourceTrackingMethod(cr)
 	cm.Data[common.ArgoCDKeyStatusBadgeEnabled] = fmt.Sprint(cr.Spec.StatusBadgeEnabled)
+	if cr.Spec.StatusBadgeRootUrl != "" {
+		cm.Data[common.ArgoCDKeyStatusBadgeRootUrl] = cr.Spec.StatusBadgeRootUrl
+	}
 
 	serverURI, err := r.getArgoServerURI(cr)
 	if err != nil {

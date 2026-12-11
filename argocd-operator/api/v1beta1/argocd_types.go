@@ -1210,6 +1210,13 @@ type ArgoCDSpec struct {
 	//+operator-sdk:csv:customresourcedefinitions:type=spec,displayName="Status Badge Enabled",xDescriptors={"urn:alm:descriptor:com.tectonic.ui:booleanSwitch","urn:alm:descriptor:com.tectonic.ui:advanced"}
 	StatusBadgeEnabled bool `json:"statusBadgeEnabled,omitempty"`
 
+	// StatusBadgeRootUrl overrides the Argo CD hostname root URL for both the project and the application status badges.
+	// Here is an example of the application status badge for the app `myapp` to see what is replaced.
+	//    <statusbadge.url>api/badge?name=myapp&revision=true
+	// Provide custom URL to override. You must include the trailing forward slash.
+	//+operator-sdk:csv:customresourcedefinitions:type=spec,displayName="Status Badge Root URL",xDescriptors={"urn:alm:descriptor:com.tectonic.ui:text","urn:alm:descriptor:com.tectonic.ui:advanced"}
+	StatusBadgeRootUrl string `json:"statusBadgeRootUrl,omitempty"`
+
 	// TLS defines the TLS options for ArgoCD.
 	TLS ArgoCDTLSSpec `json:"tls,omitempty"`
 
