@@ -16,14 +16,14 @@ import (
 const (
 	ArgoCDGitHubRepoURL = "https://github.com/argoproj/argo-cd"
 
-	// The operator deploys Redis from registry.redhat.io (see ArgoCDDefaultRedisImage in
-	// common/defaults.go) so TLS curve preferences can be configured. Resolve digests
-	// against that image rather than Argo CD's public.ecr.aws redis reference.
+	// Argo CD's install manifests reference images on public.ecr.aws, but the operator
+	// deploys mirrored images from quay.io (see common/defaults.go). Resolve the digest
+	// against the mirror so we never write a public.ecr.aws digest for a quay.io image.
 	// This constant should be consistent with ArgoCDDefaultRedisImage in common/defaults.go.
-	redisMirrorImageURL = "registry.redhat.io/rhel9/redis-7"
+	redisMirrorImageURL = "quay.io/akuity/redis"
 
 	// redisMirrorImageEnvVar optionally overrides redisMirrorImageURL, for example when the
-	// default image is unavailable or an alternative mirror is required.
+	// default mirror has not picked up an upstream redis release yet.
 	redisMirrorImageEnvVar = "REDIS_MIRROR_IMAGE"
 )
 
@@ -226,23 +226,28 @@ func upgradeCommonDefaultsGo(argoCDRepoRoot string, argocdOperatorRoot string) (
 		return nil, nil
 	}
 
-	// Argo CD's install manifests reference redis on public.ecr.aws, but the operator deploys
-	// registry.redhat.io/rhel9/redis-7 (see ArgoCDDefaultRedisImage). Digests are resolved
-	// against that image; the floating "latest" tag is used unless REDIS_MIRROR_IMAGE overrides
-	// the repository.
+	// Argo CD's install manifests reference redis on public.ecr.aws, but the operator deploys the
+	// mirrored image from quay.io (see ArgoCDDefaultRedisImage in common/defaults.go), so resolve
+	// the digest against the mirror.
+	redisTag, err := imageTagFromRef(targetRedisImage)
+	if err != nil {
+		utils.ExitWithError(err)
+		return nil, nil
+	}
+
 	redisMirrorImage := redisMirrorImageURL
 	if override := os.Getenv(redisMirrorImageEnvVar); override != "" {
 		redisMirrorImage = override
 	}
-	redisTag := "latest"
 
 	redisContainerInfo, redisErr := retrieveSHA256DigestUsingSkopeo(redisMirrorImage + ":" + redisTag)
 	if redisErr != nil {
-		// Do not abort the whole dependency update when redis digest resolution fails: keep the
-		// currently pinned redis versions and let everything else update.
+		// The mirror is a project-specific extra, not something Argo CD ships. Do not abort the
+		// whole dependency update when it lags upstream: keep the currently pinned redis digests
+		// (they still point at the previously shipped image) and let everything else update.
 		fmt.Println()
 		fmt.Printf("WARNING: unable to resolve redis digest for %s:%s: %v\n", redisMirrorImage, redisTag, redisErr)
-		fmt.Printf("WARNING: leaving ArgoCDDefaultRedisVersion and ArgoCDDefaultRedisVersionHA unchanged; re-run once the image is reachable, or set %s to an alternative image\n", redisMirrorImageEnvVar)
+		fmt.Printf("WARNING: leaving ArgoCDDefaultRedisVersion and ArgoCDDefaultRedisVersionHA unchanged; re-run once the tag is mirrored, or set %s to an alternative mirror\n", redisMirrorImageEnvVar)
 		fmt.Println()
 	}
 
@@ -775,6 +780,24 @@ func replaceLineInCommonDefaultGo(pathToArgoCDGitRepoRoot string, variableToRepl
 	}
 
 	return nil
+}
+
+// imageTagFromRef returns the tag portion of a container image reference, ignoring any digest.
+// A reference without an explicit tag yields an error rather than an implicit "latest", which
+// would resolve a digest from an unrelated image.
+func imageTagFromRef(ref string) (string, error) {
+	if idx := strings.Index(ref, "@"); idx >= 0 {
+		ref = ref[:idx]
+	}
+
+	// Only treat a ':' after the last '/' as a tag separator, so registry ports are ignored.
+	if idx := strings.LastIndex(ref, ":"); idx > strings.LastIndex(ref, "/") {
+		if tag := ref[idx+1:]; tag != "" {
+			return tag, nil
+		}
+	}
+
+	return "", fmt.Errorf("unable to determine tag from image reference %q: expected an explicit tag", ref)
 }
 
 // retrieveSHA256DigestUsingSkopeo determines the SHA256 digest value for a given container image
