@@ -262,9 +262,9 @@ func TestGetRedisHAProxyConfigRenderedTLSValues(t *testing.T) {
 	}
 }
 
-// TestGetRedisConfRenderedTLSGroups verifies that curve preferences are rendered as tls-groups
-// in the Redis HA configuration when TLS is enabled.
-func TestGetRedisConfRenderedTLSGroups(t *testing.T) {
+// TestGetRedisConfRenderedTLSProfile verifies that cluster TLS profile settings
+// (protocols, ciphers, groups) are rendered in the Redis HA configuration when TLS is enabled.
+func TestGetRedisConfRenderedTLSProfile(t *testing.T) {
 	tests := []struct {
 		name                    string
 		useTLS                  bool
@@ -287,6 +287,45 @@ func TestGetRedisConfRenderedTLSGroups(t *testing.T) {
 			expectedInOutput: []string{
 				"tls-port 6379",
 				"tls-groups X25519MLKEM768:X25519:secp256r1:secp384r1",
+			},
+		},
+		{
+			name:   "TLS with min version and ciphers",
+			useTLS: true,
+			centralTLSConfigProfile: tlsprofile.TLSConfigProfile{
+				MinVersion: configv1.VersionTLS12,
+				Ciphers: []string{
+					"ECDHE-RSA-AES128-GCM-SHA256",
+					"TLS_AES_128_GCM_SHA256",
+				},
+			},
+			expectedInOutput: []string{
+				"tls-port 6379",
+				"tls-protocols TLSv1.2",
+				"tls-ciphers ",
+				"tls-ciphersuites ",
+			},
+			notExpectedInOutput: []string{
+				"tls-groups",
+			},
+		},
+		{
+			name:   "TLS 1.3 only emits ciphersuites",
+			useTLS: true,
+			centralTLSConfigProfile: tlsprofile.TLSConfigProfile{
+				MinVersion: configv1.VersionTLS13,
+				Ciphers: []string{
+					"TLS_AES_128_GCM_SHA256",
+				},
+			},
+			expectedInOutput: []string{
+				"tls-port 6379",
+				"tls-protocols TLSv1.3",
+				"tls-ciphersuites TLS_AES_128_GCM_SHA256",
+			},
+			notExpectedInOutput: []string{
+				"tls-ciphers ",
+				"tls-groups",
 			},
 		},
 		{
@@ -328,22 +367,27 @@ func TestGetRedisConfRenderedTLSGroups(t *testing.T) {
 			},
 		},
 		{
-			name:   "TLS without curve preferences omits tls-groups",
+			name:   "TLS with only min version omits ciphers and groups",
 			useTLS: true,
 			centralTLSConfigProfile: tlsprofile.TLSConfigProfile{
 				MinVersion: configv1.VersionTLS12,
 			},
 			expectedInOutput: []string{
 				"tls-port 6379",
+				"tls-protocols TLSv1.2",
 			},
 			notExpectedInOutput: []string{
+				"tls-ciphers",
+				"tls-ciphersuites",
 				"tls-groups",
 			},
 		},
 		{
-			name:   "TLS disabled omits tls-groups",
+			name:   "TLS disabled omits profile TLS settings",
 			useTLS: false,
 			centralTLSConfigProfile: tlsprofile.TLSConfigProfile{
+				MinVersion: configv1.VersionTLS12,
+				Ciphers:    []string{"TLS_AES_128_GCM_SHA256"},
 				CurvePreferences: []configv1.TLSGroup{
 					configv1.TLSGroupX25519MLKEM768,
 				},
@@ -352,6 +396,8 @@ func TestGetRedisConfRenderedTLSGroups(t *testing.T) {
 				"port 6379",
 			},
 			notExpectedInOutput: []string{
+				"tls-protocols",
+				"tls-ciphers",
 				"tls-groups",
 				"tls-port",
 			},
@@ -383,6 +429,12 @@ func TestGetRedisConfRenderedTLSGroups(t *testing.T) {
 				assert.Equal(t, expectedGroups, capturedVars["TLSGroups"])
 			} else {
 				assert.Empty(t, capturedVars["TLSGroups"])
+			}
+			expectedProtocol := RedisTLSProtocolVersionString(tt.centralTLSConfigProfile.MinVersion)
+			if tt.useTLS && expectedProtocol != "" {
+				assert.Equal(t, expectedProtocol, capturedVars["TLSProtocols"])
+			} else {
+				assert.Empty(t, capturedVars["TLSProtocols"])
 			}
 		})
 	}
