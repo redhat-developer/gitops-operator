@@ -107,6 +107,29 @@ data:
   ca.crt: <base64-encoded-ca-cert>
 ```
 
+### Custom CA trust for SCM and Git connections
+
+To let the Promoter's controller connect to SCM providers or Git hosts that use certificates issued by a private CA, set `.spec.promoter.systemCATrust`. It accepts the same fields as [`.spec.repo.systemCATrust`](../reference/argocd.md#repo-server-tls-trust-configuration):
+
+```yaml
+apiVersion: argoproj.io/v1beta1
+kind: ArgoCD
+metadata:
+  name: example-promoter-ca-trust
+  namespace: some-ns
+spec:
+  promoter:
+    enabled: true
+    systemCATrust:
+      secrets:
+        - name: my-ca-secret
+          items:
+            - key: ca.crt
+              path: my-ca.crt
+```
+
+The certificates are injected the same way as for the repo server: they are merged with those from the image (unless `dropImageCertificates` is set to true), and the controller is rolled out again when a referenced certificate changes.
+
 ### Argo CD UI Extension
 
 The GitOps Promoter has an Argo CD UI Extension that allows for information on Promoter resources that are deployed by Argo CD applications to be visible in the UI.

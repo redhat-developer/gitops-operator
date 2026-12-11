@@ -33,6 +33,7 @@ import (
 	configv1 "github.com/openshift/api/config/v1"
 
 	argoproj "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/common"
 	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
 	tlsProfile "github.com/redhat-developer/gitops-operator/argocd-operator/pkg/tlsprofile"
 )
@@ -439,7 +440,7 @@ func TestReconcilePromoterControllerDeployment_PromoterDisabled(t *testing.T) {
 	sch := makeTestReconcilerScheme()
 	client := makeTestReconcilerClient(sch, resObjs)
 
-	deployment, err := ReconcilePromoterControllerDeployment(client, testCompName, sa, cr, sch, tlsProfile.TLSConfigProfile{})
+	deployment, err := ReconcilePromoterControllerDeployment(client, testCompName, sa, cr, sch, tlsProfile.TLSConfigProfile{}, nil)
 	assert.NoError(t, err)
 	assert.NotNil(t, deployment)
 
@@ -463,7 +464,7 @@ func TestReconcilePromoterControllerDeployment_PromoterEnabled(t *testing.T) {
 	sch := makeTestReconcilerScheme()
 	client := makeTestReconcilerClient(sch, resObjs)
 
-	deployment, err := ReconcilePromoterControllerDeployment(client, testCompName, sa, cr, sch, tlsProfile.TLSConfigProfile{})
+	deployment, err := ReconcilePromoterControllerDeployment(client, testCompName, sa, cr, sch, tlsProfile.TLSConfigProfile{}, nil)
 	assert.NoError(t, err)
 	assert.NotNil(t, deployment)
 
@@ -489,6 +490,40 @@ func TestReconcilePromoterControllerDeployment_PromoterEnabled(t *testing.T) {
 	assert.Contains(t, retrievedDeployment.Spec.Template.Spec.Containers[0].Args, "--apiserver-cert-rotation")
 }
 
+func TestReconcilePromoterControllerDeployment_SystemCATrust(t *testing.T) {
+	cr := makeTestArgoCD(withPromoterEnabled(true))
+	sa := makeExistingServiceAccount(cr)
+	sch := makeTestReconcilerScheme()
+	cl := makeTestReconcilerClient(sch, []client.Object{cr})
+	injector := func(checksum string) func(*corev1.PodTemplateSpec) {
+		return func(template *corev1.PodTemplateSpec) {
+			template.Annotations = map[string]string{common.ArgoCDCATrustChecksum: checksum}
+			template.Spec.InitContainers = append(template.Spec.InitContainers, corev1.Container{Name: "update-ca-certificates"})
+			template.Spec.Volumes = append(template.Spec.Volumes, corev1.Volume{Name: "ca-trust"})
+			template.Spec.Containers[0].VolumeMounts = append(template.Spec.Containers[0].VolumeMounts, corev1.VolumeMount{Name: "ca-trust", MountPath: "/etc/ssl/certs/"})
+		}
+	}
+
+	deployment, err := ReconcilePromoterControllerDeployment(cl, testCompName, sa, cr, sch, tlsProfile.TLSConfigProfile{}, injector("sum1"))
+	assert.NoError(t, err)
+	assert.Equal(t, "sum1", deployment.Spec.Template.Annotations[common.ArgoCDCATrustChecksum])
+	assert.Len(t, deployment.Spec.Template.Spec.InitContainers, 1)
+	assert.Len(t, deployment.Spec.Template.Spec.Volumes, 2)
+	assert.Len(t, deployment.Spec.Template.Spec.Containers[0].VolumeMounts, 2)
+
+	// A changed CA source triggers a rollout, removing the trust config reverts the Deployment
+	deployment, err = ReconcilePromoterControllerDeployment(cl, testCompName, sa, cr, sch, tlsProfile.TLSConfigProfile{}, injector("sum2"))
+	assert.NoError(t, err)
+	assert.Equal(t, "sum2", deployment.Spec.Template.Annotations[common.ArgoCDCATrustChecksum])
+
+	deployment, err = ReconcilePromoterControllerDeployment(cl, testCompName, sa, cr, sch, tlsProfile.TLSConfigProfile{}, nil)
+	assert.NoError(t, err)
+	assert.NotContains(t, deployment.Spec.Template.Annotations, common.ArgoCDCATrustChecksum)
+	assert.Empty(t, deployment.Spec.Template.Spec.InitContainers)
+	assert.Equal(t, buildControllerVolumes(), deployment.Spec.Template.Spec.Volumes)
+	assert.Equal(t, buildControllerVolumeMounts(), deployment.Spec.Template.Spec.Containers[0].VolumeMounts)
+}
+
 func TestReconcilePromoterControllerDeployment_WithTLSProfile(t *testing.T) {
 	cr := makeTestArgoCD(withPromoterEnabled(true))
 	sa := makeExistingServiceAccount(cr)
@@ -509,7 +544,7 @@ func TestReconcilePromoterControllerDeployment_WithTLSProfile(t *testing.T) {
 		},
 	}
 
-	deployment, err := ReconcilePromoterControllerDeployment(client, testCompName, sa, cr, sch, centralTLS)
+	deployment, err := ReconcilePromoterControllerDeployment(client, testCompName, sa, cr, sch, centralTLS, nil)
 	assert.NoError(t, err)
 	assert.NotNil(t, deployment)
 

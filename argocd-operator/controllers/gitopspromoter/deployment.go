@@ -64,6 +64,8 @@ type deploymentConfig struct {
 	startupProbe    *corev1.Probe
 	volumes         []corev1.Volume
 	volumeMounts    []corev1.VolumeMount
+	initContainers  []corev1.Container
+	annotations     map[string]string
 }
 
 // createControllerConfig creates the deploymentConfig that is to be used with the Controller
@@ -101,8 +103,17 @@ func createAPIServerConfig(cr *argoproj.ArgoCD) deploymentConfig {
 
 // ReconcilePromoterControllerDeployment reconciles the Promoter's Controller Deployment
 // Calls the generic ReconcilePromoterDeployment function with the settings for the Controller
-func ReconcilePromoterControllerDeployment(client client.Client, compName string, sa *corev1.ServiceAccount, cr *argoproj.ArgoCD, scheme *runtime.Scheme, centralTLSProfile tlsProfile.TLSConfigProfile) (*appsv1.Deployment, error) {
+// If injectCATrust is set, it is used to add the system CA trust to the Controller's pod template
+func ReconcilePromoterControllerDeployment(client client.Client, compName string, sa *corev1.ServiceAccount, cr *argoproj.ArgoCD, scheme *runtime.Scheme, centralTLSProfile tlsProfile.TLSConfigProfile, injectCATrust func(*corev1.PodTemplateSpec)) (*appsv1.Deployment, error) {
 	cfg := createControllerConfig(cr, centralTLSProfile)
+	if injectCATrust != nil {
+		template := buildDeploymentSpec(compName, sa, cr, cfg).Template
+		injectCATrust(&template)
+		cfg.annotations = template.Annotations
+		cfg.initContainers = template.Spec.InitContainers
+		cfg.volumes = template.Spec.Volumes
+		cfg.volumeMounts = template.Spec.Containers[0].VolumeMounts
+	}
 	deployment, err := ReconcilePromoterDeployment(client, compName, sa, cr, scheme, cfg, true)
 	if err != nil {
 		return nil, err
@@ -184,6 +195,25 @@ func ReconcilePromoterDeployment(client client.Client, compName string, sa *core
 		desiredEnv := sliceEmptyToNil(cr.Spec.Promoter.Env)
 		if !reflect.DeepEqual(actualEnv, desiredEnv) {
 			deployment.Spec.Template.Spec.Containers[0].Env = cr.Spec.Promoter.Env
+			changed = true
+		}
+
+		actualInitContainers := sliceEmptyToNil(deployment.Spec.Template.Spec.InitContainers)
+		desiredInitContainers := sliceEmptyToNil(cfg.initContainers)
+		if !reflect.DeepEqual(actualInitContainers, desiredInitContainers) {
+			deployment.Spec.Template.Spec.InitContainers = cfg.initContainers
+			changed = true
+		}
+
+		if deployment.Spec.Template.Annotations[common.ArgoCDCATrustChecksum] != cfg.annotations[common.ArgoCDCATrustChecksum] {
+			if deployment.Spec.Template.Annotations == nil {
+				deployment.Spec.Template.Annotations = map[string]string{}
+			}
+			if checksum, ok := cfg.annotations[common.ArgoCDCATrustChecksum]; ok {
+				deployment.Spec.Template.Annotations[common.ArgoCDCATrustChecksum] = checksum
+			} else {
+				delete(deployment.Spec.Template.Annotations, common.ArgoCDCATrustChecksum)
+			}
 			changed = true
 		}
 
@@ -287,7 +317,8 @@ func buildDeploymentSpec(compName string, sa *corev1.ServiceAccount, cr *argopro
 		Selector: buildSelector(compName, cr),
 		Template: corev1.PodTemplateSpec{
 			ObjectMeta: metav1.ObjectMeta{
-				Labels: buildLabelsForPromoterResources(compName, cr),
+				Labels:      buildLabelsForPromoterResources(compName, cr),
+				Annotations: cfg.annotations,
 			},
 			Spec: corev1.PodSpec{
 				AutomountServiceAccountToken: new(true),
@@ -308,6 +339,7 @@ func buildDeploymentSpec(compName string, sa *corev1.ServiceAccount, cr *argopro
 						VolumeMounts:    cfg.volumeMounts,
 					},
 				},
+				InitContainers:                cfg.initContainers,
 				ServiceAccountName:            sa.Name,
 				TerminationGracePeriodSeconds: ptr.To(int64(10)),
 				Volumes:                       cfg.volumes,

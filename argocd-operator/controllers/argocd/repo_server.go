@@ -528,6 +528,15 @@ func (r *ReconcileArgoCD) reconcileRepoDeployment(cr *argocdoperatorv1beta1.Argo
 }
 
 // injectCATrustToContainers Creates the init container and volumes to trust CAs specified by `spec.repo.systemCATrust`.
+func (r *ReconcileArgoCD) injectCATrustToContainers(cr *argocdoperatorv1beta1.ArgoCD, deploy *appsv1.Deployment) {
+	if cr.Spec.Repo.SystemCATrust == nil {
+		return
+	}
+	r.injectCATrust(cr.Namespace, cr.Spec.Repo.SystemCATrust, &deploy.Spec.Template, "repo-server")
+}
+
+// injectCATrust Creates the init container and volumes to trust CAs specified by caTrust in the pod template.
+// The image, pull policy and resources of the first container are used for the init container.
 //
 // Take CAs from the `argocd-ca-trust-source` volume and mix it with the distro CAs into `argocd-ca-trust-target` volumes.
 // Several ubuntu-specific problems exist:
@@ -543,26 +552,22 @@ func (r *ReconcileArgoCD) reconcileRepoDeployment(cr *argocdoperatorv1beta1.Argo
 //
 // The production container is then mounted with `/etc/ssl/certs/` (`argocd-ca-trust-target`) and
 // `/usr/local/share/ca-certificates/` (`argocd-ca-trust-source`) providing read-only CAs needed.
-func (r *ReconcileArgoCD) injectCATrustToContainers(cr *argocdoperatorv1beta1.ArgoCD, deploy *appsv1.Deployment) {
-	if cr.Spec.Repo.SystemCATrust == nil {
-		return
-	}
-
-	sources, sourceNames, sourcesChecksum := r.caTrustVolumes(cr)
+func (r *ReconcileArgoCD) injectCATrust(namespace string, caTrust *argocdoperatorv1beta1.ArgoCDSystemCATrustSpec, template *corev1.PodTemplateSpec, component string) {
+	sources, sourceNames, sourcesChecksum := r.caTrustVolumes(namespace, caTrust)
 
 	// Update pod checksum so eventual update to sources causes deployment rollout
-	if deploy.Spec.Template.Annotations == nil {
-		deploy.Spec.Template.Annotations = make(map[string]string)
+	if template.Annotations == nil {
+		template.Annotations = make(map[string]string)
 	}
-	if old, ok := deploy.Spec.Template.Annotations[common.ArgoCDCATrustChecksum]; ok && old != sourcesChecksum {
-		log.Info("repo-server " + common.ArgoCDCATrustChecksum + " changed")
+	if old, ok := template.Annotations[common.ArgoCDCATrustChecksum]; ok && old != sourcesChecksum {
+		log.Info(component + " " + common.ArgoCDCATrustChecksum + " changed")
 	}
-	deploy.Spec.Template.Annotations[common.ArgoCDCATrustChecksum] = sourcesChecksum
+	template.Annotations[common.ArgoCDCATrustChecksum] = sourcesChecksum
 
 	volumeSource := "argocd-ca-trust-source"
 	volumeTarget := "argocd-ca-trust-target"
 
-	repoServerVolumes := []corev1.Volume{
+	caTrustPodVolumes := []corev1.Volume{
 		{
 			Name: volumeSource,
 			VolumeSource: corev1.VolumeSource{
@@ -581,17 +586,17 @@ func (r *ReconcileArgoCD) injectCATrustToContainers(cr *argocdoperatorv1beta1.Ar
 
 	// The `/tmp` volume can be user-provided, so the actual mount name must be looked up
 	volumeTmp := ""
-	for _, vm := range deploy.Spec.Template.Spec.Containers[0].VolumeMounts {
+	for _, vm := range template.Spec.Containers[0].VolumeMounts {
 		if vm.MountPath == "/tmp" {
 			volumeTmp = vm.Name
 			break
 		}
 	}
 
-	repoServerImage := getRepoServerContainerImage(cr)
-	deploy.Spec.Template.Spec.InitContainers = append(
-		deploy.Spec.Template.Spec.InitContainers,
-		caTrustInitContainer(cr, repoServerImage, volumeSource, volumeTarget, volumeTmp),
+	image := template.Spec.Containers[0].Image
+	template.Spec.InitContainers = append(
+		template.Spec.InitContainers,
+		caTrustInitContainer(caTrust.DropImageCertificates, template.Spec.Containers[0], volumeSource, volumeTarget, volumeTmp),
 	)
 
 	prodVolumeMounts := func() []corev1.VolumeMount {
@@ -603,11 +608,11 @@ func (r *ReconcileArgoCD) injectCATrustToContainers(cr *argocdoperatorv1beta1.Ar
 
 	// Inject to prod container and sidecars (plugins)
 	var containerNames []string
-	for i, container := range deploy.Spec.Template.Spec.Containers {
+	for i, container := range template.Spec.Containers {
 		// This can only work with ubuntu or compatible, so do not inject to potentially incompatible containers
-		if container.Image == repoServerImage {
+		if container.Image == image {
 			// Accessing by index because the container is a copy of the original struct
-			deploy.Spec.Template.Spec.Containers[i].VolumeMounts = append(deploy.Spec.Template.Spec.Containers[i].VolumeMounts, prodVolumeMounts()...)
+			template.Spec.Containers[i].VolumeMounts = append(template.Spec.Containers[i].VolumeMounts, prodVolumeMounts()...)
 			containerNames = append(containerNames, container.Name)
 		}
 	}
@@ -618,10 +623,10 @@ func (r *ReconcileArgoCD) injectCATrustToContainers(cr *argocdoperatorv1beta1.Ar
 		strings.Join(containerNames, ", "),
 	))
 
-	deploy.Spec.Template.Spec.Volumes = append(deploy.Spec.Template.Spec.Volumes, repoServerVolumes...)
+	template.Spec.Volumes = append(template.Spec.Volumes, caTrustPodVolumes...)
 }
 
-func (r *ReconcileArgoCD) caTrustVolumes(cr *argocdoperatorv1beta1.ArgoCD) (sources []corev1.VolumeProjection, sourceNames []string, checksum string) {
+func (r *ReconcileArgoCD) caTrustVolumes(namespace string, caTrust *argocdoperatorv1beta1.ArgoCDSystemCATrustSpec) (sources []corev1.VolumeProjection, sourceNames []string, checksum string) {
 	// The projected file needs to have the `.crt` suffix for the update-ca-certificates to work correctly. Add it if not present.
 	ensureValidPath := func(path string) string {
 		if strings.HasSuffix(path, ".crt") {
@@ -644,14 +649,14 @@ func (r *ReconcileArgoCD) caTrustVolumes(cr *argocdoperatorv1beta1.ArgoCD) (sour
 
 	// Relevant bundles cannot be queried independently and need to be looked up through `isRelevantCtb`, so pulled as a list ahead of time
 	bundles := certificatesv1beta1.ClusterTrustBundleList{}
-	if len(cr.Spec.Repo.SystemCATrust.ClusterTrustBundles) > 0 {
+	if len(caTrust.ClusterTrustBundles) > 0 {
 		err := r.List(context.TODO(), &bundles)
 		if err != nil {
 			log.Error(err, "failed querying ClusterTrustBundles for System CA Trust checksum")
 		}
 	}
 
-	for i, bundleProjection := range cr.Spec.Repo.SystemCATrust.ClusterTrustBundles {
+	for i, bundleProjection := range caTrust.ClusterTrustBundles {
 		bundleProjection = *bundleProjection.DeepCopy()
 		// Using .Path, because .Name might not be specified
 		trackSource("ClusterTrustBundle", bundleProjection.Path, bundleProjection.Optional)
@@ -664,7 +669,7 @@ func (r *ReconcileArgoCD) caTrustVolumes(cr *argocdoperatorv1beta1.ArgoCD) (sour
 			objectChecksum.writeObject(&bundle)
 		}
 	}
-	for i, secretProjection := range cr.Spec.Repo.SystemCATrust.Secrets {
+	for i, secretProjection := range caTrust.Secrets {
 		secretProjection = *secretProjection.DeepCopy()
 		trackSource("Secret", secretProjection.Name, secretProjection.Optional)
 
@@ -675,13 +680,13 @@ func (r *ReconcileArgoCD) caTrustVolumes(cr *argocdoperatorv1beta1.ArgoCD) (sour
 
 		objectChecksum.sprintf("secret:%d:%s", i, secretProjection.Name)
 		var secret corev1.Secret
-		err := r.Get(context.TODO(), types.NamespacedName{Namespace: cr.Namespace, Name: secretProjection.Name}, &secret)
+		err := r.Get(context.TODO(), types.NamespacedName{Namespace: namespace, Name: secretProjection.Name}, &secret)
 		if err != nil && !errors.IsNotFound(err) {
-			log.Error(err, "failed querying Secret for System CA Trust checksum", "name", secretProjection.Name, "namespace", cr.Namespace)
+			log.Error(err, "failed querying Secret for System CA Trust checksum", "name", secretProjection.Name, "namespace", namespace)
 		}
 		objectChecksum.writeObject(&secret)
 	}
-	for i, cmProjection := range cr.Spec.Repo.SystemCATrust.ConfigMaps {
+	for i, cmProjection := range caTrust.ConfigMaps {
 		cmProjection = *cmProjection.DeepCopy()
 		trackSource("ConfigMap", cmProjection.Name, cmProjection.Optional)
 
@@ -692,9 +697,9 @@ func (r *ReconcileArgoCD) caTrustVolumes(cr *argocdoperatorv1beta1.ArgoCD) (sour
 
 		objectChecksum.sprintf("cm:%d:%s", i, cmProjection.Name)
 		var cm corev1.ConfigMap
-		err := r.Get(context.TODO(), types.NamespacedName{Namespace: cr.Namespace, Name: cmProjection.Name}, &cm)
+		err := r.Get(context.TODO(), types.NamespacedName{Namespace: namespace, Name: cmProjection.Name}, &cm)
 		if err != nil && !errors.IsNotFound(err) {
-			log.Error(err, "failed querying ConfigMap for System CA Trust checksum", "name", cmProjection.Name, "namespace", cr.Namespace)
+			log.Error(err, "failed querying ConfigMap for System CA Trust checksum", "name", cmProjection.Name, "namespace", namespace)
 		}
 		objectChecksum.writeObject(&cm)
 	}
@@ -702,17 +707,17 @@ func (r *ReconcileArgoCD) caTrustVolumes(cr *argocdoperatorv1beta1.ArgoCD) (sour
 	return sources, sourceNames, objectChecksum.hexSum()
 }
 
-func caTrustInitContainer(cr *argocdoperatorv1beta1.ArgoCD, argoImage string, volumeSource string, volumeTarget string, tmpVolume string) corev1.Container {
+func caTrustInitContainer(dropImageCertificates bool, mainContainer corev1.Container, volumeSource string, volumeTarget string, tmpVolume string) corev1.Container {
 	// This is where the image keeps its vendored CAs, look elsewhere if DropImageCertificates
 	imageCertPath := "/usr/share/ca-certificates"
-	if cr.Spec.Repo.SystemCATrust.DropImageCertificates {
+	if dropImageCertificates {
 		imageCertPath = "/systemCATrust.dropImageCertificates"
 	}
 
 	return corev1.Container{
 		Name:            "update-ca-certificates",
-		Image:           argoImage,
-		ImagePullPolicy: argoutil.GetImagePullPolicy(cr.Spec.ImagePullPolicy),
+		Image:           mainContainer.Image,
+		ImagePullPolicy: mainContainer.ImagePullPolicy,
 		Env: proxyEnvVars(corev1.EnvVar{
 			Name:  "IMAGE_CERT_PATH",
 			Value: imageCertPath,
@@ -748,7 +753,7 @@ func caTrustInitContainer(cr *argocdoperatorv1beta1.ArgoCD, argoImage string, vo
 				MountPath: "/tmp",
 			},
 		},
-		Resources:       getArgoRepoResources(cr),
+		Resources:       mainContainer.Resources,
 		SecurityContext: argoutil.DefaultSecurityContext(),
 	}
 }
@@ -965,13 +970,19 @@ func (r *ReconcileArgoCD) systemCATrustMapper(ctx context.Context, o client.Obje
 	}
 
 	for _, argocd := range argoCDs.Items {
-		if argocd.Spec.Repo.SystemCATrust == nil {
-			continue
+		caTrust := argocdoperatorv1beta1.ArgoCDSystemCATrustSpec{}
+		if argocd.Spec.Repo.SystemCATrust != nil {
+			caTrust = *argocd.Spec.Repo.SystemCATrust.DeepCopy()
+		}
+		if argocd.Spec.Promoter != nil && argocd.Spec.Promoter.SystemCATrust != nil {
+			caTrust.Secrets = append(caTrust.Secrets, argocd.Spec.Promoter.SystemCATrust.Secrets...)
+			caTrust.ConfigMaps = append(caTrust.ConfigMaps, argocd.Spec.Promoter.SystemCATrust.ConfigMaps...)
+			caTrust.ClusterTrustBundles = append(caTrust.ClusterTrustBundles, argocd.Spec.Promoter.SystemCATrust.ClusterTrustBundles...)
 		}
 
 		switch obj := o.(type) {
 		case *corev1.Secret:
-			for _, trustSource := range argocd.Spec.Repo.SystemCATrust.Secrets {
+			for _, trustSource := range caTrust.Secrets {
 				if trustSource.Name == obj.Name {
 					toReconcile = append(toReconcile, reconcile.Request{
 						NamespacedName: types.NamespacedName{
@@ -983,7 +994,7 @@ func (r *ReconcileArgoCD) systemCATrustMapper(ctx context.Context, o client.Obje
 				}
 			}
 		case *corev1.ConfigMap:
-			for _, trustSource := range argocd.Spec.Repo.SystemCATrust.ConfigMaps {
+			for _, trustSource := range caTrust.ConfigMaps {
 				if trustSource.Name == obj.Name {
 					toReconcile = append(toReconcile, reconcile.Request{
 						NamespacedName: types.NamespacedName{
@@ -995,7 +1006,7 @@ func (r *ReconcileArgoCD) systemCATrustMapper(ctx context.Context, o client.Obje
 				}
 			}
 		case *certificatesv1beta1.ClusterTrustBundle:
-			for _, trustSource := range argocd.Spec.Repo.SystemCATrust.ClusterTrustBundles {
+			for _, trustSource := range caTrust.ClusterTrustBundles {
 				if isRelevantCtb(trustSource, obj) {
 					toReconcile = append(toReconcile, reconcile.Request{
 						NamespacedName: types.NamespacedName{
