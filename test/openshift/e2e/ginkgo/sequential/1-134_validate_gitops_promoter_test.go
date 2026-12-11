@@ -80,7 +80,6 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 		)
 
 		BeforeEach(func() {
-
 			fixture.EnsureSequentialCleanSlate()
 
 			if !fixture.EnvLocalRun() {
@@ -418,7 +417,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			if fixture.EnvCI() || fixture.EnvLocalRun() || fixture.EnvNonOLM() {
 				Expect(initContainer.Image).To(Equal(common.ArgoCDExtensionInstallerImage))
 				Expect(initContainer.Env).To(Equal([]corev1.EnvVar{
-					{Name: "EXTENSION_URL", Value: common.GitopsPromoterExtensionURL},
+					{Name: "EXTENSION_URL", Value: common.GitOpsPromoterExtensionURL},
 				}))
 			} else {
 				Expect(initContainer.Image).To(HavePrefix("registry.redhat.io/openshift-gitops-1/argocd-promoter-extension-rhel9"))

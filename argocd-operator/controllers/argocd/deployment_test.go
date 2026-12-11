@@ -3738,7 +3738,7 @@ func Test_getPromoterInitContainer(t *testing.T) {
 			wantEnv: []corev1.EnvVar{
 				{
 					Name:  "EXTENSION_URL",
-					Value: common.GitopsPromoterExtensionURL,
+					Value: common.GitOpsPromoterExtensionURL,
 				},
 			},
 		},

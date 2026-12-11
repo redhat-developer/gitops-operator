@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -45,7 +44,7 @@ func main() {
 	gitopsOperatorRoot := filepath.Dir(argocdOperatorRoot)
 
 	// Version variable is in the form of 'v3.1.1', note the 'v' prefix
-	targetArgoCDVersion := readTargetVersionFromMakefile(gitopsOperatorRoot)
+	targetArgoCDVersion := utils.ReadTargetVersionFromMakefile(gitopsOperatorRoot, "ARGO_CD_TARGET_VERSION")
 
 	fmt.Println()
 	fmt.Println("Target Argo CD version from Makefile is", targetArgoCDVersion)
@@ -92,44 +91,7 @@ func main() {
 	fmt.Println()
 }
 
-func readTargetVersionFromMakefile(operatorRoot string) string {
-	// Target version in Makefile looks like this:
-	// ARGO_CD_TARGET_VERSION ?= 3.1.1
-
-	fileToRead := filepath.Join(operatorRoot, "Makefile")
-
-	bytes, err := os.ReadFile(fileToRead) // #nosec G304 -- File is read with a trusted source
-	if err != nil {
-		utils.ExitWithError(fmt.Errorf("unable to read %s: %v", fileToRead, err))
-		return ""
-	}
-
-	matches := utils.GrepForString(string(bytes), "ARGO_CD_TARGET_VERSION ?= ")
-
-	if len(matches) != 1 {
-		utils.ExitWithError(fmt.Errorf("unexpected number of matches for ARGO_CD_TARGET_VERSION: %v", matches))
-		return ""
-	}
-
-	line := matches[0]
-
-	if strings.Contains(line, "#") {
-		utils.ExitWithError(fmt.Errorf("version line should not contain any comments"))
-		return ""
-	}
-
-	setIndex := strings.Index(line, "?=")
-
-	res := strings.TrimSpace(line[setIndex+2:])
-
-	if !strings.HasPrefix(res, "v") {
-		res = "v" + res
-	}
-
-	return res
-}
-
-func replaceDexImageReferenceInDexTest(argocdOperatorRoot string, dexContainerImage *processedContainerImage) {
+func replaceDexImageReferenceInDexTest(argocdOperatorRoot string, dexContainerImage *utils.ProcessedContainerImage) {
 	fileToUpdate := filepath.Join(argocdOperatorRoot, "controllers", "argocd", "dex_test.go")
 
 	lines := utils.GetFileContentsAsLines(fileToUpdate)
@@ -147,7 +109,7 @@ func replaceDexImageReferenceInDexTest(argocdOperatorRoot string, dexContainerIm
 			strings.HasPrefix(lines[idx+1], "						Image: \"ghcr.io/dexidp/dex@sha256:") {
 
 			newContent += lines[idx] + "\n" // No modification of first line required
-			newContent += "						Image: \"ghcr.io/dexidp/dex@" + dexContainerImage.sha256Digest + "\", // (" + dexContainerImage.version + ") NOTE: this value is modified by dependency update script\n"
+			newContent += "						Image: \"ghcr.io/dexidp/dex@" + dexContainerImage.SHA256Digest + "\", // (" + dexContainerImage.Version + ") NOTE: this value is modified by dependency update script\n"
 
 			idx++ // Skip to the line after these 2
 			match = true
@@ -170,7 +132,7 @@ func replaceDexImageReferenceInDexTest(argocdOperatorRoot string, dexContainerIm
 }
 
 // upgrade common/defaults.go
-func upgradeCommonDefaultsGo(argoCDRepoRoot string, argocdOperatorRoot string) (*processedContainerImage, *processedContainerImage) {
+func upgradeCommonDefaultsGo(argoCDRepoRoot string, argocdOperatorRoot string) (*utils.ProcessedContainerImage, *utils.ProcessedContainerImage) {
 	// Parse install YAML
 	fileToParse := filepath.Join(argoCDRepoRoot, "manifests/ha/install.yaml")
 
@@ -214,13 +176,13 @@ func upgradeCommonDefaultsGo(argoCDRepoRoot string, argocdOperatorRoot string) (
 	fmt.Println("-", targetDexImage)
 	fmt.Println("-", targetRedisImage)
 
-	dexContainerInfo, err := retrieveSHA256DigestUsingSkopeo(targetDexImage)
+	dexContainerInfo, err := utils.RetrieveSHA256DigestUsingSkopeo(targetDexImage)
 	if err != nil {
 		utils.ExitWithError(fmt.Errorf("unable to resolve dex image digest: %v", err))
 		return nil, nil
 	}
 
-	argoCDContainerInfo, err := retrieveSHA256DigestUsingSkopeo(targetArgoCDImage)
+	argoCDContainerInfo, err := utils.RetrieveSHA256DigestUsingSkopeo(targetArgoCDImage)
 	if err != nil {
 		utils.ExitWithError(fmt.Errorf("unable to resolve Argo CD image digest: %v", err))
 		return nil, nil
@@ -240,7 +202,7 @@ func upgradeCommonDefaultsGo(argoCDRepoRoot string, argocdOperatorRoot string) (
 		redisMirrorImage = override
 	}
 
-	redisContainerInfo, redisErr := retrieveSHA256DigestUsingSkopeo(redisMirrorImage + ":" + redisTag)
+	redisContainerInfo, redisErr := utils.RetrieveSHA256DigestUsingSkopeo(redisMirrorImage + ":" + redisTag)
 	if redisErr != nil {
 		// The mirror is a project-specific extra, not something Argo CD ships. Do not abort the
 		// whole dependency update when it lags upstream: keep the currently pinned redis digests
@@ -750,7 +712,7 @@ func syncK8sReplaceVersionsFromArgoCD(destGoMod string, argoCDGoMod string) {
 //     ArgoCDDefaultArgoVersion = "sha256:dc4e00548b9e9fe31b6b2dca99b2278390faabd3610a04f4707dfddf66b5e90d" // v3.1.0-rc2
 //   - To:
 //     ArgoCDDefaultArgoVersion = "sha256:a36ab0c0860c77159c16e04c7e786e7a282f04889ba9318052f0b8897d6d2040" // v3.1.1
-func replaceLineInCommonDefaultGo(pathToArgoCDGitRepoRoot string, variableToReplace string, toReplace processedContainerImage) error {
+func replaceLineInCommonDefaultGo(pathToArgoCDGitRepoRoot string, variableToReplace string, toReplace utils.ProcessedContainerImage) error {
 	path := filepath.Join(pathToArgoCDGitRepoRoot, "common/defaults.go")
 
 	lines := utils.GetFileContentsAsLines(path)
@@ -762,7 +724,7 @@ func replaceLineInCommonDefaultGo(pathToArgoCDGitRepoRoot string, variableToRepl
 		if strings.Contains(line, "\t"+variableToReplace+" ") {
 			match = true
 
-			res += "\t" + variableToReplace + " = \"" + toReplace.sha256Digest + "\" // " + toReplace.version + "\n"
+			res += "\t" + variableToReplace + " = \"" + toReplace.SHA256Digest + "\" // " + toReplace.Version + "\n"
 
 		} else {
 			res += line + "\n"
@@ -798,50 +760,4 @@ func imageTagFromRef(ref string) (string, error) {
 	}
 
 	return "", fmt.Errorf("unable to determine tag from image reference %q: expected an explicit tag", ref)
-}
-
-// retrieveSHA256DigestUsingSkopeo determines the SHA256 digest value for a given container image
-func retrieveSHA256DigestUsingSkopeo(url string) (*processedContainerImage, error) {
-	stdout, _, err := utils.RunCommandWithWorkDir("", "skopeo", "inspect", "--no-tags", "--override-os", "linux", "--override-arch", "amd64", "docker://"+url)
-	if err != nil {
-		return nil, fmt.Errorf("unexpected skopeo error: %w", err)
-	}
-
-	// Skopeo inspect output looks like this:
-	// 	{
-	//     "Name": "quay.io/argoproj/argocd",
-	//     "Digest": "sha256:a36ab0c0860c77159c16e04c7e786e7a282f04889ba9318052f0b8897d6d2040",
-	//     "RepoTags": [],
-	//     "Created": "2025-08-25T15:56:23.164856076Z",
-	// 	# (...)
-	//     "Architecture": "amd64",
-	//     "Os": "linux",
-	// }
-
-	// Extract Digest value from JSON
-	var jsonMap map[string]any
-	if err := json.Unmarshal([]byte(stdout), &jsonMap); err != nil {
-		return nil, fmt.Errorf("unexpected unmarshal error: %w", err)
-	}
-
-	digestVal, ok := jsonMap["Digest"]
-	if !ok || digestVal == nil {
-		return nil, fmt.Errorf("unable to extract digest val for %s: key missing or nil", url)
-	}
-
-	sha256Digest, ok := digestVal.(string)
-	if !ok || sha256Digest == "" {
-		return nil, fmt.Errorf("unable to extract digest val for %s: not a valid string", url)
-	}
-
-	return &processedContainerImage{
-		version:      url[strings.Index(url, ":")+1:],
-		sha256Digest: sha256Digest,
-	}, nil
-}
-
-// processedContainerImage is the return values for processedContainerImage
-type processedContainerImage struct {
-	version      string // version string portion of container image URL, e.g. 'v3.1.1'
-	sha256Digest string // 'sha256:(...)' digest value of container image from skopeo. string includes 'sha256:' prefix
 }
