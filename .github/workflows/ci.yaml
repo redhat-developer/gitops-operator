@@ -1,17 +1,28 @@
 name: CI
+
 on:
-  push:
-    branches:
-    - '*'
   pull_request:
     branches:
-      - '*'
+      - "master"
+      - "v*"
+      - "release-*"
+    paths-ignore:
+      - "**/*.md"
+      - "**/OWNERS"
+  push:
+    branches:
+      - "master"
+      - "v*"
+      - "release-*"
+    paths-ignore:
+      - "**/*.md"
+      - "**/OWNERS"
 
 permissions:
   contents: read
 
 jobs:
-  check-go-modules:
+  go-modules:
     name: "Check for go.mod/go.sum synchronicity"
     runs-on: ubuntu-latest
     steps:
@@ -36,7 +47,7 @@ jobs:
           go mod tidy
           git diff --exit-code -- go.mod go.sum
 
-  check-sdk-codegen:
+  sdk-codegen:
     name: "Check for changes from make bundle"
     runs-on: ubuntu-latest
     steps:
@@ -92,8 +103,8 @@ jobs:
         run: |
           LINT_AUTOFIX=false make lint
 
-  verify_argo_cd_has_updated_dependencies:
-    name: Verify Argo CD has updated dependencies, for the given target version
+  update-dependencies:
+    name: Verify operator has updated dependencies
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -133,3 +144,26 @@ jobs:
           files: cover.out,argocd-operator/cover.out
           flags: unit-tests
           fail_ci_if_error: false
+
+  e2e-sequential:
+    uses: ./.github/workflows/job-kind-e2e.yaml
+    with:
+      test-type: sequential
+
+  e2e-parallel:
+    uses: ./.github/workflows/job-kind-e2e.yaml
+    with:
+      test-type: parallel
+  
+  # Run the expensive E2E tests only after the fast checks have passed
+
+  e2e-openshift-ci:
+    needs:
+      - go-modules
+      - sdk-codegen
+      - gosec
+      - update-dependencies
+      - unit-tests
+    uses: ./.github/workflows/job-openshift-ci.yaml
+    secrets:
+      ACTIONS_KEY: ${{ secrets.ACTIONS_KEY }}
