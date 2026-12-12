@@ -95,13 +95,13 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			if os.Getenv("CI") == "prow" {
 				// when running against openshift-ci
 				expected_dexVersion = "v2.46.0"
-				expected_redisVersion = "8.2.3"
+				expected_redisVersion = "7.2.17"
 				expected_argocdVersion = "v3.6.2"
 
 			} else {
 				// when running against RC/ released version of gitops
 				expected_dexVersion = "v2.46.1"
-				expected_redisVersion = "7.2.16"
+				expected_redisVersion = "7.2.17"
 				expected_argocdVersion = "v3.6.4"
 			}
 

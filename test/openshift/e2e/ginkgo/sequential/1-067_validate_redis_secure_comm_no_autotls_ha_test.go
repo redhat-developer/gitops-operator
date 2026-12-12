@@ -212,6 +212,14 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				"tls-replication yes",
 				"tls-auth-clients no",
 			}
+			if fixture.RunningOnOpenShift() {
+				expectedRedisConfig = append(expectedRedisConfig,
+					"tls-protocols TLSv1.2",
+					"tls-ciphers TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384:TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384:TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256:TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+					"tls-ciphersuites TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384:TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384:TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256:TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+					"tls-groups X25519MLKEM768:X25519:secp256r1:secp384r1",
+				)
+			}
 
 			// redisConfHasExpectedValues extracts the contents of /data/conf/redis.conf and
 			// returns an error if any of the expected values are missing.
@@ -244,6 +252,17 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				`tls-key-file "?/app/config/redis/tls/tls.key"?`,
 				"tls-replication yes",
 				"tls-auth-clients no",
+			}
+			if fixture.RunningOnOpenShift() {
+				// Sentinel rewrites /data/conf/sentinel.conf and may quote values
+				// (e.g. tls-protocols "TLSv1.2"), same as the cert-file lines above.
+				// Patterns are matched with regexp.MatchString; escape '.' in TLSv1.2.
+				expectedSentinelConfig = append(expectedSentinelConfig,
+					`tls-protocols "?TLSv1\.2"?`,
+					`tls-ciphers "?TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384:TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384:TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256:TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256"?`,
+					`tls-ciphersuites "?TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384:TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384:TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256:TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256"?`,
+					`tls-groups "?X25519MLKEM768:X25519:secp256r1:secp384r1"?`,
+				)
 			}
 
 			// sentinelConfHasExpectedValues extracts the contents of /data/conf/sentinel.conf
