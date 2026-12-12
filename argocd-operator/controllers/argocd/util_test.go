@@ -150,7 +150,7 @@ var imageTests = []struct {
 	{
 		name:      "redis default configuration",
 		imageFunc: argoutil.GetRedisContainerImage,
-		want:      argoutil.CombineImageTag(common.ArgoCDDefaultRedisImage, common.ArgoCDDefaultRedisVersion),
+		want:      argoutil.CombineImageTag(common.ArgoCDDefaultValkeyImage, common.ArgoCDDefaultValkeyVersion),
 	},
 	{
 		name:      "redis spec configuration",
@@ -173,8 +173,8 @@ var imageTests = []struct {
 		name:      "redis ha default configuration",
 		imageFunc: argoutil.GetRedisHAContainerImage,
 		want: argoutil.CombineImageTag(
-			common.ArgoCDDefaultRedisImage,
-			common.ArgoCDDefaultRedisVersionHA),
+			common.ArgoCDDefaultValkeyImage,
+			common.ArgoCDDefaultValkeyVersionHA),
 	},
 	{
 		name:      "redis ha spec configuration",

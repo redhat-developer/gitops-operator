@@ -305,7 +305,7 @@ func getPolicyRuleForApplicationController() []rbacv1.PolicyRule {
 // which requires additional args in comparison to stock redis.
 func getArgsForRedhatRedis() []string {
 	return []string{
-		"redis-server",
+		"valkey-server",
 		"--protected-mode",
 		"no",
 	}
@@ -325,7 +325,7 @@ func getCommandForRedhatRedisHaProxy() []string {
 // which requires additional args in comparison to stock redis.
 func getArgsForRedhatHaRedisServer() []string {
 	return []string{
-		"redis-server",
+		"valkey-server",
 		"/data/conf/redis.conf",
 	}
 }
@@ -334,7 +334,7 @@ func getArgsForRedhatHaRedisServer() []string {
 // which requires additional args in comparison to stock redis.
 func getArgsForRedhatHaRedisSentinel() []string {
 	return []string{
-		"redis-sentinel",
+		"valkey-sentinel",
 		"/data/conf/sentinel.conf",
 	}
 }

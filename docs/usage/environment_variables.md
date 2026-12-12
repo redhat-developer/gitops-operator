@@ -42,6 +42,6 @@ The following default value of images could be overridden by setting the environ
 | `ARGOCD_IMAGE`                | [quay.io/argoproj/argocd](https://quay.io/argoproj/argocd)                                     |
 | `ARGOCD_IMAGE_UPDATER_IMAGE`  | [quay.io/argoprojlabs/argocd-image-updater](https://quay.io/argoprojlabs/argocd-image-updater) |
 | `ARGOCD_DEX_IMAGE`            | [ghcr.io/dexidp/dex](https://ghcr.io/dexidp/dex)                                               |
-| `ARGOCD_REDIS_IMAGE`          | redis                                                                                  |
-| `ARGOCD_REDIS_HA_IMAGE`       | redis                                                                                  |
+| `ARGOCD_REDIS_IMAGE`          | valkey                                                                                  |
+| `ARGOCD_REDIS_HA_IMAGE`       | valkey                                                                                  |
 | `ARGOCD_REDIS_HA_PROXY_IMAGE` | haproxy                                                                                |

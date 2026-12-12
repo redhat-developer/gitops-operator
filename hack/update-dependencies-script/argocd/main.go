@@ -16,13 +16,16 @@ import (
 const (
 	ArgoCDGitHubRepoURL = "https://github.com/argoproj/argo-cd"
 
+	// UPDATE COMMENTS
 	// Argo CD's install manifests reference images on public.ecr.aws, but the operator
 	// deploys mirrored images from quay.io (see common/defaults.go). Resolve the digest
 	// against the mirror so we never write a public.ecr.aws digest for a quay.io image.
 	// This constant should be consistent with ArgoCDDefaultRedisImage in common/defaults.go.
-	redisMirrorImageURL = "quay.io/akuity/redis"
+	// UPDATE COMMENTS
 
-	// redisMirrorImageEnvVar optionally overrides redisMirrorImageURL, for example when the
+	valkeyMirrorImageURL = "docker.io/valkey/valkey"
+
+	// redisMirrorImageEnvVar optionally overrides redisMirrorImageURL, for example when 
 	// default mirror has not picked up an upstream redis release yet.
 	redisMirrorImageEnvVar = "REDIS_MIRROR_IMAGE"
 )
@@ -189,7 +192,7 @@ func upgradeCommonDefaultsGo(argoCDRepoRoot string, argocdOperatorRoot string) (
 	}
 	targetDexImage := utils.StripImagePrefix(targetDexImageLine[0])
 
-	targetRedisImageLine := utils.RemoveDuplicateLines(utils.GrepForString(installYAMLContents, "public.ecr.aws/docker/library/redis:"))
+	targetRedisImageLine := utils.RemoveDuplicateLines(utils.GrepForString(installYAMLContents, "docker.io/valkey/valkey:"))
 	if len(targetRedisImageLine) != 1 {
 		utils.ExitWithError(fmt.Errorf("unexpected target redis image value: %v", targetRedisImageLine))
 		return nil, nil
@@ -235,7 +238,7 @@ func upgradeCommonDefaultsGo(argoCDRepoRoot string, argocdOperatorRoot string) (
 		return nil, nil
 	}
 
-	redisMirrorImage := redisMirrorImageURL
+	redisMirrorImage := valkeyMirrorImageURL
 	if override := os.Getenv(redisMirrorImageEnvVar); override != "" {
 		redisMirrorImage = override
 	}

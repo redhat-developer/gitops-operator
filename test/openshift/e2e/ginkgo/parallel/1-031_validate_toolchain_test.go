@@ -166,7 +166,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(dexVersion).ToNot(BeEmpty())
 
 			By("extracting the redis version from container")
-			redisVersion, err := osFixture.ExecCommand("bash", "-c", "oc -n openshift-gitops exec "+redis_pod+" -- redis-server -v")
+			redisVersion, err := osFixture.ExecCommand("bash", "-c", "oc -n openshift-gitops exec "+redis_pod+" -- valkey-server -v")
 			// output format: Redis server v=6.2.7 sha=00000000:0 malloc=jemalloc-5.1.0 bits=64 build=5d88ce217879027a
 			redisVersion = redisVersion[strings.Index(redisVersion, "v=")+2:]
 			// After: v=6.2.7 (...)
