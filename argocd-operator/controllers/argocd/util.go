@@ -804,7 +804,7 @@ func (r *ReconcileArgoCD) deleteClusterResources(cr *argoproj.ArgoCD) error {
 		return fmt.Errorf("failed to filter ClusterRoles for %s: %w", cr.Name, err)
 	}
 
-	if err := deleteClusterRoles(r.Client, clusterRoleList); err != nil {
+	if err := deleteClusterRoles(r.Client, clusterRoleList, cr); err != nil {
 		return err
 	}
 
@@ -813,7 +813,7 @@ func (r *ReconcileArgoCD) deleteClusterResources(cr *argoproj.ArgoCD) error {
 		return fmt.Errorf("failed to filter ClusterRoleBindings for %s: %w", cr.Name, err)
 	}
 
-	if err := deleteClusterRoleBindings(r.Client, clusterBindingsList); err != nil {
+	if err := deleteClusterRoleBindings(r.Client, clusterBindingsList, cr); err != nil {
 		return err
 	}
 
@@ -823,7 +823,7 @@ func (r *ReconcileArgoCD) deleteClusterResources(cr *argoproj.ArgoCD) error {
 		return fmt.Errorf("failed to filter RoleBindings for %s: %w", cr.Name, err)
 	}
 
-	if err := deleteRoleBindings(r.Client, roleBindingList); err != nil {
+	if err := deleteRoleBindings(r.Client, roleBindingList, cr); err != nil {
 		return err
 	}
 
@@ -844,7 +844,7 @@ func (r *ReconcileArgoCD) deleteClusterResources(cr *argoproj.ArgoCD) error {
 		return fmt.Errorf("failed to filter ControllerConfigurations for %s: %w", cr.Name, err)
 	}
 
-	if err := gitopspromoter.DeleteControllerConfigurations(r.Client, controllerConfigList); err != nil {
+	if err := gitopspromoter.DeleteControllerConfigurations(r.Client, controllerConfigList, cr); err != nil {
 		return err
 	}
 

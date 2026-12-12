@@ -169,8 +169,9 @@ func buildRole(compName string, cr *argoproj.ArgoCD) *v1.Role {
 func buildClusterRole(compName string, cr *argoproj.ArgoCD) *v1.ClusterRole {
 	return &v1.ClusterRole{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, compName),
-			Labels: buildLabelsForAgent(cr.Name, compName),
+			Name:        generateAgentResourceName(cr.Name+"-"+cr.Namespace, compName),
+			Labels:      buildLabelsForAgent(cr.Name, compName),
+			Annotations: argoutil.AnnotationsForCluster(cr),
 		},
 	}
 }
