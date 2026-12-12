@@ -272,6 +272,10 @@ undeploy: ## Undeploy controller from the K8s cluster specified in ~/.kube/confi
 olm-deploy: ## Build the operator bundle and deploy it to OpenShift through OLM
 	./hack/scripts/olm-deploy.sh
 
+.PHONY: olm-deploy-k3d
+olm-deploy-k3d: ## Build the operator bundle and deploy it through OLM to a local k3d cluster, created if missing
+	./hack/scripts/olm-deploy-k3d.sh
+
 CONTROLLER_GEN = $(shell pwd)/bin/controller-gen
 .PHONY: controller-gen
 controller-gen: ## Download controller-gen locally if necessary.
