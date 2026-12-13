@@ -224,7 +224,7 @@ func getArgoImportVolumes(cr *argoprojv1alpha1.ArgoCDExport) []corev1.Volume {
 	return volumes
 }
 
-func getArgoRedisArgs(useTLS bool, centralTLSConfig tlsProfile.TLSConfigProfile) []string {
+func getArgoRedisArgs(useTLS bool, centralTLSConfig tlsProfile.TLSConfigProfile, fipsEnabled bool) []string {
 	args := make([]string, 0)
 
 	args = append(args, "--save", "")
@@ -233,7 +233,7 @@ func getArgoRedisArgs(useTLS bool, centralTLSConfig tlsProfile.TLSConfigProfile)
 
 	if useTLS {
 		if !centralTLSConfig.DisableClusterTLSProfile {
-			arguments := BuildRedisArgsFromClusterTLSProfile(centralTLSConfig)
+			arguments := BuildRedisArgsFromClusterTLSProfile(centralTLSConfig, fipsEnabled)
 			args = append(args, arguments...)
 		}
 		args = append(args, "--tls-port", "6379")
@@ -247,7 +247,8 @@ func getArgoRedisArgs(useTLS bool, centralTLSConfig tlsProfile.TLSConfigProfile)
 }
 
 // BuildRedisArgsFromClusterTLSProfile builds arguments for redis deployment based on central tls config.
-func BuildRedisArgsFromClusterTLSProfile(centralTLSConfig tlsProfile.TLSConfigProfile) []string {
+// When fipsEnabled is true, OpenSSL curve preferences that are not FIPS-compliant are omitted.
+func BuildRedisArgsFromClusterTLSProfile(centralTLSConfig tlsProfile.TLSConfigProfile, fipsEnabled bool) []string {
 	if centralTLSConfig.DisableClusterTLSProfile {
 		return nil
 	}
@@ -274,6 +275,9 @@ func BuildRedisArgsFromClusterTLSProfile(centralTLSConfig tlsProfile.TLSConfigPr
 				"--tls-ciphersuites", cipherString,
 			)
 		}
+	}
+	if curves := argoutil.MapOpenShiftTLSGroupsToOpenSSL(centralTLSConfig.CurvePreferences, "Redis", fipsEnabled); curves != "" {
+		args = append(args, "--tls-groups", curves)
 	}
 	return args
 }
@@ -482,7 +486,7 @@ func (r *ReconcileArgoCD) reconcileRedisDeployment(cr *argoproj.ArgoCD, useTLS b
 			RunAsUser: new(int64(1000)),
 		}
 	}
-	arguments := getArgoRedisArgs(useTLS, r.CentralTLSConfigProfile)
+	arguments := getArgoRedisArgs(useTLS, r.CentralTLSConfigProfile, argoutil.IsHostFipsEnabled(r.FipsConfigChecker, "Redis"))
 	deploy.Spec.Template.Spec.Containers = []corev1.Container{{
 		Args:            arguments,
 		Image:           argoutil.GetRedisContainerImage(cr),

@@ -52,6 +52,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 	// Intermediate OpenShift TLS profile groups mapped for Go-based components.
 	const (
 		expectedGoTLSCurves = "X25519MLKEM768:X25519:CurveP256:CurveP384"
+		// OpenSSL group names for Redis --tls-groups / tls-groups.
+		expectedRedisTLSGroups = "X25519MLKEM768:X25519:secp256r1:secp384r1"
 		// Numeric CurveIDs for gitops-promoter --tls-curve-preferences.
 		expectedPromoterTLSCurves = "4588,29,23,24"
 		expectedGoTLSCiphers      = "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256:" +
@@ -302,9 +304,11 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				var tlsProtocols string
 				var tlsCiphersTLS12 string
 				var tlsCiphersTLS13 string
+				var tlsGroups string
 				hasProtocols := false
 				hasCiphersTLS12 := false
 				hasCiphersTLS13 := false
+				hasTLSGroups := false
 				for i := range args {
 					arg := args[i]
 					// --- Handle "--tls-protocols <value>"
@@ -327,6 +331,12 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 							tlsCiphersTLS12 = args[i+1]
 						}
 					}
+					if arg == "--tls-groups" {
+						hasTLSGroups = true
+						if i+1 < len(args) {
+							tlsGroups = args[i+1]
+						}
+					}
 				}
 
 				if !hasCiphersTLS13 || tlsCiphersTLS13 == "" {
@@ -342,9 +352,14 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 					GinkgoWriter.Printf("%s: expected --tls-protocols=TLSv1.2, got %s\n", deployment.Name, tlsProtocols)
 					return false
 				}
+				if !hasTLSGroups || tlsGroups != expectedRedisTLSGroups {
+					GinkgoWriter.Printf("%s: expected --tls-groups=%s, got %q\n", deployment.Name, expectedRedisTLSGroups, tlsGroups)
+					return false
+				}
 				GinkgoWriter.Printf("%s TLS args protocol value: %s\n", deployment.Name, tlsProtocols)
 				GinkgoWriter.Printf("%s TLS args ciphersuites value: %s\n", deployment.Name, tlsCiphersTLS13)
 				GinkgoWriter.Printf("%s TLS args ciphers value: %s\n", deployment.Name, tlsCiphersTLS12)
+				GinkgoWriter.Printf("%s TLS args groups value: %s\n", deployment.Name, tlsGroups)
 				return true
 			}, 60*time.Second, 2*time.Second).Should(BeTrue())
 			By("Validating TLS environment variables in cluster deployment")
