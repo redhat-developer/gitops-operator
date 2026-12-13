@@ -190,7 +190,7 @@ metadata:
     capabilities: Deep Insights
     console.openshift.io/plugins: '["gitops-plugin"]'
     containerImage: quay.io/redhat-developer/gitops-operator
-    createdAt: "2026-11-13T23:34:20Z"
+    createdAt: "2026-12-11T04:39:51Z"
     description: Enables teams to adopt GitOps principles for managing cluster configurations
       and application delivery across hybrid multi-cluster Kubernetes environments.
     features.operators.openshift.io/disconnected: "true"
@@ -992,6 +992,10 @@ spec:
                   value: "false"
                 - name: ENABLE_CONVERSION_WEBHOOK
                   value: "true"
+                - name: ARGOCD_REDIS_IMAGE
+                  value: registry.redhat.io/rhel9/redis-7:latest
+                - name: ARGOCD_REDIS_HA_IMAGE
+                  value: registry.redhat.io/rhel9/redis-7:latest
                 image: quay.io/redhat-developer/gitops-operator:latest
                 livenessProbe:
                   httpGet:
