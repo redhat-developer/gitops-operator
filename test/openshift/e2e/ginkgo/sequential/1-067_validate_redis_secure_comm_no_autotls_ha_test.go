@@ -161,6 +161,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(oldServer0), oldServer0)).To(Succeed())
 			server0UIDBeforeTLS := oldServer0.UID
 
+			haproxyDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-redis-ha-haproxy", Namespace: ns.Name}}
+			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(haproxyDepl), haproxyDepl)).To(Succeed())
+			haproxyGenerationBeforeTLS := haproxyDepl.Generation
+
 			_, err = osFixture.ExecCommand("kubectl", "annotate", "secret", "argocd-operator-redis-tls", "argocds.argoproj.io/name=argocd", "-n", ns.Name)
 			Expect(err).ToNot(HaveOccurred())
 
@@ -176,6 +180,18 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				}
 				return redisHAStatefulSet.UID != ssUIDBeforeTLS
 			}, "2m", "5s").Should(BeTrue(), "redis ha ss was never recreated after tls")
+
+			// The HAProxy pods only get the TLS configuration in a new rollout. Until it completes, the old
+			// non-TLS pods keep the ready count up, so checking ready replicas alone passes even when the new
+			// pods cannot start (e.g. a haproxy.cfg keyword the HAProxy image does not support).
+			By("wait until the redis ha haproxy deployment has rolled out with tls")
+			Eventually(func() int64 {
+				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(haproxyDepl), haproxyDepl); err != nil {
+					return 0
+				}
+				return haproxyDepl.Generation
+			}, "2m", "5s").Should(BeNumerically(">", haproxyGenerationBeforeTLS), "redis ha haproxy deployment was never updated for tls")
+			Eventually(haproxyDepl, "5m", "10s").Should(deplFixture.HaveCompletedRollout(3), "redis ha haproxy pods with the tls configuration never became ready")
 
 			expectComponentsAreRunning()
 
