@@ -36,7 +36,7 @@ import (
 // +kubebuilder:deprecatedversion:warning="ArgoCD v1alpha1 version is deprecated and will be converted to v1beta1 automatically. Moving forward, please use v1beta1 as the ArgoCD API version."
 //+kubebuilder:object:root=true
 
-// ArgoCD is the Schema for the argocds API
+// Argo CD is the representation of an Argo CD deployment.
 // +k8s:openapi-gen=true
 // +kubebuilder:subresource:status
 // +operator-sdk:csv:customresourcedefinitions:resources={{ArgoCD,v1alpha1,""}}

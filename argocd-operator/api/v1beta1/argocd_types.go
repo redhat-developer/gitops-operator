@@ -36,7 +36,7 @@ import (
 // +kubebuilder:storageversion
 // +kubebuilder:object:root=true
 
-// ArgoCD is the Schema for the argocds API
+// Argo CD is the representation of an Argo CD deployment.
 // +k8s:openapi-gen=true
 // +kubebuilder:subresource:status
 // +operator-sdk:csv:customresourcedefinitions:resources={{ArgoCD,v1beta1,""}}
