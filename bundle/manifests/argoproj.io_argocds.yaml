@@ -32,7 +32,7 @@ spec:
     name: v1alpha1
     schema:
       openAPIV3Schema:
-        description: ArgoCD is the Schema for the argocds API
+        description: Argo CD is the representation of an Argo CD deployment.
         properties:
           apiVersion:
             description: |-
@@ -11471,7 +11471,7 @@ spec:
   - name: v1beta1
     schema:
       openAPIV3Schema:
-        description: ArgoCD is the Schema for the argocds API
+        description: Argo CD is the representation of an Argo CD deployment.
         properties:
           apiVersion:
             description: |-
