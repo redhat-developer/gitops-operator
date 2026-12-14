@@ -21,6 +21,7 @@ func TestGetRedisHAProxyConfigRenderedTLSValues(t *testing.T) {
 	tests := []struct {
 		name                    string
 		useTLS                  bool
+		fipsEnabled             bool
 		centralTLSConfigProfile tlsprofile.TLSConfigProfile
 		expectedInOutput        []string
 		notExpectedInOutput     []string
@@ -145,6 +146,51 @@ func TestGetRedisHAProxyConfigRenderedTLSValues(t *testing.T) {
 			},
 		},
 		{
+			name:        "FIPS mode filters non-compliant OpenSSL curve preferences",
+			useTLS:      true,
+			fipsEnabled: true,
+			centralTLSConfigProfile: tlsprofile.TLSConfigProfile{
+				MinVersion: configv1.VersionTLS12,
+				CurvePreferences: []configv1.TLSGroup{
+					configv1.TLSGroupX25519MLKEM768,
+					configv1.TLSGroupX25519,
+					configv1.TLSGroupSecP256r1,
+					configv1.TLSGroupSecP384r1,
+				},
+			},
+			expectedInOutput: []string{
+				"ssl-default-bind-options ssl-min-ver TLSv1.2",
+				"ssl-default-server-options ssl-min-ver TLSv1.2",
+				"ssl-default-bind-curves secp256r1:secp384r1",
+				"ssl-default-server-curves secp256r1:secp384r1",
+			},
+			notExpectedInOutput: []string{
+				"ssl-default-bind-curves X25519",
+				"ssl-default-server-curves X25519",
+				"X25519MLKEM768",
+			},
+		},
+		{
+			name:        "FIPS mode omits curves when all preferences are non-compliant",
+			useTLS:      true,
+			fipsEnabled: true,
+			centralTLSConfigProfile: tlsprofile.TLSConfigProfile{
+				MinVersion: configv1.VersionTLS13,
+				CurvePreferences: []configv1.TLSGroup{
+					configv1.TLSGroupX25519MLKEM768,
+					configv1.TLSGroupX25519,
+				},
+			},
+			expectedInOutput: []string{
+				"ssl-default-bind-options ssl-min-ver TLSv1.3",
+				"ssl-default-server-options ssl-min-ver TLSv1.3",
+			},
+			notExpectedInOutput: []string{
+				"ssl-default-bind-curves",
+				"ssl-default-server-curves",
+			},
+		},
+		{
 			name:                    "TLS disabled",
 			useTLS:                  false,
 			centralTLSConfigProfile: tlsprofile.TLSConfigProfile{},
@@ -180,7 +226,7 @@ func TestGetRedisHAProxyConfigRenderedTLSValues(t *testing.T) {
 				capturedVars = maps.Clone(vars)
 				return original(path, vars)
 			}
-			result := GetRedisHAProxyConfig(cr, tt.useTLS, tt.centralTLSConfigProfile)
+			result := GetRedisHAProxyConfig(cr, tt.useTLS, tt.centralTLSConfigProfile, tt.fipsEnabled)
 			t.Logf("Rendered HAProxy config:\n%s", result)
 			for _, expected := range tt.expectedInOutput {
 				assert.Contains(t, result, expected)
@@ -205,7 +251,7 @@ func TestGetRedisHAProxyConfigRenderedTLSValues(t *testing.T) {
 				} else {
 					assert.Empty(t, capturedVars["TLSCiphers"])
 				}
-				expectedCurves := MapOpenShiftTLSGroupsToOpenSSL(tt.centralTLSConfigProfile.CurvePreferences, "Redis HAProxy", false)
+				expectedCurves := MapOpenShiftTLSGroupsToOpenSSL(tt.centralTLSConfigProfile.CurvePreferences, "Redis HAProxy", tt.fipsEnabled)
 				if expectedCurves != "" {
 					assert.Equal(t, expectedCurves, capturedVars["TLSCurves"])
 				} else {
