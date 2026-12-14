@@ -1436,3 +1436,33 @@ func TestReconcileArgoCD_reconcileRedisStatefulSet_customLabelsAndAnnotations(t 
 	assert.False(t, hasCustomAnnotation)
 	assert.False(t, hasCustomLabel)
 }
+
+func TestReconcileArgoCD_reconcileApplicationController_repoServerStrictTLSOnCreate(t *testing.T) {
+	logf.SetLogger(ZapLogger(true))
+	a := makeTestArgoCD(func(a *argoproj.ArgoCD) {
+		a.Spec.Repo.VerifyTLS = true
+	})
+
+	resObjs := []client.Object{a}
+	subresObjs := []client.Object{a}
+	runtimeObjs := []runtime.Object{}
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme, promoter.AddToScheme)
+	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, runtimeObjs)
+	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+
+	key := types.NamespacedName{Name: applicationControllerResourceName(a), Namespace: a.Namespace}
+
+	// First reconcile creates the StatefulSet: flag must already be present.
+	assert.NoError(t, r.reconcileApplicationControllerStatefulSet(a, false))
+	ss := &appsv1.StatefulSet{}
+	assert.NoError(t, r.Get(context.TODO(), key, ss))
+	assert.Contains(t, ss.Spec.Template.Spec.Containers[0].Command, "--repo-server-strict-tls")
+
+	// Update path must agree with create path, so no "container command" rollout.
+	// (ResourceVersion is not compared: the fake client lacks API-server defaulting,
+	// so volumes/securityContext always differ on the second reconcile.)
+	created := ss.Spec.Template.Spec.Containers[0].Command
+	assert.NoError(t, r.reconcileApplicationControllerStatefulSet(a, false))
+	assert.NoError(t, r.Get(context.TODO(), key, ss))
+	assert.Equal(t, created, ss.Spec.Template.Spec.Containers[0].Command)
+}

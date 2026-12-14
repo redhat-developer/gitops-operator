@@ -295,6 +295,10 @@ func getArgoApplicationControllerCommand(cr *argoproj.ArgoCD, useTLSForRedis boo
 		cmd = append(cmd, "--persist-resource-health")
 	}
 
+	if isRepoServerTLSVerificationRequested(cr) {
+		cmd = append(cmd, "--repo-server-strict-tls")
+	}
+
 	// check if extra args are present
 	extraArgs := cr.Spec.Controller.ExtraCommandArgs
 	cmd = appendUniqueArgs(cmd, extraArgs)
