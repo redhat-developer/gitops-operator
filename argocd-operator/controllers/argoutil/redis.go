@@ -114,7 +114,7 @@ func GetRedisContainerImage(cr *argoproj.ArgoCD) string {
 	}
 	tag := cr.Spec.Redis.Version
 	if tag == "" {
-		tag = common.ArgoCDDefaultValkeyVersion
+		tag = common.ArgoCDDefaultRedisVersion
 		defaultTag = true
 	}
 	if e := os.Getenv(common.ArgoCDRedisImageEnvName); e != "" && (defaultTag && defaultImg) {
@@ -133,7 +133,7 @@ func GetRedisHAContainerImage(cr *argoproj.ArgoCD) string {
 	}
 	tag := cr.Spec.Redis.Version
 	if tag == "" {
-		tag = common.ArgoCDDefaultValkeyVersionHA
+		tag = common.ArgoCDDefaultRedisVersionHA
 		defaultTag = true
 	}
 	if e := os.Getenv(common.ArgoCDRedisHAImageEnvName); e != "" && (defaultTag && defaultImg) {

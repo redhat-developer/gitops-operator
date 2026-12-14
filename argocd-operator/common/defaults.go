@@ -217,11 +217,11 @@ const (
 	// ArgoCDDefaultRedisSuffix is the default suffix to use for Redis resources.
 	ArgoCDDefaultRedisSuffix = "redis"
 
-	// ArgoCDDefaultValkeyVersion is the Valkey container image tag to use when not specified.
-	ArgoCDDefaultValkeyVersion = "sha256:3f9c5968701a17f16497f77396e2d1ea658c65533a455a0584d7d93fb6c072c8" // 9.2-alpine
+	// ArgoCDDefaultRedisVersion is the Valkey container image tag to use when not specified.
+	ArgoCDDefaultRedisVersion = "sha256:fd348c9b6999ef15719a1d6b43b810ee1bf2068ded2d7ab6f6dd15943841f28b" // 8.0.11-alpine
 
-	// ArgoCDDefaultValkeyVersionHA is the Valkey container image tag to use when not specified in HA mode.
-	ArgoCDDefaultValkeyVersionHA = "sha256:3f9c5968701a17f16497f77396e2d1ea658c65533a455a0584d7d93fb6c072c8" // 9.2-alpine
+	// ArgoCDDefaultRedisVersionHA is the Valkey container image tag to use when not specified in HA mode.
+	ArgoCDDefaultRedisVersionHA = "sha256:fd348c9b6999ef15719a1d6b43b810ee1bf2068ded2d7ab6f6dd15943841f28b" // 8.0.11-alpine
 
 	// ArgoCDDefaultRepoMetricsPort is the default listen port for the Argo CD repo server metrics.
 	ArgoCDDefaultRepoMetricsPort = 8084
