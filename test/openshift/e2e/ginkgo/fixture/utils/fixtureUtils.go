@@ -63,6 +63,26 @@ func GetE2ETestKubeClientWithError() (client.Client, *runtime.Scheme, error) {
 	return k8sClient, scheme, nil
 }
 
+// GetE2ETestKubeClientWithImpersonation returns a client that issues every request as the given
+// user, so a test can exercise what a tenant - rather than the cluster admin running the suite -
+// is allowed to do. The caller needs permission to impersonate, which the e2e suite's own
+// credentials have.
+func GetE2ETestKubeClientWithImpersonation(username string, groups ...string) (client.Client, *runtime.Scheme) {
+	config, err := getSystemKubeConfig()
+	Expect(err).ToNot(HaveOccurred())
+
+	impersonatedConfig := rest.CopyConfig(config)
+	impersonatedConfig.Impersonate = rest.ImpersonationConfig{
+		UserName: username,
+		Groups:   groups,
+	}
+
+	k8sClient, scheme, err := getKubeClient(impersonatedConfig)
+	Expect(err).ToNot(HaveOccurred())
+
+	return k8sClient, scheme
+}
+
 // getKubeClient returns a controller-runtime Client for accessing K8s API resources used by the controller.
 func getKubeClient(config *rest.Config) (client.Client, *runtime.Scheme, error) {
 	scheme := runtime.NewScheme()

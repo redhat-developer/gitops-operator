@@ -87,12 +87,15 @@ func TestInspectCluster_RouteDetectedWithoutConfigAPI(t *testing.T) {
 	origConfig := configAPIFound
 	origOLM := olmAPIFound
 	origMonitoring := monitoringAPIFound
+	origAdmissionPolicy := admissionPolicyAPIFound
 	t.Cleanup(func() {
 		routeAPIFound = origRoute
 		configAPIFound = origConfig
 		olmAPIFound = origOLM
 		monitoringAPIFound = origMonitoring
-		verifyAPI = argoutil.VerifyAPI // restore default
+		admissionPolicyAPIFound = origAdmissionPolicy
+		verifyAPI = argoutil.VerifyAPI             // restore default
+		verifyAPIResource = serverSupportsResource // restore default
 	})
 
 	// Reset all flags before the test.
@@ -100,6 +103,12 @@ func TestInspectCluster_RouteDetectedWithoutConfigAPI(t *testing.T) {
 	configAPIFound = false
 	olmAPIFound = false
 	monitoringAPIFound = false
+	admissionPolicyAPIFound = false
+
+	// Mock resource-level verification so the test never reaches the network.
+	verifyAPIResource = func(group, version, resource string) (bool, error) {
+		return false, nil
+	}
 
 	// Mock API verification: route.openshift.io is present, config.openshift.io is not.
 	verifyAPI = func(group, version string) (bool, error) {
@@ -134,5 +143,43 @@ func assertNoError(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestInspectCluster_DetectsValidatingAdmissionPolicy(t *testing.T) {
+	origAdmissionPolicy := admissionPolicyAPIFound
+	t.Cleanup(func() {
+		admissionPolicyAPIFound = origAdmissionPolicy
+		verifyAPI = argoutil.VerifyAPI
+		verifyAPIResource = serverSupportsResource
+	})
+
+	verifyAPI = func(group, version string) (bool, error) { return false, nil }
+
+	// The resource, not the group/version, decides: admissionregistration.k8s.io/v1 is served by
+	// every supported cluster for admission webhooks, but ValidatingAdmissionPolicy only reached
+	// v1 in Kubernetes 1.30.
+	var gotGroup, gotVersion, gotResource string
+	verifyAPIResource = func(group, version, resource string) (bool, error) {
+		gotGroup, gotVersion, gotResource = group, version, resource
+		return true, nil
+	}
+
+	admissionPolicyAPIFound = false
+	assertNoError(t, InspectCluster())
+
+	if !IsValidatingAdmissionPolicyAPIFound() {
+		t.Fatal("IsValidatingAdmissionPolicyAPIFound() = false; want true")
+	}
+	if gotGroup != "admissionregistration.k8s.io" || gotVersion != "v1" || gotResource != "validatingadmissionpolicies" {
+		t.Fatalf("checked %s/%s %s; want admissionregistration.k8s.io/v1 validatingadmissionpolicies",
+			gotGroup, gotVersion, gotResource)
+	}
+
+	// A cluster that does not serve the resource must be reported as absent, not as an error.
+	verifyAPIResource = func(group, version, resource string) (bool, error) { return false, nil }
+	assertNoError(t, InspectCluster())
+	if IsValidatingAdmissionPolicyAPIFound() {
+		t.Fatal("IsValidatingAdmissionPolicyAPIFound() = true; want false when the resource is absent")
 	}
 }

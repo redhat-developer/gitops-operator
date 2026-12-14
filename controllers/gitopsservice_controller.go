@@ -170,6 +170,8 @@ type ReconcileGitopsService struct {
 //+kubebuilder:rbac:groups=rbac.authorization.k8s.io,resources=clusterroles;clusterrolebindings,verbs=get;list;watch;create;delete;patch;update;deletecollection;escalate;bind
 //+kubebuilder:rbac:groups=rbac.authorization.k8s.io,resources=*,verbs=get;list;watch;create;delete;patch;update;deletecollection;escalate;bind
 
+//+kubebuilder:rbac:groups=admissionregistration.k8s.io,resources=validatingadmissionpolicies;validatingadmissionpolicybindings,verbs=get;list;watch;create;update;patch;delete
+
 //+kubebuilder:rbac:groups="",resources=configmaps;endpoints;events;persistentvolumeclaims;pods;secrets;serviceaccounts;services;services/finalizers,verbs=create;delete;get;list;patch;update;watch
 //+kubebuilder:rbac:groups="",resources=pods/log,verbs=get
 //+kubebuilder:rbac:groups="",resources=namespaces;resourcequotas,verbs=get;list;watch;create;delete;update
@@ -271,6 +273,12 @@ func (r *ReconcileGitopsService) Reconcile(ctx context.Context, request reconcil
 
 	if err := r.cleanupOldPluginResources(ctx); err != nil {
 		reqLogger.Error(err, "Failed to cleanup old plugin resources")
+	}
+
+	// Reconciled regardless of whether the default install is enabled: the policies guard every
+	// ArgoCD resource in the cluster, including tenant-created ones.
+	if err := r.reconcileValidatingAdmissionPolicies(ctx, reqLogger); err != nil {
+		return reconcile.Result{}, fmt.Errorf("unable to reconcile validating admission policies: %w", err)
 	}
 
 	if !r.DisableDefaultInstall {

@@ -34,11 +34,15 @@ import (
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
 	"golang.org/x/mod/semver"
+	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/discovery"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/config"
 )
 
 const (
@@ -57,9 +61,15 @@ var (
 	oauthAPIFound      = false
 	olmAPIFound        = false
 
+	admissionPolicyAPIFound = false
+
 	// verifyAPI is the function used to check API group availability.
 	// It defaults to argoutil.VerifyAPI and can be overridden in tests.
 	verifyAPI = argoutil.VerifyAPI
+
+	// verifyAPIResource is the function used to check availability of an individual resource
+	// within a group/version. It can be overridden in tests.
+	verifyAPIResource = serverSupportsResource
 )
 
 // GetClusterVersion returns the OpenShift Cluster version in which the operator is installed
@@ -93,10 +103,10 @@ func NewClusterVersion(version string) *configv1.ClusterVersion {
 }
 
 // InspectCluster probes the API server to determine which optional API groups
-// (OLM, Monitoring, Route, Config, Console, Template, Apps, OAuth) are available
+// (OLM, Monitoring, Route, ValidatingAdmissionPolicy, Config, Console, Template, Apps, OAuth) are available
 // in the cluster and sets the corresponding package-level flags. On non-OpenShift
-// clusters where config.openshift.io is absent, only OLM, Monitoring, and Route
-// APIs are checked; remaining OpenShift-specific groups are skipped.
+// clusters where config.openshift.io is absent, only the OLM, Monitoring, Route and
+// ValidatingAdmissionPolicy APIs are checked; remaining OpenShift-specific groups are skipped.
 func InspectCluster() error {
 	var errs []error
 	if err := verifyOLMAPI(); err != nil {
@@ -106,6 +116,9 @@ func InspectCluster() error {
 		errs = append(errs, err)
 	}
 	if err := verifyRouteAPI(); err != nil {
+		errs = append(errs, err)
+	}
+	if err := verifyValidatingAdmissionPolicyAPI(); err != nil {
 		errs = append(errs, err)
 	}
 
@@ -249,6 +262,58 @@ func verifyOLMAPI() error {
 	}
 	olmAPIFound = found
 	return nil
+}
+
+// IsValidatingAdmissionPolicyAPIFound returns true if the cluster serves the
+// admissionregistration.k8s.io ValidatingAdmissionPolicy resource. The resource is checked rather
+// than the group/version, because admissionregistration.k8s.io/v1 is served by every supported
+// cluster for admission webhooks, while ValidatingAdmissionPolicy only reached v1 in Kubernetes
+// 1.30 (OpenShift 4.17).
+func IsValidatingAdmissionPolicyAPIFound() bool {
+	return admissionPolicyAPIFound
+}
+
+func verifyValidatingAdmissionPolicyAPI() error {
+	found, err := verifyAPIResource(
+		admissionregistrationv1.SchemeGroupVersion.Group,
+		admissionregistrationv1.SchemeGroupVersion.Version,
+		"validatingadmissionpolicies",
+	)
+	if err != nil {
+		return err
+	}
+	admissionPolicyAPIFound = found
+	return nil
+}
+
+// serverSupportsResource reports whether the cluster serves the named resource in the given
+// group/version. A group/version the cluster does not serve is reported as absent, not as an error.
+func serverSupportsResource(group string, version string, resource string) (bool, error) {
+	cfg, err := config.GetConfig()
+	if err != nil {
+		return false, fmt.Errorf("unable to get k8s config: %w", err)
+	}
+
+	discoveryClient, err := discovery.NewDiscoveryClientForConfig(cfg)
+	if err != nil {
+		return false, fmt.Errorf("unable to create discovery client: %w", err)
+	}
+
+	gv := schema.GroupVersion{Group: group, Version: version}
+	resourceList, err := discoveryClient.ServerResourcesForGroupVersion(gv.String())
+	if err != nil {
+		if errors.IsNotFound(err) || discovery.IsGroupDiscoveryFailedError(err) {
+			return false, nil
+		}
+		return false, fmt.Errorf("unable to list resources for %s: %w", gv.String(), err)
+	}
+
+	for _, apiResource := range resourceList.APIResources {
+		if apiResource.Name == resource {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func ProxyEnvVars(vars ...corev1.EnvVar) []corev1.EnvVar {
