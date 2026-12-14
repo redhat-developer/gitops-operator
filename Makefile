@@ -306,7 +306,9 @@ endef
 
 .PHONY: bundle
 bundle: operator-sdk manifests kustomize ## Generate bundle manifests and metadata, then validate generated files.
-	$(OPERATOR_SDK) generate kustomize manifests -q
+	# Without --apis-dir ., operator-sdk defaults to "api/" and skips argocd-operator APIs,
+	# so their //+operator-sdk annotations are not processed.
+	$(OPERATOR_SDK) generate kustomize manifests -q --apis-dir .
 	cd config/manager && $(KUSTOMIZE) edit set image controller=$(IMG)
 	$(KUSTOMIZE) build config/manifests | $(OPERATOR_SDK) generate bundle $(BUNDLE_GEN_FLAGS)
 	$(OPERATOR_SDK) bundle validate ./bundle
