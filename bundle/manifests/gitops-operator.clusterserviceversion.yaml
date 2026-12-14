@@ -190,7 +190,7 @@ metadata:
     capabilities: Deep Insights
     console.openshift.io/plugins: '["gitops-plugin"]'
     containerImage: quay.io/redhat-developer/gitops-operator
-    createdAt: "2026-12-14T16:02:07Z"
+    createdAt: "2026-12-14T16:27:15Z"
     description: Enables teams to adopt GitOps principles for managing cluster configurations
       and application delivery across hybrid multi-cluster Kubernetes environments.
     features.operators.openshift.io/disconnected: "true"
@@ -811,6 +811,16 @@ spec:
         path: statusBadgeEnabled
         x-descriptors:
         - urn:alm:descriptor:com.tectonic.ui:booleanSwitch
+        - urn:alm:descriptor:com.tectonic.ui:advanced
+      - description: StatusBadgeRootUrl overrides the Argo CD hostname root URL for
+          both the project and the application status badges. Here is an example of
+          the application status badge for the app `myapp` to see what is replaced.
+          <statusbadge.url>api/badge?name=myapp&revision=true Provide custom URL to
+          override. You must include the trailing forward slash.
+        displayName: Status Badge Root URL
+        path: statusBadgeRootUrl
+        x-descriptors:
+        - urn:alm:descriptor:com.tectonic.ui:text
         - urn:alm:descriptor:com.tectonic.ui:advanced
       - description: UsersAnonymousEnabled toggles anonymous user access. The anonymous
           users get default role permissions specified argocd-rbac-cm.
