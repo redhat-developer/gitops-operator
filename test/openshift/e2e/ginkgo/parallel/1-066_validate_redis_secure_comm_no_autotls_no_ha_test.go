@@ -134,7 +134,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			redisDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-redis", Namespace: ns.Name}}
 			Eventually(redisDepl).Should(k8sFixture.ExistByName())
 
-			By("expecting redis-server to have desired container process command/arguments")
+			By("expecting valkey-server to have desired container process command/arguments")
 
 			fqdnSuffix := ".svc.cluster.local.:"
 
@@ -147,7 +147,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			expectedString += " --tls-port 6379 --port 0 --tls-cert-file /app/config/redis/tls/tls.crt --tls-key-file /app/config/redis/tls/tls.key --tls-auth-clients no"
 
 			if !fixture.IsUpstreamOperatorTests() {
-				expectedString = "redis-server --protected-mode no " + expectedString
+				expectedString = "valkey-server --protected-mode no " + expectedString
 			}
 
 			Expect(redisDepl).To(deplFixture.HaveContainerCommandSubstring(expectedString, 0),

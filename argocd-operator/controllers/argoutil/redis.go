@@ -67,7 +67,7 @@ func GetRedisSecretData(redisInitialPassword []byte) map[string][]byte {
 		"immutable": []byte("true"),
 		// Mapping the legacy key-name, the operator customers can depend on.
 		common.ArgoCDKeyAdminPassword: redisInitialPassword,
-		// Provide ACL file content so redis-server can use file-based ACLs
+		// Provide ACL file content so valkey-server can use file-based ACLs
 		"auth":          redisInitialPassword,
 		"auth_username": []byte("default"),
 		"users.acl":     []byte(usersACL),

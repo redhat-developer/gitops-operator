@@ -837,7 +837,7 @@ func (r *ReconcileArgoCD) reconcileRedisTLSSecret(cr *argoproj.ArgoCD, useTLSFor
 	var tlsSecretObj corev1.Secret
 	var sha256sum string
 
-	log.Info("reconciling redis-server TLS secret")
+	log.Info("reconciling valkey-server TLS secret")
 
 	tlsSecretName := types.NamespacedName{Namespace: cr.Namespace, Name: common.ArgoCDRedisServerTLSSecretName}
 	err := r.Get(context.TODO(), tlsSecretName, &tlsSecretObj)

@@ -301,7 +301,7 @@ func getPolicyRuleForApplicationController() []rbacv1.PolicyRule {
 	}
 }
 
-// For OpenShift, we use a custom build of Redis provided by Red Hat
+// For OpenShift, we use a custom build of Valkey provided by Red Hat
 // which requires additional args in comparison to stock redis.
 func getArgsForRedhatRedis() []string {
 	return []string{
@@ -321,7 +321,7 @@ func getCommandForRedhatRedisHaProxy() []string {
 	}
 }
 
-// For OpenShift, we use a custom build of Redis provided by Red Hat
+// For OpenShift, we use a custom build of Valkey provided by Red Hat
 // which requires additional args in comparison to stock redis.
 func getArgsForRedhatHaRedisServer() []string {
 	return []string{
@@ -330,7 +330,7 @@ func getArgsForRedhatHaRedisServer() []string {
 	}
 }
 
-// For OpenShift, we use a custom build of Redis provided by Red Hat
+// For OpenShift, we use a custom build of Valkey provided by Red Hat
 // which requires additional args in comparison to stock redis.
 func getArgsForRedhatHaRedisSentinel() []string {
 	return []string{
@@ -339,7 +339,7 @@ func getArgsForRedhatHaRedisSentinel() []string {
 	}
 }
 
-// For OpenShift, we use a custom build of Redis provided by Red Hat
+// For OpenShift, we use a custom build of Valkey provided by Red Hat
 // which requires additional args in comparison to stock redis.
 func getArgsForRedhatHaRedisInitContainer() []string {
 	return []string{
