@@ -1,6 +1,6 @@
-import { test } from '../src/fixtures';
+import { test } from '../../src/fixtures';
 import { execFileSync } from 'child_process';
-import { ApplicationsPage } from '../src/pages/ApplicationsPage';
+import { ApplicationsPage } from '../../src/pages/ApplicationsPage';
 
 test.describe('Dashboard filtering at scale', () => {
   const stamp = Date.now();

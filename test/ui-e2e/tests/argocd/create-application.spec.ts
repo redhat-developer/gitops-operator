@@ -1,5 +1,5 @@
-import { test, expect } from '../src/fixtures'; 
-import { ApplicationsPage } from '../src/pages/ApplicationsPage';
+import { test, expect } from '../../src/fixtures'; 
+import { ApplicationsPage } from '../../src/pages/ApplicationsPage';
 
 test.describe('ArgoCD Create Application', () => {
   //declare appname 

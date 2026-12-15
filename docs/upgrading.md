@@ -327,5 +327,5 @@ When upgrading to an OpenShift GitOps / Argo CD Operator release that ships **gi
 Update the GitOps source manifests for each strategy (and sync), or follow upstream’s upgrade guide. Operator-facing summary and example:
 
 - [Migrating orderCommitStatusRef](./usage/gitops-promoter.md#migrating-ordercommitstatusref)
-- [`examples/gitops-promoter-order-commit-status.yaml`](../examples/gitops-promoter-order-commit-status.yaml)
+- [`examples/gitops-promoter-order-commit-status.yaml`](https://github.com/redhat-developer/gitops-operator/blob/master/examples/gitops-promoter-order-commit-status.yaml)
 - [Upstream upgrading — 0.39](https://gitops-promoter.readthedocs.io/en/latest/upgrading/#039-promotion-order-on-promotionstrategy)

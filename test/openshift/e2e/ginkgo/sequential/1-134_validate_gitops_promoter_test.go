@@ -415,11 +415,14 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			initContainer := deploymentFixture.GetTemplateSpecInitContainerByName("promoter-extension", *argoCDServer)
 			Expect(initContainer).ToNot(BeNil())
 
-			Expect(initContainer.Image).To(Equal(common.ArgoCDExtensionInstallerImage))
-
-			Expect(initContainer.Env).To(Equal([]corev1.EnvVar{
-				{Name: "EXTENSION_URL", Value: common.GitopsPromoterExtensionURL},
-			}))
+			if fixture.EnvCI() || fixture.EnvLocalRun() || fixture.EnvNonOLM() {
+				Expect(initContainer.Image).To(Equal(common.ArgoCDExtensionInstallerImage))
+				Expect(initContainer.Env).To(Equal([]corev1.EnvVar{
+					{Name: "EXTENSION_URL", Value: common.GitopsPromoterExtensionURL},
+				}))
+			} else {
+				Expect(initContainer.Image).To(HavePrefix("registry.redhat.io/openshift-gitops-1/argocd-promoter-extension-rhel9"))
+			}
 
 			By("verify that argocd-server gets the extension volume")
 			container := deploymentFixture.GetTemplateSpecContainerByName("argocd-server", *argoCDServer)

@@ -255,9 +255,12 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				enabler.disable(argoCD)
 				By("verify 'Unknown' " + enabler.name)
 				enabler.verify(argoCD, "Unknown")
-				By("verifying ArgoCD CR has phase Available")
-				Eventually(argoCD, "4m", "5s").Should(argocdFixture.HavePhase("Available"))
-				Consistently(argoCD, "10s", "1s").Should(argocdFixture.HavePhase("Available"))
+
+				if enabler.name != "redis" { // Skip verifying for redis, as redis being unavailable will take down other components
+					By("verifying ArgoCD CR has phase Available")
+					Eventually(argoCD, "4m", "5s").Should(argocdFixture.HavePhase("Available"))
+					Consistently(argoCD, "10s", "1s").Should(argocdFixture.HavePhase("Available"))
+				}
 			}
 
 		})

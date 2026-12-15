@@ -41,7 +41,6 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		var (
 			ctx       context.Context
 			k8sClient client.Client
-			nsCleanup func()
 			ns        *metav1.PartialObjectMetadata
 		)
 
@@ -51,17 +50,11 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			ctx = context.Background()
 		})
 
-		AfterEach(func() {
-			if nsCleanup != nil {
-				nsCleanup()
-			}
-		})
-
 		It("creates expected NetworkPolicies with correct pod selectors and ingress rules", func() {
 
 			By("creating namespace-scoped Argo CD with notifications, dex, and applicationset enabled")
 			nsObj, cleanup := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			nsCleanup = cleanup
+			DeferCleanup(cleanup)
 
 			// Track namespace for debug (same pattern as other tests)
 			ns = &metav1.PartialObjectMetadata{}
@@ -331,7 +324,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		It("reconciles drifted NetworkPolicy and respects disabling networkPolicy.enabled", func() {
 			By("creating namespace-scoped Argo CD instance")
 			nsObj, cleanup := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			defer cleanup()
+			DeferCleanup(cleanup)
 
 			argocd := &argov1beta1api.ArgoCD{
 				ObjectMeta: metav1.ObjectMeta{

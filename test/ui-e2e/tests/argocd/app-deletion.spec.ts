@@ -1,4 +1,4 @@
-import { test, expect } from '../src/fixtures';
+import { test, expect } from '../../src/fixtures';
 import { execFileSync } from 'child_process';
 
 test.describe('Clean Application Deletion (Pruning)', () => {

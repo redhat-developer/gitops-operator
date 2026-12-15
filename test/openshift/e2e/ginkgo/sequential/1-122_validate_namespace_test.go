@@ -47,10 +47,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			k8sClient client.Client
 			ctx       context.Context
 
-			cleanupArgoNamespace   func()
-			cleanupSourceNamespace func()
-			argoNamespace          *corev1.Namespace
-			sourceNamespace        *corev1.Namespace
+			argoNamespace   *corev1.Namespace
+			sourceNamespace *corev1.Namespace
 		)
 
 		BeforeEach(func() {
@@ -62,19 +60,15 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 		AfterEach(func() {
 			fixture.OutputDebugOnFail(argoNamespace, sourceNamespace)
-
-			if cleanupArgoNamespace != nil {
-				cleanupArgoNamespace()
-			}
-			if cleanupSourceNamespace != nil {
-				cleanupSourceNamespace()
-			}
 		})
 
 		It("Should validate namespace for new resources", func() {
 
-			argoNamespace, cleanupArgoNamespace = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			sourceNamespace, cleanupSourceNamespace = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			var cleanupFunc func()
+			argoNamespace, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			DeferCleanup(cleanupFunc)
+			sourceNamespace, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			DeferCleanup(cleanupFunc)
 
 			By("creating ArgoCD CR with a single source namespace specified")
 			argoCD := &argov1beta1api.ArgoCD{
@@ -165,8 +159,11 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 		It("Should validate namespace for existing resources", func() {
 
-			argoNamespace, cleanupArgoNamespace = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			sourceNamespace, cleanupSourceNamespace = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			var cleanupFunc func()
+			argoNamespace, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			DeferCleanup(cleanupFunc)
+			sourceNamespace, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			DeferCleanup(cleanupFunc)
 
 			By("creating role/rolebinding in source namespace")
 			roleName := fmt.Sprintf("%s_%s", "argocd", sourceNamespace.Name)

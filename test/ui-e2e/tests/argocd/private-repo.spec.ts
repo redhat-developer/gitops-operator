@@ -1,6 +1,6 @@
-import { test, expect } from '../src/fixtures';
-import { SettingsRepositoriesPage } from '../src/pages/SettingsRepositoriesPage';
-import { clusterCanResolveHostname, hostnameFromRepoUrl } from '../src/utils/cluster-dns';
+import { test, expect } from '../../src/fixtures';
+import { SettingsRepositoriesPage } from '../../src/pages/SettingsRepositoriesPage';
+import { clusterCanResolveHostname, hostnameFromRepoUrl } from '../../src/utils/cluster-dns';
 
 test.describe('Private Git Repository Connection', () => {
   const repoUrl = process.env.PRIVATE_REPO_URL || '';

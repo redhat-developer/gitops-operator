@@ -151,6 +151,10 @@ type ReconcileGitopsService struct {
 	// CentralTLSProfile contains cluster TLS settings (min version, ciphers, curve preferences).
 	CentralTLSProfile tlsprofile.TLSConfigProfile
 
+	// FipsConfigChecker checks whether the host is running in FIPS mode so TLS
+	// settings (e.g. console plugin httpd curve preferences) can be filtered.
+	FipsConfigChecker argocdutil.FipsConfigChecker
+
 	// PluginNamespace is the namespace where console plugin resources (Deployment, Service, ConfigMap) are deployed.
 	// This is typically the operator's own namespace (e.g. "openshift-gitops-operator").
 	PluginNamespace string

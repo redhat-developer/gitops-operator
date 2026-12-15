@@ -1,7 +1,7 @@
 import { test, expect, request } from '@playwright/test';
 import { execSync } from 'child_process';
-import { LoginPage } from '../src/pages/LoginPage';
-import { enableHA, disableHA } from '../src/utils/ha-manager';
+import { LoginPage } from '../../src/pages/LoginPage';
+import { enableHA, disableHA } from '../../src/utils/ha-manager';
 
 test.describe.configure({ mode: 'serial' });
 

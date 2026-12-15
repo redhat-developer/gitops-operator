@@ -142,7 +142,7 @@ For each `PromotionStrategy`:
 
 Linear pipelines omit `dependsOn`; order is inferred from `spec.environments` list order. Custom DAGs set `dependsOn` on `PromotionStrategy.spec.environments[]` (not on the gate CR).
 
-Example (also at [`examples/gitops-promoter-order-commit-status.yaml`](../../examples/gitops-promoter-order-commit-status.yaml)):
+Example (also at [`examples/gitops-promoter-order-commit-status.yaml`](https://github.com/redhat-developer/gitops-operator/blob/master/examples/gitops-promoter-order-commit-status.yaml)):
 
 ```yaml
 apiVersion: promoter.argoproj.io/v1alpha1
