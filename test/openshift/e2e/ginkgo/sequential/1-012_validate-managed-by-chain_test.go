@@ -44,7 +44,6 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 		var (
 			ctx                 context.Context
 			k8sClient           client.Client
-			cleanupfuncs        []func()
 			nsTest_1_12_custom  *corev1.Namespace
 			nsTest_1_12_custom2 *corev1.Namespace
 			randomNS            *corev1.Namespace
@@ -54,16 +53,9 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			fixture.EnsureSequentialCleanSlate()
 			k8sClient, _ = fixtureUtils.GetE2ETestKubeClient()
 			ctx = context.Background()
-			cleanupfuncs = make([]func(), 0)
 		})
 
 		AfterEach(func() {
-			defer func() {
-				for _, cleanupfunc := range cleanupfuncs {
-					cleanupfunc()
-				}
-			}()
-
 			fixture.OutputDebugOnFail(nsTest_1_12_custom, nsTest_1_12_custom2, randomNS)
 		})
 
@@ -74,13 +66,13 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			var cleanupFunc1, cleanupFunc2, cleanupFunc3, cleanupFunc4 func()
 
 			randomNS, cleanupFunc3 = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			cleanupfuncs = append(cleanupfuncs, cleanupFunc3)
+			DeferCleanup(cleanupFunc3)
 
 			nsTest_1_12_custom, cleanupFunc1 = fixture.CreateNamespaceWithCleanupFunc(randomNS.Name + "-custom")
-			cleanupfuncs = append(cleanupfuncs, cleanupFunc1)
+			DeferCleanup(cleanupFunc1)
 
 			nsTest_1_12_custom2, cleanupFunc2 = fixture.CreateNamespaceWithCleanupFunc(randomNS.Name + "-custom2")
-			cleanupfuncs = append(cleanupfuncs, cleanupFunc2)
+			DeferCleanup(cleanupFunc2)
 
 			argoCDRandomNS := &argov1beta1api.ArgoCD{
 				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: randomNS.Name},
@@ -225,7 +217,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("recreating Argo CD applications")
 
 			nsTest_1_12_custom, cleanupFunc4 = fixture.CreateNamespaceWithCleanupFunc(randomNS.Name + "-custom")
-			cleanupfuncs = append(cleanupfuncs, cleanupFunc4)
+			DeferCleanup(cleanupFunc4)
 
 			app = &argocdv1alpha1.Application{
 				ObjectMeta: metav1.ObjectMeta{Name: "test-1-12-custom", Namespace: argoCDRandomNS.Namespace},
