@@ -645,11 +645,10 @@ spec:
         - urn:alm:descriptor:com.tectonic.ui:text
       - description: Ingress defines the desired state for the Argo CD Server GRPC
           Ingress.
-        displayName: GRPC Ingress Enabled
+        displayName: GRPC Ingress
         path: server.grpc.ingress
         x-descriptors:
         - urn:alm:descriptor:com.tectonic.ui:fieldGroup:Server
-        - urn:alm:descriptor:com.tectonic.ui:booleanSwitch
       - description: Enabled will toggle the creation of the Ingress.
         displayName: Ingress Enabled
         path: server.grpc.ingress.enabled

@@ -190,7 +190,7 @@ metadata:
     capabilities: Deep Insights
     console.openshift.io/plugins: '["gitops-plugin"]'
     containerImage: quay.io/redhat-developer/gitops-operator
-    createdAt: "2026-12-14T16:27:15Z"
+    createdAt: "2026-12-15T15:55:18Z"
     description: Enables teams to adopt GitOps principles for managing cluster configurations
       and application delivery across hybrid multi-cluster Kubernetes environments.
     features.operators.openshift.io/disconnected: "true"
@@ -720,11 +720,10 @@ spec:
         - urn:alm:descriptor:com.tectonic.ui:text
       - description: Ingress defines the desired state for the Argo CD Server GRPC
           Ingress.
-        displayName: GRPC Ingress Enabled
+        displayName: GRPC Ingress
         path: server.grpc.ingress
         x-descriptors:
         - urn:alm:descriptor:com.tectonic.ui:fieldGroup:Server
-        - urn:alm:descriptor:com.tectonic.ui:booleanSwitch
       - description: Enabled will toggle the creation of the Ingress.
         displayName: Ingress Enabled
         path: server.grpc.ingress.enabled
