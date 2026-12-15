@@ -17,6 +17,7 @@ package gitopspromoter
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"time"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -60,7 +61,7 @@ func ReconcilePromoterControllerConfiguration(client client.Client, compName str
 		// Upgrade path: older ControllerConfigurations lack work-queue sections that the
 		// current CRD marks required. Merge defaults for unset sections only; never overwrite
 		// user-tuned values.
-		if mergeMissingControllerConfigurationDefaults(controllerConfiguration) {
+		if mergeMissingControllerConfigurationDefaults(&controllerConfiguration.Spec, &buildControllerConfiguration(compName, cr).Spec) {
 			argoutil.LogResourceUpdate(log, controllerConfiguration, "merging missing controller configuration work-queue defaults")
 			if err := client.Update(context.Background(), controllerConfiguration); err != nil {
 				return nil, fmt.Errorf("failed to update controller configuration %s: %v", controllerConfiguration.Name, err)
@@ -170,20 +171,33 @@ func buildDefaultWorkQueueSettings(maxConcurrentReconciles int) promoter.WorkQue
 // mergeMissingControllerConfigurationDefaults fills required work-queue sections that are
 // unset on an existing ControllerConfiguration (typical after upgrading to a CRD that added
 // new required controllers). Returns true when the object was mutated.
-func mergeMissingControllerConfigurationDefaults(existing *promoter.ControllerConfiguration) bool {
+func mergeMissingControllerConfigurationDefaults(existing, defaults *promoter.ControllerConfigurationSpec) bool {
 	changed := false
 
-	if isWorkQueueUnset(existing.Spec.ChangeTransferPolicyHistory.WorkQueue) {
-		existing.Spec.ChangeTransferPolicyHistory.WorkQueue = buildDefaultWorkQueueSettings(5)
-		changed = true
-	}
-	if isWorkQueueUnset(existing.Spec.DependentsSuccessfulCommitStatus.WorkQueue) {
-		existing.Spec.DependentsSuccessfulCommitStatus.WorkQueue = buildDefaultWorkQueueSettings(10)
-		changed = true
-	}
-	if isWorkQueueUnset(existing.Spec.RestoreActiveCommit.WorkQueue) {
-		existing.Spec.RestoreActiveCommit.WorkQueue = buildDefaultWorkQueueSettings(10)
-		changed = true
+	existingValues := reflect.ValueOf(existing).Elem()
+	defaultValues := reflect.ValueOf(defaults).Elem()
+
+	for i := range existingValues.NumField() {
+		existingField := existingValues.Field(i)
+		defaultField := defaultValues.Field(i)
+		if defaultField.Kind() != reflect.Struct {
+			continue
+		}
+
+		existingWorkQueue := existingField.FieldByName("WorkQueue")
+		defaultWorkQueue := defaultField.FieldByName("WorkQueue")
+
+		if existingWorkQueue.IsValid() && isWorkQueueUnset(existingWorkQueue.Interface().(promoter.WorkQueue)) {
+			// If the default workqueue for the type is field is unset then use a default workqueue with a max
+			// concurrent reconcile of 10 as a default instead of just leaving it blank. This covers the case where
+			// we have not set a default for that field yet.
+			if isWorkQueueUnset(defaultWorkQueue.Interface().(promoter.WorkQueue)) {
+				existingWorkQueue.Set(reflect.ValueOf(buildDefaultWorkQueueSettings(10)))
+			} else {
+				existingWorkQueue.Set(defaultWorkQueue)
+			}
+			changed = true
+		}
 	}
 
 	return changed
