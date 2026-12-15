@@ -1142,9 +1142,6 @@ func (r *ReconcileArgoCD) getClusterSecrets(cr *argoproj.ArgoCD) (*corev1.Secret
 	return clusterSecrets, nil
 }
 
-const REDIS_INITIAL_PASSWORD = "redis-initial-password"
-const ARGOCD_REDIS = "argocd-redis"
-
 func (r *ReconcileArgoCD) reconcileRedisSecret(cr *argoproj.ArgoCD) error {
 	// Fix for GITOPS-11058 to be compatible with upstream Argo CD naming conventions and Argo CD CLI in core mode.
 	// Old secret name [instance]-redis-initial-password
@@ -1183,7 +1180,7 @@ func (r *ReconcileArgoCD) reconcileRedisSecret(cr *argoproj.ArgoCD) error {
 	}
 
 	// argocd-redis secret does not exist
-	old := argoutil.NewSecretWithSuffix(cr, REDIS_INITIAL_PASSWORD)
+	old := argoutil.NewSecretWithSuffix(cr, "redis-initial-password")
 	oldExists, err := argoutil.IsObjectFound(r.Client, cr.Namespace, old.Name, old)
 	if err != nil {
 		return err
@@ -1284,7 +1281,7 @@ func secretReferencedByPodSpec(spec *corev1.PodSpec, secretName string) bool {
 
 func (r *ReconcileArgoCD) deleteLegacyRedisSecretWithUsageCheck(cr *argoproj.ArgoCD) error {
 	// Delete [instance]-redis-initial-password
-	legacy := argoutil.NewSecretWithSuffix(cr, REDIS_INITIAL_PASSWORD)
+	legacy := argoutil.NewSecretWithSuffix(cr, "redis-initial-password")
 
 	exists, err := argoutil.IsObjectFound(r.Client, cr.Namespace, legacy.Name, legacy)
 	if err != nil {
