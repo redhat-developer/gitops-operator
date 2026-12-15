@@ -11,6 +11,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	configv1 "github.com/openshift/api/config/v1"
 	appsv1 "k8s.io/api/apps/v1"
+	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
@@ -1505,8 +1506,12 @@ func TestReconcileImageUpdaterControllerEnabled_RevokesRBACOnInvalidWatchNamespa
 		{Name: "IMAGE_UPDATER_WATCH_NAMESPACES", Value: "*,team-a"},
 	}
 
+	// The invalid value is reported in a condition instead of failing the reconcile.
 	err = r.reconcileImageUpdaterControllerEnabled(instanceA)
-	require.Error(t, err)
+	require.NoError(t, err)
+	cond := apimeta.FindStatusCondition(instanceA.Status.Conditions, argoproj.ArgoCDConditionImageUpdaterWatchNamespacesConfigurationError)
+	require.NotNil(t, cond)
+	assert.Equal(t, metav1.ConditionTrue, cond.Status)
 
 	// Instance A's previously-granted cluster RBAC must be revoked, not left stale forever.
 	roleErr := r.Get(context.TODO(), types.NamespacedName{Name: clusterRBACNameA}, &rbacv1.ClusterRole{})
@@ -1521,6 +1526,47 @@ func TestReconcileImageUpdaterControllerEnabled_RevokesRBACOnInvalidWatchNamespa
 		Name:      getRoleBindingNameForSourceNamespaces(instanceB.Name, "ns-for-b"),
 		Namespace: "ns-for-b",
 	}, &rbacv1.RoleBinding{}), "instance B's role binding must survive instance A's cleanup")
+}
+
+// TestReconcileImageUpdaterControllerEnabled_FallsBackOnClusterScopeInNamespacedInstance verifies that
+// IMAGE_UPDATER_WATCH_NAMESPACES="*" on a namespace-scoped instance does not stop the reconcile: Image Updater
+// falls back to the instance namespace, the problem is reported in a condition, and the condition is
+// removed once the configuration is fixed.
+func TestReconcileImageUpdaterControllerEnabled_FallsBackOnClusterScopeInNamespacedInstance(t *testing.T) {
+	logf.SetLogger(ZapLogger(true))
+
+	a := makeTestArgoCD(func(a *argoproj.ArgoCD) {
+		a.Spec.ImageUpdater.Enabled = true
+		a.Spec.ImageUpdater.Env = []v1.EnvVar{{Name: "IMAGE_UPDATER_WATCH_NAMESPACES", Value: "*"}}
+	})
+
+	resObjs := []client.Object{a}
+	subresObjs := []client.Object{a}
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme)
+	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, []runtime.Object{})
+	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+
+	require.NoError(t, r.reconcileImageUpdaterControllerEnabled(a))
+
+	cond := apimeta.FindStatusCondition(a.Status.Conditions, argoproj.ArgoCDConditionImageUpdaterWatchNamespacesConfigurationError)
+	require.NotNil(t, cond)
+	assert.Equal(t, argoproj.ArgoCDConditionReasonImageUpdaterWatchNamespacesMisconfig, cond.Reason)
+
+	clusterRBACName := GenerateUniqueResourceName(common.ArgoCDImageUpdaterControllerComponent, a)
+	assert.True(t, errors.IsNotFound(r.Get(context.TODO(), types.NamespacedName{Name: clusterRBACName}, &rbacv1.ClusterRole{})),
+		"a namespace-scoped instance must not get a cluster role")
+
+	// The reconcile got as far as the deployment, which watches only the instance namespace.
+	deployment := &appsv1.Deployment{}
+	require.NoError(t, r.Get(context.TODO(), types.NamespacedName{
+		Name: nameWithSuffix(common.ArgoCDImageUpdaterControllerComponent, a), Namespace: a.Namespace,
+	}, deployment))
+	assert.Nil(t, argoutil.EnvGet(deployment.Spec.Template.Spec.Containers[0].Env, "IMAGE_UPDATER_WATCH_NAMESPACES"))
+
+	// Fixing the configuration removes the condition.
+	a.Spec.ImageUpdater.Env = nil
+	require.NoError(t, r.reconcileImageUpdaterControllerEnabled(a))
+	assert.Nil(t, apimeta.FindStatusCondition(a.Status.Conditions, argoproj.ArgoCDConditionImageUpdaterWatchNamespacesConfigurationError))
 }
 
 // TestReconcileImageUpdaterDeployment_WatchNamespacesExpanded verifies that glob/regex patterns
