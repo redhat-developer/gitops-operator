@@ -190,7 +190,7 @@ metadata:
     capabilities: Deep Insights
     console.openshift.io/plugins: '["gitops-plugin"]'
     containerImage: quay.io/redhat-developer/gitops-operator
-    createdAt: "2026-12-15T15:55:18Z"
+    createdAt: "2026-12-15T16:18:00Z"
     description: Enables teams to adopt GitOps principles for managing cluster configurations
       and application delivery across hybrid multi-cluster Kubernetes environments.
     features.operators.openshift.io/disconnected: "true"
@@ -571,10 +571,9 @@ spec:
         - urn:alm:descriptor:com.tectonic.ui:advanced
       - description: KustomizeVersions is a listing of configured versions of Kustomize
           to be made available within ArgoCD.
-        displayName: Kustomize Build Options
+        displayName: Kustomize Versions
         path: kustomizeVersions
         x-descriptors:
-        - urn:alm:descriptor:com.tectonic.ui:text
         - urn:alm:descriptor:com.tectonic.ui:advanced
       - description: OIDCConfig is the OIDC configuration as an alternative to dex.
         displayName: OIDC Config
@@ -676,7 +675,6 @@ spec:
         displayName: Resource Action Customizations
         path: resourceActions
         x-descriptors:
-        - urn:alm:descriptor:com.tectonic.ui:text
         - urn:alm:descriptor:com.tectonic.ui:advanced
       - description: ResourceExclusions is used to completely ignore entire classes
           of resource group/kinds.
@@ -689,14 +687,12 @@ spec:
         displayName: Resource Health Check Customizations
         path: resourceHealthChecks
         x-descriptors:
-        - urn:alm:descriptor:com.tectonic.ui:text
         - urn:alm:descriptor:com.tectonic.ui:advanced
       - description: ResourceIgnoreDifferences customizes resource ignore difference
           behavior.
         displayName: Resource Ignore Difference Customizations
         path: resourceIgnoreDifferences
         x-descriptors:
-        - urn:alm:descriptor:com.tectonic.ui:text
         - urn:alm:descriptor:com.tectonic.ui:advanced
       - description: ResourceTrackingMethod defines how Argo CD should track resources
           that it manages

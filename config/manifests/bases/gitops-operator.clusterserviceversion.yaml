@@ -496,10 +496,9 @@ spec:
         - urn:alm:descriptor:com.tectonic.ui:advanced
       - description: KustomizeVersions is a listing of configured versions of Kustomize
           to be made available within ArgoCD.
-        displayName: Kustomize Build Options
+        displayName: Kustomize Versions
         path: kustomizeVersions
         x-descriptors:
-        - urn:alm:descriptor:com.tectonic.ui:text
         - urn:alm:descriptor:com.tectonic.ui:advanced
       - description: OIDCConfig is the OIDC configuration as an alternative to dex.
         displayName: OIDC Config
@@ -601,7 +600,6 @@ spec:
         displayName: Resource Action Customizations
         path: resourceActions
         x-descriptors:
-        - urn:alm:descriptor:com.tectonic.ui:text
         - urn:alm:descriptor:com.tectonic.ui:advanced
       - description: ResourceExclusions is used to completely ignore entire classes
           of resource group/kinds.
@@ -614,14 +612,12 @@ spec:
         displayName: Resource Health Check Customizations
         path: resourceHealthChecks
         x-descriptors:
-        - urn:alm:descriptor:com.tectonic.ui:text
         - urn:alm:descriptor:com.tectonic.ui:advanced
       - description: ResourceIgnoreDifferences customizes resource ignore difference
           behavior.
         displayName: Resource Ignore Difference Customizations
         path: resourceIgnoreDifferences
         x-descriptors:
-        - urn:alm:descriptor:com.tectonic.ui:text
         - urn:alm:descriptor:com.tectonic.ui:advanced
       - description: ResourceTrackingMethod defines how Argo CD should track resources
           that it manages
