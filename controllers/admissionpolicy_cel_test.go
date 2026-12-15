@@ -42,17 +42,19 @@ func TestAdmissionPolicyCELCompiles(t *testing.T) {
 	// rely on the 'authorizer' variable to check the requester's own permissions.
 	opts := plugincel.OptionalVariableDeclarations{HasParams: false, HasAuthorizer: true}
 
-	variable := &validating.Variable{
-		Name:       canGrantNamespaceAdminName,
-		Expression: canGrantNamespaceAdminExpr,
-	}
-	if result := compiler.CompileAndStoreVariable(variable, opts, environment.StoredExpressions); result.Error != nil {
-		t.Fatalf("variable %q failed to compile: %v", variable.Name, result.Error)
+	for _, variable := range []*validating.Variable{
+		{Name: canGrantNamespaceAdminName, Expression: canGrantNamespaceAdminExpr},
+		{Name: canGrantClusterAdminName, Expression: canGrantClusterAdminExpr},
+	} {
+		if result := compiler.CompileAndStoreVariable(variable, opts, environment.StoredExpressions); result.Error != nil {
+			t.Fatalf("variable %q failed to compile: %v", variable.Name, result.Error)
+		}
 	}
 
 	for _, policy := range []*admissionregistrationv1.ValidatingAdmissionPolicy{
 		newArgoCDCreatorPolicy(),
 		newNamespaceManagementCreatorPolicy(),
+		newClusterScopedCreatorPolicy(),
 	} {
 		for i, validation := range policy.Spec.Validations {
 			compileOrFail(t, compiler, opts, policy.Name, "expression",

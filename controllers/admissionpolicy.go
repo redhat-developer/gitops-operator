@@ -19,10 +19,13 @@ package controllers
 import (
 	"context"
 	"fmt"
+	"os"
+	"strings"
 
 	"github.com/go-logr/logr"
 	"github.com/redhat-developer/gitops-operator/controllers/util"
 	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -40,6 +43,20 @@ const (
 	// requires whoever consents to a namespace being managed by a foreign Argo CD instance to hold
 	// the same RBAC-granting permissions in the consenting namespace.
 	NamespaceManagementCreatorPolicyName = "openshift-gitops-namespacemanagement-creator-privilege-check"
+
+	// ClusterScopedCreatorPolicyName is the ValidatingAdmissionPolicy (and binding) that requires
+	// the creator of an ArgoCD resource in a cluster-config namespace to already hold, cluster-wide,
+	// the permission to create ClusterRoles and ClusterRoleBindings. A cluster-scoped instance binds
+	// its application-controller ServiceAccount to a '*/*/*' ClusterRole (cluster-admin and more), a
+	// privilege a mere namespace admin could never grant, so the namespaced check is not enough here.
+	ClusterScopedCreatorPolicyName = "openshift-gitops-clusterscoped-creator-privilege-check"
+
+	// clusterConfigNamespaceLabel marks the namespaces named in ARGOCD_CLUSTER_CONFIG_NAMESPACES so
+	// the ClusterScopedCreatorPolicyName binding can select exactly those namespaces. The operator
+	// owns this label (reconcileClusterConfigNamespaceLabels keeps it in sync); setting it requires
+	// update on the cluster-scoped Namespace object, which namespace-scoped 'admin'/'edit' lack.
+	clusterConfigNamespaceLabel      = "gitops.openshift.io/cluster-config"
+	clusterConfigNamespaceLabelValue = "true"
 )
 
 // canGrantNamespaceAdminExpr is a CEL expression that evaluates to true only when the user making
@@ -59,6 +76,20 @@ const canGrantNamespaceAdminExpr = `authorizer.group('rbac.authorization.k8s.io'
 
 // canGrantNamespaceAdminName is the variable name the validations reference.
 const canGrantNamespaceAdminName = "canGrantNamespaceAdmin"
+
+// canGrantClusterAdminExpr is a CEL expression that evaluates to true only when the user making the
+// admission request could create ClusterRoles and ClusterRoleBindings cluster-wide by themselves.
+//
+// It is the cluster-scoped counterpart of canGrantNamespaceAdminExpr. A cluster-scoped Argo CD
+// instance (one whose namespace is in ARGOCD_CLUSTER_CONFIG_NAMESPACES) binds its
+// application-controller ServiceAccount to a ClusterRole with rules '*/*/*' plus
+// serviceaccounts/impersonate - strictly more than the built-in cluster-admin. The checks carry no
+// .namespace(...) call, so they are evaluated at cluster scope.
+const canGrantClusterAdminExpr = `authorizer.group('rbac.authorization.k8s.io').resource('clusterroles').check('create').allowed() && ` +
+	`authorizer.group('rbac.authorization.k8s.io').resource('clusterrolebindings').check('create').allowed()`
+
+// canGrantClusterAdminName is the variable name the cluster-scoped validation references.
+const canGrantClusterAdminName = "canGrantClusterAdmin"
 
 // reconcileValidatingAdmissionPolicies ensures the admission policies that keep the privileges
 // handed to an operand ServiceAccount tied to the privileges of whoever asked for it.
@@ -89,7 +120,118 @@ func (r *ReconcileGitopsService) reconcileValidatingAdmissionPolicies(ctx contex
 			return err
 		}
 	}
+
+	// Instances in a cluster-config namespace are cluster-scoped: their ServiceAccount receives a
+	// cluster-admin ClusterRole + ClusterRoleBinding on top of the namespaced grant, so creation
+	// there must additionally require cluster-level RBAC-granting authority.
+	return r.reconcileClusterScopedCreatorPolicy(ctx, reqLogger)
+}
+
+// reconcileClusterScopedCreatorPolicy installs the cluster-scoped creator-privilege policy and binds
+// it to the namespaces that host cluster-scoped Argo CD instances (those named in
+// ARGOCD_CLUSTER_CONFIG_NAMESPACES). The policy object always exists; the binding's namespace
+// selector and the namespace labels follow the current configuration.
+func (r *ReconcileGitopsService) reconcileClusterScopedCreatorPolicy(ctx context.Context, reqLogger logr.Logger) error {
+	if err := reconcilePolicy(ctx, r.Client, newClusterScopedCreatorPolicy(), reqLogger); err != nil {
+		return err
+	}
+
+	namespaces, wildcard := clusterConfigNamespaces()
+	if wildcard {
+		reqLogger.Info("WARNING: ARGOCD_CLUSTER_CONFIG_NAMESPACES is set to '*', so every namespace " +
+			"can host a cluster-scoped Argo CD instance whose application-controller ServiceAccount " +
+			"receives cluster-admin. Creating any ArgoCD resource now requires cluster-wide permission " +
+			"to create clusterroles and clusterrolebindings. Prefer an explicit namespace list over '*'.")
+	}
+
+	if err := r.reconcileClusterConfigNamespaceLabels(ctx, namespaces, wildcard, reqLogger); err != nil {
+		return err
+	}
+
+	return reconcilePolicyBinding(ctx, r.Client, newClusterScopedPolicyBinding(wildcard), reqLogger)
+}
+
+// reconcileClusterConfigNamespaceLabels keeps clusterConfigNamespaceLabel on exactly the namespaces
+// named in ARGOCD_CLUSTER_CONFIG_NAMESPACES, so the cluster-scoped policy binding selects them and
+// nothing else. With the '*' wildcard the binding matches every namespace directly, so no labels are
+// needed and any left from a previous configuration are removed.
+func (r *ReconcileGitopsService) reconcileClusterConfigNamespaceLabels(ctx context.Context, namespaces []string, wildcard bool, reqLogger logr.Logger) error {
+	desired := make(map[string]bool, len(namespaces))
+	if !wildcard {
+		for _, name := range namespaces {
+			desired[name] = true
+			if err := r.setClusterConfigNamespaceLabel(ctx, name, true, reqLogger); err != nil {
+				return err
+			}
+		}
+	}
+
+	// Strip the label from any namespace that currently carries it but is no longer configured as a
+	// cluster-config namespace, so an instance there drops back to the namespaced-only check.
+	labeled := &corev1.NamespaceList{}
+	if err := r.Client.List(ctx, labeled, client.MatchingLabels{clusterConfigNamespaceLabel: clusterConfigNamespaceLabelValue}); err != nil {
+		return fmt.Errorf("failed to list cluster-config namespaces: %w", err)
+	}
+	for i := range labeled.Items {
+		if name := labeled.Items[i].Name; !desired[name] {
+			if err := r.setClusterConfigNamespaceLabel(ctx, name, false, reqLogger); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
+}
+
+// setClusterConfigNamespaceLabel adds or removes clusterConfigNamespaceLabel on a single namespace,
+// patching only when the current state differs. A namespace that does not exist yet is skipped: it
+// is labeled when it appears and the reconcile runs again.
+func (r *ReconcileGitopsService) setClusterConfigNamespaceLabel(ctx context.Context, name string, present bool, reqLogger logr.Logger) error {
+	ns := &corev1.Namespace{}
+	if err := r.Client.Get(ctx, types.NamespacedName{Name: name}, ns); err != nil {
+		if apierrors.IsNotFound(err) {
+			if present {
+				reqLogger.Info("cluster-config namespace does not exist yet; it will be labeled when created", "namespace", name)
+			}
+			return nil
+		}
+		return fmt.Errorf("failed to get namespace %s: %w", name, err)
+	}
+
+	val, has := ns.Labels[clusterConfigNamespaceLabel]
+	if hasCorrect := has && val == clusterConfigNamespaceLabelValue; hasCorrect == present {
+		return nil
+	}
+
+	patch := client.MergeFrom(ns.DeepCopy())
+	if present {
+		if ns.Labels == nil {
+			ns.Labels = map[string]string{}
+		}
+		ns.Labels[clusterConfigNamespaceLabel] = clusterConfigNamespaceLabelValue
+		reqLogger.Info("labeling cluster-config namespace for the cluster-scoped creator policy", "namespace", name)
+	} else {
+		delete(ns.Labels, clusterConfigNamespaceLabel)
+		reqLogger.Info("removing cluster-config label from a namespace that no longer hosts cluster-scoped instances", "namespace", name)
+	}
+	if err := r.Client.Patch(ctx, ns, patch); err != nil {
+		return fmt.Errorf("failed to update cluster-config label on namespace %s: %w", name, err)
+	}
+	return nil
+}
+
+// clusterConfigNamespaces parses ARGOCD_CLUSTER_CONFIG_NAMESPACES exactly as the operand reconciler
+// does (controllers/argoutil): a comma-separated list, with a leading '*' meaning every namespace is
+// cluster-scoped. The wildcard is reported as wildcard=true with a nil list.
+func clusterConfigNamespaces() (namespaces []string, wildcard bool) {
+	for _, entry := range strings.Split(os.Getenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES"), ",") {
+		if entry = strings.TrimSpace(entry); entry != "" {
+			namespaces = append(namespaces, entry)
+		}
+	}
+	if len(namespaces) > 0 && namespaces[0] == "*" {
+		return nil, true
+	}
+	return namespaces, false
 }
 
 func reconcilePolicy(ctx context.Context, c client.Client, expected *admissionregistrationv1.ValidatingAdmissionPolicy, reqLogger logr.Logger) error {
@@ -153,9 +295,32 @@ func newArgoCDCreatorPolicy() *admissionregistrationv1.ValidatingAdmissionPolicy
 		ArgoCDCreatorPolicyName,
 		"argocds",
 		[]admissionregistrationv1.OperationType{admissionregistrationv1.Create},
+		canGrantNamespaceAdminName,
+		canGrantNamespaceAdminExpr,
 		`'cannot create an ArgoCD resource in namespace ' + request.namespace + `+
 			`': its application-controller ServiceAccount is granted namespace-admin privileges there, `+
 			`so this requires permission to create roles and rolebindings in that namespace'`,
+	)
+}
+
+// newClusterScopedCreatorPolicy denies creation of an ArgoCD resource that will run as a
+// cluster-scoped instance (its namespace is in ARGOCD_CLUSTER_CONFIG_NAMESPACES) by a requester who
+// could not grant the operand ServiceAccount cluster-admin themselves.
+//
+// This policy is bound only to the cluster-config namespaces (see newClusterScopedPolicyBinding); in
+// those namespaces it applies in addition to the namespaced ArgoCD policy, because a cluster-scoped
+// instance receives both a namespaced admin Role and a cluster-admin ClusterRole. Only CREATE is
+// matched, for the same reason as newArgoCDCreatorPolicy.
+func newClusterScopedCreatorPolicy() *admissionregistrationv1.ValidatingAdmissionPolicy {
+	return newCreatorPrivilegePolicy(
+		ClusterScopedCreatorPolicyName,
+		"argocds",
+		[]admissionregistrationv1.OperationType{admissionregistrationv1.Create},
+		canGrantClusterAdminName,
+		canGrantClusterAdminExpr,
+		`'cannot create a cluster-scoped ArgoCD resource in namespace ' + request.namespace + `+
+			`': its application-controller ServiceAccount is granted cluster-admin privileges, so this `+
+			`requires permission to create clusterroles and clusterrolebindings'`,
 	)
 }
 
@@ -170,6 +335,8 @@ func newNamespaceManagementCreatorPolicy() *admissionregistrationv1.ValidatingAd
 		NamespaceManagementCreatorPolicyName,
 		"namespacemanagements",
 		[]admissionregistrationv1.OperationType{admissionregistrationv1.Create, admissionregistrationv1.Update},
+		canGrantNamespaceAdminName,
+		canGrantNamespaceAdminExpr,
 		`'cannot consent to namespace ' + request.namespace + `+
 			`' being managed by another Argo CD instance: the ServiceAccount of that instance is `+
 			`granted namespace-admin privileges here, so this requires permission to create roles `+
@@ -177,7 +344,7 @@ func newNamespaceManagementCreatorPolicy() *admissionregistrationv1.ValidatingAd
 	)
 }
 
-func newCreatorPrivilegePolicy(name, resource string, operations []admissionregistrationv1.OperationType, messageExpression string) *admissionregistrationv1.ValidatingAdmissionPolicy {
+func newCreatorPrivilegePolicy(name, resource string, operations []admissionregistrationv1.OperationType, variableName, variableExpression, messageExpression string) *admissionregistrationv1.ValidatingAdmissionPolicy {
 	// Fail closed: a CEL evaluation or authorization-check failure must not let through a request
 	// that the policy exists to deny.
 	failurePolicy := admissionregistrationv1.Fail
@@ -213,11 +380,11 @@ func newCreatorPrivilegePolicy(name, resource string, operations []admissionregi
 				}},
 			},
 			Variables: []admissionregistrationv1.Variable{{
-				Name:       canGrantNamespaceAdminName,
-				Expression: canGrantNamespaceAdminExpr,
+				Name:       variableName,
+				Expression: variableExpression,
 			}},
 			Validations: []admissionregistrationv1.Validation{{
-				Expression:        "variables." + canGrantNamespaceAdminName,
+				Expression:        "variables." + variableName,
 				MessageExpression: messageExpression,
 				Reason:            &reason,
 			}},
@@ -236,6 +403,33 @@ func newPolicyBinding(policyName string) *admissionregistrationv1.ValidatingAdmi
 			ValidationActions: []admissionregistrationv1.ValidationAction{admissionregistrationv1.Deny},
 		},
 	}
+}
+
+// newClusterScopedPolicyBinding binds the cluster-scoped creator policy to the namespaces that host
+// cluster-scoped instances. For an explicit namespace list the operator labels those namespaces
+// (reconcileClusterConfigNamespaceLabels) and the binding selects that label; for the '*' wildcard
+// every namespace is cluster-scoped, so the namespace selector is empty and matches all of them.
+func newClusterScopedPolicyBinding(wildcard bool) *admissionregistrationv1.ValidatingAdmissionPolicyBinding {
+	binding := newPolicyBinding(ClusterScopedCreatorPolicyName)
+
+	namespaceSelector := &metav1.LabelSelector{
+		MatchLabels: map[string]string{clusterConfigNamespaceLabel: clusterConfigNamespaceLabelValue},
+	}
+	if wildcard {
+		namespaceSelector = &metav1.LabelSelector{}
+	}
+
+	// matchPolicy and objectSelector are defaulted by the API server, so they are set explicitly to
+	// keep the object read back equal to the one built here (otherwise the reconcile would loop).
+	// resourceRules is intentionally left unset: on a binding that means "do not constrain
+	// resources", so matching defers to the policy's matchConstraints (argocds CREATE).
+	matchPolicy := admissionregistrationv1.Equivalent
+	binding.Spec.MatchResources = &admissionregistrationv1.MatchResources{
+		MatchPolicy:       &matchPolicy,
+		NamespaceSelector: namespaceSelector,
+		ObjectSelector:    &metav1.LabelSelector{},
+	}
+	return binding
 }
 
 func policyLabels() map[string]string {
