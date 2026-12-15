@@ -75,6 +75,8 @@ spec:
 
 This mode requires the ArgoCD instance to be installed in a cluster configuration namespace. The operator will create a `ClusterRole` and `ClusterRoleBinding` instead of namespace-scoped RBAC.
 
+If `"*"` is set on an instance outside a cluster configuration namespace, or `"*"` is mixed with other patterns (for example `"*,team-a"`), the operator does not stop reconciling the ArgoCD instance. Image Updater watches only the instance's own namespace, any RBAC granted by a previous valid configuration is removed, and the operator sets an `ImageUpdaterWatchNamespacesConfigurationError` condition on the ArgoCD CR. The condition is removed once the value is fixed.
+
 !!! note
     Installing Image Updater into a namespace separate from the Argo CD namespace (upstream Option 2) is **not supported** by this operator. Refer to the [upstream documentation](https://argocd-image-updater.readthedocs.io/) for details on that installation pattern.
 

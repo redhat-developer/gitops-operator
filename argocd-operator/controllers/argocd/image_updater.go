@@ -54,6 +54,7 @@ func (r *ReconcileArgoCD) reconcileImageUpdaterController(cr *argoproj.ArgoCD) e
 	if cr.Spec.ImageUpdater.Enabled {
 		return r.reconcileImageUpdaterControllerEnabled(cr)
 	}
+	removeCondition(&cr.Status.Conditions, argoproj.ArgoCDConditionImageUpdaterWatchNamespacesConfigurationError)
 	return r.reconcileImageUpdaterControllerDisabled(cr)
 }
 
@@ -77,17 +78,24 @@ func (r *ReconcileArgoCD) reconcileImageUpdaterControllerEnabled(cr *argoproj.Ar
 	// "*" sentinel and reject ambiguous mixes like "*,team-a" that would bypass the
 	// cluster-scope restriction in reconcileImageUpdaterRBAC.
 	watchNamespaces, err = normalizeWatchNamespaces(watchNamespaces, cr.Namespace)
+	if err == nil && watchNamespaces == "*" && !argoutil.IsNamespaceClusterConfigNamespace(cr.Namespace) {
+		err = fmt.Errorf(`IMAGE_UPDATER_WATCH_NAMESPACES="*" can only be configured in cluster scope`)
+	}
 	if err != nil {
-		// An invalid value (e.g. "*,team-a") must not leave RBAC granted by a previous,
-		// valid configuration in place indefinitely: revoke any cluster-wide and
-		// per-namespace grants owned by this instance before surfacing the error.
-		if cleanupErr := r.deleteImageUpdaterClusterRBAC(cr); cleanupErr != nil {
-			return cleanupErr
-		}
-		if cleanupErr := r.pruneImageUpdaterNamespaceRBAC(cr, map[string]any{}); cleanupErr != nil {
-			return cleanupErr
-		}
-		return err
+		// An invalid watch scope must not stop the rest of the Argo CD reconciliation. Fall back to the
+		// instance's own namespace: the "" mode also revokes the cluster-wide and per-namespace grants
+		// left by a previous, valid configuration.
+		log.Error(err, "invalid IMAGE_UPDATER_WATCH_NAMESPACES, Image Updater watches only the instance namespace",
+			"namespace", cr.Namespace)
+		_, cr.Status.Conditions = insertOrUpdateConditionsInSlice(metav1.Condition{
+			Type:    argoproj.ArgoCDConditionImageUpdaterWatchNamespacesConfigurationError,
+			Status:  metav1.ConditionTrue,
+			Reason:  argoproj.ArgoCDConditionReasonImageUpdaterWatchNamespacesMisconfig,
+			Message: err.Error() + "; watching only namespace " + cr.Namespace,
+		}, cr.Status.Conditions)
+		watchNamespaces = ""
+	} else {
+		removeCondition(&cr.Status.Conditions, argoproj.ArgoCDConditionImageUpdaterWatchNamespacesConfigurationError)
 	}
 
 	var expandedNamespaces []string
