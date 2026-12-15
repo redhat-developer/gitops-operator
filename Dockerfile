@@ -40,8 +40,8 @@ FROM gcr.io/distroless/static:nonroot
 WORKDIR /
 COPY --from=builder /workspace/manager /usr/local/bin/manager
 
-# install redis artifacts
-COPY build/redis /var/lib/redis
+# install valkey artifacts
+COPY build/redis /var/lib/valkey
 
 USER 65532:65532
 

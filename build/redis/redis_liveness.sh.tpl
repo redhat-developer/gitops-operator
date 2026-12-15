@@ -4,7 +4,7 @@ if [ -z "$redis_pwd" ]; then
     exit 1
 fi
 response=$(
-  env REDISCLI_AUTH="${redis_pwd}" redis-cli \
+  env REDISCLI_AUTH="${redis_pwd}" valkey-cli \
     -h localhost \
     -p 6379 \
 {{- if eq .UseTLS "true"}}

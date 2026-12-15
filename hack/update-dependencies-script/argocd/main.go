@@ -20,9 +20,10 @@ const (
 	// deploys mirrored images from quay.io (see common/defaults.go). Resolve the digest
 	// against the mirror so we never write a public.ecr.aws digest for a quay.io image.
 	// This constant should be consistent with ArgoCDDefaultRedisImage in common/defaults.go.
-	redisMirrorImageURL = "quay.io/akuity/redis"
 
-	// redisMirrorImageEnvVar optionally overrides redisMirrorImageURL, for example when the
+	valkeyMirrorImageURL = "docker.io/valkey/valkey"
+
+	// redisMirrorImageEnvVar optionally overrides redisMirrorImageURL, for example when
 	// default mirror has not picked up an upstream redis release yet.
 	redisMirrorImageEnvVar = "REDIS_MIRROR_IMAGE"
 )
@@ -189,12 +190,23 @@ func upgradeCommonDefaultsGo(argoCDRepoRoot string, argocdOperatorRoot string) (
 	}
 	targetDexImage := utils.StripImagePrefix(targetDexImageLine[0])
 
+	// Argo CD has not migrated to Valkey yet (argoproj/argo-cd#30339). While its manifests still
+	// pin Redis, ArgoCDDefaultRedisVersion is maintained by hand. Once upstream pins docker.io/valkey/valkey,
+	// that reference is resolved directly and the pins track it again.
+	targetValkeyImageLine := utils.RemoveDuplicateLines(utils.GrepForString(installYAMLContents, "docker.io/valkey/valkey:"))
 	targetRedisImageLine := utils.RemoveDuplicateLines(utils.GrepForString(installYAMLContents, "public.ecr.aws/docker/library/redis:"))
-	if len(targetRedisImageLine) != 1 {
-		utils.ExitWithError(fmt.Errorf("unexpected target redis image value: %v", targetRedisImageLine))
+
+	upstreamUsesValkey := len(targetValkeyImageLine) == 1
+
+	targetRedisImage := ""
+	if upstreamUsesValkey {
+		targetRedisImage = utils.StripImagePrefix(targetValkeyImageLine[0])
+	} else if len(targetRedisImageLine) == 1 {
+		targetRedisImage = utils.StripImagePrefix(targetRedisImageLine[0])
+	} else {
+		utils.ExitWithError(fmt.Errorf("unexpected target redis/valkey image values: %v, %v", targetRedisImageLine, targetValkeyImageLine))
 		return nil, nil
 	}
-	targetRedisImage := utils.StripImagePrefix(targetRedisImageLine[0])
 
 	// ArgoCDDefaultRedisHAProxyVersion is intentionally not derived from Argo CD's manifests:
 	// the operator deliberately pins a newer haproxy (3.3.17-alpine, built with OpenSSL 3.5)
@@ -226,28 +238,38 @@ func upgradeCommonDefaultsGo(argoCDRepoRoot string, argocdOperatorRoot string) (
 		return nil, nil
 	}
 
-	// Argo CD's install manifests reference redis on public.ecr.aws, but the operator deploys the
-	// mirrored image from quay.io (see ArgoCDDefaultRedisImage in common/defaults.go), so resolve
-	// the digest against the mirror.
-	redisTag, err := imageTagFromRef(targetRedisImage)
-	if err != nil {
-		utils.ExitWithError(err)
-		return nil, nil
-	}
+	// Only derive the cache pins when Argo CD itself ships Valkey. Until then its manifests pin
+	// Redis, whose version numbers do not map onto Valkey's, so there is nothing to derive and
+	// the constants stay hand-maintained.
+	var redisContainerInfo *processedContainerImage
+	if upstreamUsesValkey {
+		// Argo CD's manifests and the operator may reference different registries, so resolve
+		// upstream's tag against the mirror the operator actually deploys (see
+		// ArgoCDDefaultValkeyImage in common/defaults.go).
+		valkeyTag, tagErr := imageTagFromRef(targetRedisImage)
+		if tagErr != nil {
+			utils.ExitWithError(tagErr)
+			return nil, nil
+		}
 
-	redisMirrorImage := redisMirrorImageURL
-	if override := os.Getenv(redisMirrorImageEnvVar); override != "" {
-		redisMirrorImage = override
-	}
+		valkeyMirrorImage := valkeyMirrorImageURL
+		if override := os.Getenv(redisMirrorImageEnvVar); override != "" {
+			valkeyMirrorImage = override
+		}
 
-	redisContainerInfo, redisErr := retrieveSHA256DigestUsingSkopeo(redisMirrorImage + ":" + redisTag)
-	if redisErr != nil {
-		// The mirror is a project-specific extra, not something Argo CD ships. Do not abort the
-		// whole dependency update when it lags upstream: keep the currently pinned redis digests
-		// (they still point at the previously shipped image) and let everything else update.
+		info, valkeyErr := retrieveSHA256DigestUsingSkopeo(valkeyMirrorImage + ":" + valkeyTag)
+		if valkeyErr != nil {
+			fmt.Println()
+			fmt.Printf("WARNING: unable to resolve valkey digest for %s:%s: %v\n", valkeyMirrorImage, valkeyTag, valkeyErr)
+			fmt.Printf("WARNING: leaving ArgoCDDefaultRedisVersion and ArgoCDDefaultRedisVersionHA unchanged; re-run once the tag is mirrored, or set %s to an alternative mirror\n", redisMirrorImageEnvVar)
+			fmt.Println()
+		} else {
+			redisContainerInfo = info
+		}
+	} else {
 		fmt.Println()
-		fmt.Printf("WARNING: unable to resolve redis digest for %s:%s: %v\n", redisMirrorImage, redisTag, redisErr)
-		fmt.Printf("WARNING: leaving ArgoCDDefaultRedisVersion and ArgoCDDefaultRedisVersionHA unchanged; re-run once the tag is mirrored, or set %s to an alternative mirror\n", redisMirrorImageEnvVar)
+		fmt.Printf("NOTE: Argo CD still pins %s, so the Valkey digest is not derived from upstream.\n", targetRedisImage)
+		fmt.Println("NOTE: update ArgoCDDefaultRedisVersion/ArgoCDDefaultRedisVersionHA by hand when bumping Valkey.")
 		fmt.Println()
 	}
 

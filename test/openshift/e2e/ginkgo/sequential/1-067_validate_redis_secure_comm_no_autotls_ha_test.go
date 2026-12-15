@@ -355,7 +355,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			redisPingOut, err := osFixture.ExecCommandWithOutputParam(false, false,
 				"kubectl", "exec", "-n", ns.Name, "-c", "redis", "pod/argocd-redis-ha-server-0", "--",
-				"redis-cli", "-a", expectedRedisPwd, "--no-auth-warning", "ping",
+				"valkey-cli", "-a", expectedRedisPwd, "--no-auth-warning", "ping",
 			)
 
 			Expect(err).ToNot(HaveOccurred(), "Output: "+redisPingOut)
@@ -365,7 +365,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("verifying redis rejects unauthenticated requests")
 			redisPingOut, err = osFixture.ExecCommandWithOutputParam(false, false,
 				"kubectl", "exec", "-n", ns.Name, "-c", "redis", "pod/argocd-redis-ha-server-0", "--",
-				"redis-cli", "ping", // no auth provided
+				"valkey-cli", "ping", // no auth provided
 			)
 
 			Expect(err).ToNot(HaveOccurred(), "Output: "+redisPingOut)

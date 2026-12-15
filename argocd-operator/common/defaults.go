@@ -194,7 +194,7 @@ const (
 	ArgoCDDefaultRBACScopes = "[groups]"
 
 	// ArgoCDDefaultRedisConfigPath is the default Redis configuration directory when not specified.
-	ArgoCDDefaultRedisConfigPath = "/var/lib/redis"
+	ArgoCDDefaultRedisConfigPath = "/var/lib/valkey"
 
 	// ArgoCDDefaultRedisHAReplicas is the defaul number of replicas for Redis when rinning in HA mode.
 	ArgoCDDefaultRedisHAReplicas = int32(3)
@@ -205,8 +205,8 @@ const (
 	// ArgoCDDefaultRedisHAProxyVersion is the default Redis HAProxy image tag to use when not specified.
 	ArgoCDDefaultRedisHAProxyVersion = "sha256:09b826a755db651927a63ec73c5d98e9f68883665169d3911053e2146e0584fe" // 3.3.17-alpine (3.3.17, OpenSSL 3.5)
 
-	// ArgoCDDefaultRedisImage is the Redis container image to use when not specified.
-	ArgoCDDefaultRedisImage = "quay.io/akuity/redis"
+	// ArgoCDDefaultValkeyImage is the Valkey container image to use when not specified.
+	ArgoCDDefaultValkeyImage = "docker.io/valkey/valkey"
 
 	// ArgoCDDefaultRedisPort is the default listen port for Redis.
 	ArgoCDDefaultRedisPort = 6379
@@ -217,11 +217,11 @@ const (
 	// ArgoCDDefaultRedisSuffix is the default suffix to use for Redis resources.
 	ArgoCDDefaultRedisSuffix = "redis"
 
-	// ArgoCDDefaultRedisVersion is the Redis container image tag to use when not specified.
-	ArgoCDDefaultRedisVersion = "sha256:4ed22bc23e35e4c2315b365ed63355f48eca31edbc5f17e8e54b7859645ef14d" // 8.2.3-alpine
+	// ArgoCDDefaultRedisVersion is the Valkey container image tag to use when not specified.
+	ArgoCDDefaultRedisVersion = "sha256:fd348c9b6999ef15719a1d6b43b810ee1bf2068ded2d7ab6f6dd15943841f28b" // 8.0.11-alpine
 
-	// ArgoCDDefaultRedisVersionHA is the Redis container image tag to use when not specified in HA mode.
-	ArgoCDDefaultRedisVersionHA = "sha256:4ed22bc23e35e4c2315b365ed63355f48eca31edbc5f17e8e54b7859645ef14d" // 8.2.3-alpine
+	// ArgoCDDefaultRedisVersionHA is the Valkey container image tag to use when not specified in HA mode.
+	ArgoCDDefaultRedisVersionHA = "sha256:fd348c9b6999ef15719a1d6b43b810ee1bf2068ded2d7ab6f6dd15943841f28b" // 8.0.11-alpine
 
 	// ArgoCDDefaultRepoMetricsPort is the default listen port for the Argo CD repo server metrics.
 	ArgoCDDefaultRepoMetricsPort = 8084

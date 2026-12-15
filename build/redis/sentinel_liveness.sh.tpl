@@ -1,5 +1,5 @@
 response=$(
-  redis-cli \
+  valkey-cli \
     -h localhost \
     -p 26379 \
 {{- if eq .UseTLS "true"}}
