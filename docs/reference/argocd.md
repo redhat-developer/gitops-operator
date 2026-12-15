@@ -47,7 +47,7 @@ Name | Default | Description
 [**Server**](#server-options) | [Object] | Argo CD Server configuration options.
 [**SourceHydrator**](#source-hydrator-options) | [Object] | Source Hydrator configuration options.
 [**SSO**](#single-sign-on-options) | [Object] | Single sign-on options.
-[**StatusBadgeEnabled**](#status-badge-enabled) | `true` | Enable application status badge feature.
+[**StatusBadgeEnabled**](#status-badge-enabled) | `false` | Enable application status badge feature.
 [**StatusBadgeRootUrl**](#status-badge-root-url) | [Empty] | Override the Argo CD hostname root URL for both the project and the application status badges.
 [**TLS**](#tls-options) | [Object] | TLS configuration options.
 [**UsersAnonymousEnabled**](#users-anonymous-enabled) | `true` | Enable anonymous user access.
