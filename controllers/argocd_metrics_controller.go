@@ -27,6 +27,7 @@ import (
 	"github.com/go-logr/logr"
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	argoapp "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
+	"github.com/redhat-developer/gitops-operator/argocd-operator/common"
 	argocdutil "github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
@@ -124,7 +125,8 @@ func (r *ArgoCDMetricsReconciler) Reconcile(ctx context.Context, request reconci
 		monitoringLabel = userDefinedMonitoringLabel
 	}
 
-	if argocd.Spec.Monitoring.DisableMetrics == nil || !*argocd.Spec.Monitoring.DisableMetrics {
+	metricsEnabled := argocd.Spec.Monitoring.DisableMetrics == nil || !*argocd.Spec.Monitoring.DisableMetrics
+	if metricsEnabled {
 		if !exists || labelVal != "true" {
 			if namespace.Labels == nil {
 				namespace.Labels = make(map[string]string)
@@ -255,7 +257,8 @@ func (r *ArgoCDMetricsReconciler) Reconcile(ctx context.Context, request reconci
 		}
 	}
 
-	return reconcile.Result{}, nil
+	// Reconcile the optional monitor last so a failure cannot block the existing monitoring resources.
+	return reconcile.Result{}, r.reconcileApplicationSetServiceMonitor(ctx, argocd, metricsEnabled, reqLogger)
 }
 
 func (r *ArgoCDMetricsReconciler) createReadRoleIfAbsent(namespace string, argocd *argoapp.ArgoCD, reqLogger logr.Logger) error {
@@ -324,6 +327,27 @@ func (r *ArgoCDMetricsReconciler) createReadRoleBindingIfAbsent(namespace string
 	reqLogger.Error(err, "Error querying for read role binding",
 		"Name", readRoleBinding.Name, "Namespace", readRoleBinding.Namespace)
 	return err
+}
+
+func (r *ArgoCDMetricsReconciler) reconcileApplicationSetServiceMonitor(ctx context.Context, argocd *argoapp.ArgoCD, metricsEnabled bool, reqLogger logr.Logger) error {
+	name := argocdutil.NameWithSuffix(argocd.ObjectMeta, common.ApplicationSetServiceNameSuffix)
+	if metricsEnabled && argocd.Spec.ApplicationSet != nil && argocd.Spec.ApplicationSet.IsEnabled() {
+		return r.createServiceMonitorIfAbsent(argocd.Namespace, argocd, name, name, reqLogger)
+	}
+
+	// deleteServiceMonitor deletes by name without checking ownership. Users may
+	// already have a monitor with this name, so only delete the version we verified
+	// is controlled by this ArgoCD instance.
+	sm := &monitoringv1.ServiceMonitor{}
+	if err := r.Client.Get(ctx, types.NamespacedName{Namespace: argocd.Namespace, Name: name}, sm); err != nil {
+		return client.IgnoreNotFound(err)
+	}
+	if !metav1.IsControlledBy(sm, argocd) {
+		return nil
+	}
+
+	reqLogger.Info("Deleting ApplicationSet ServiceMonitor", "Namespace", sm.Namespace, "Name", sm.Name)
+	return client.IgnoreNotFound(r.Client.Delete(ctx, sm, client.Preconditions{UID: &sm.UID, ResourceVersion: &sm.ResourceVersion}))
 }
 
 func (r *ArgoCDMetricsReconciler) createServiceMonitorIfAbsent(namespace string, argocd *argoapp.ArgoCD, name, serviceMonitorLabel string, reqLogger logr.Logger) error {

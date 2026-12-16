@@ -18,6 +18,7 @@ package controllers
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -37,6 +38,7 @@ import (
 	"k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
 func newScheme() *runtime.Scheme {
@@ -261,6 +263,126 @@ func TestReconcile_add_service_monitors(t *testing.T) {
 		assert.Equal(t, serviceMonitor.Spec.Selector.MatchLabels["app.kubernetes.io/name"], matchLabel)
 		assert.Equal(t, len(serviceMonitor.Spec.Endpoints), 1)
 		assert.Equal(t, serviceMonitor.Spec.Endpoints[0].Port, "metrics")
+	}
+}
+
+func TestApplicationSetServiceMonitorLifecycle(t *testing.T) {
+	ctx := context.Background()
+	r := newMetricsReconciler(t, "test", "argo", nil)
+	req := newRequest("test", "argo")
+	cr := &argoapp.ArgoCD{}
+	require.NoError(t, r.Client.Get(ctx, req.NamespacedName, cr))
+	cr.UID = "argo-uid"
+	key := types.NamespacedName{Namespace: cr.Namespace, Name: "argo-applicationset-controller"}
+
+	reconcile := func(appSet *argoapp.ArgoCDApplicationSet, disableMetrics *bool, want bool) {
+		t.Helper()
+		cr.Spec.ApplicationSet = appSet
+		cr.Spec.Monitoring.DisableMetrics = disableMetrics
+		require.NoError(t, r.Client.Update(ctx, cr))
+		_, err := r.Reconcile(ctx, req)
+		require.NoError(t, err)
+		sm := &monitoringv1.ServiceMonitor{}
+		err = r.Client.Get(ctx, key, sm)
+		if !want {
+			require.True(t, apierrors.IsNotFound(err), "expected no ApplicationSet monitor, got %v", err)
+			return
+		}
+		require.NoError(t, err)
+		require.True(t, v1.IsControlledBy(sm, cr))
+		require.Equal(t, map[string]string{"app.kubernetes.io/name": key.Name}, sm.Spec.Selector.MatchLabels)
+		require.Equal(t, []monitoringv1.Endpoint{{Port: "metrics"}}, sm.Spec.Endpoints)
+	}
+
+	enabled := &argoapp.ArgoCDApplicationSet{Enabled: new(true)}
+	reconcile(nil, nil, false)
+	reconcile(&argoapp.ArgoCDApplicationSet{}, nil, true)
+	reconcile(enabled, new(false), true)
+	reconcile(&argoapp.ArgoCDApplicationSet{Enabled: new(false)}, nil, false)
+	for _, name := range []string{"argo", "argo-server", "argo-repo-server"} {
+		require.NoError(t, r.Client.Get(ctx, types.NamespacedName{Namespace: cr.Namespace, Name: name}, &monitoringv1.ServiceMonitor{}))
+	}
+	reconcile(enabled, nil, true)
+	reconcile(nil, nil, false)
+	reconcile(enabled, nil, true)
+
+	// Cleanup must still work if the monitoring label was removed separately.
+	ns := &corev1.Namespace{}
+	require.NoError(t, r.Client.Get(ctx, types.NamespacedName{Name: cr.Namespace}, ns))
+	delete(ns.Labels, "openshift.io/user-monitoring")
+	require.NoError(t, r.Client.Update(ctx, ns))
+	reconcile(enabled, new(true), false)
+	reconcile(enabled, new(false), true)
+
+	// Simulate an upgrade with the three existing monitors and an unchanged CR.
+	require.NoError(t, r.Client.Delete(ctx, &monitoringv1.ServiceMonitor{ObjectMeta: v1.ObjectMeta{Name: key.Name, Namespace: key.Namespace}}))
+	_, err := r.Reconcile(ctx, req)
+	require.NoError(t, err)
+	require.NoError(t, r.Client.Get(ctx, key, &monitoringv1.ServiceMonitor{}))
+}
+
+func TestApplicationSetServiceMonitorCreationFailure(t *testing.T) {
+	ctx := context.Background()
+	ns := &corev1.Namespace{ObjectMeta: v1.ObjectMeta{Name: "test"}}
+	cr := &argoapp.ArgoCD{
+		ObjectMeta: v1.ObjectMeta{Name: "argo", Namespace: ns.Name, UID: "argo-uid"},
+		Spec:       argoapp.ArgoCDSpec{ApplicationSet: &argoapp.ArgoCDApplicationSet{}},
+	}
+	createErr := errors.New("ApplicationSet ServiceMonitor creation denied")
+	scheme := newScheme()
+	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(ns, cr).
+		WithInterceptorFuncs(interceptor.Funcs{
+			Create: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
+				if sm, ok := obj.(*monitoringv1.ServiceMonitor); ok && sm.Name == "argo-applicationset-controller" {
+					return createErr
+				}
+				return c.Create(ctx, obj, opts...)
+			},
+		}).Build()
+	r := ArgoCDMetricsReconciler{Client: c, Scheme: scheme}
+
+	_, err := r.Reconcile(ctx, newRequest(ns.Name, cr.Name))
+	require.ErrorIs(t, err, createErr)
+
+	// The optional monitor's failure must not prevent the existing monitoring setup.
+	for _, name := range []string{"argo", "argo-server", "argo-repo-server"} {
+		require.NoError(t, c.Get(ctx, client.ObjectKey{Namespace: ns.Name, Name: name}, &monitoringv1.ServiceMonitor{}))
+	}
+	require.NoError(t, c.Get(ctx, client.ObjectKey{Name: ns.Name}, ns))
+	require.Equal(t, "true", ns.Labels["openshift.io/user-monitoring"])
+	require.NoError(t, c.Get(ctx, client.ObjectKey{Namespace: ns.Name, Name: "test-read"}, &rbacv1.Role{}))
+	require.NoError(t, c.Get(ctx, client.ObjectKey{Namespace: ns.Name, Name: "test-prometheus-k8s-read-binding"}, &rbacv1.RoleBinding{}))
+	for _, name := range []string{alertRuleName, syncLoopAlertRuleName} {
+		require.NoError(t, c.Get(ctx, client.ObjectKey{Namespace: ns.Name, Name: name}, &monitoringv1.PrometheusRule{}))
+	}
+}
+
+func TestApplicationSetServiceMonitorPreservesExistingMonitor(t *testing.T) {
+	for _, owned := range []bool{false, true} {
+		t.Run(fmt.Sprintf("otherController=%t", owned), func(t *testing.T) {
+			ctx := context.Background()
+			r := newMetricsReconciler(t, "test", "argo", nil)
+			req := newRequest("test", "argo")
+			cr := &argoapp.ArgoCD{}
+			require.NoError(t, r.Client.Get(ctx, req.NamespacedName, cr))
+			cr.UID = "argo-uid"
+			cr.Spec.ApplicationSet = &argoapp.ArgoCDApplicationSet{}
+			sm := newServiceMonitor("test", "argo-applicationset-controller", "custom-selector")
+			if owned {
+				sm.OwnerReferences = []v1.OwnerReference{{UID: "other-uid", Controller: new(true)}}
+			}
+			require.NoError(t, r.Client.Create(ctx, sm))
+			for _, disabled := range []bool{false, true} {
+				cr.Spec.Monitoring.DisableMetrics = &disabled
+				require.NoError(t, r.Client.Update(ctx, cr))
+				_, err := r.Reconcile(ctx, req)
+				require.NoError(t, err)
+				got := &monitoringv1.ServiceMonitor{}
+				require.NoError(t, r.Client.Get(ctx, client.ObjectKeyFromObject(sm), got))
+				require.Equal(t, sm.OwnerReferences, got.OwnerReferences)
+				require.Equal(t, sm.Spec, got.Spec)
+			}
+		})
 	}
 }
 
