@@ -282,6 +282,12 @@ func (r *ReconcileArgoCD) internalReconcile(ctx context.Context, request ctrl.Re
 				return reconcile.Result{}, argocd, argoCDStatus, fmt.Errorf("failed to remove resources from notificationsSourceNamespaces, error: %w", err)
 			}
 
+			// Release the single-instance owner label so another Argo CD instance can be created in
+			// this namespace once this one is gone (no-op if a different instance owns the label).
+			if err := r.clearNamespaceArgoCDOwnerLabel(ctx, argocd.Namespace, argocd.Name); err != nil {
+				return reconcile.Result{}, argocd, argoCDStatus, err
+			}
+
 			if err := r.removeDeletionFinalizer(argocd); err != nil {
 				return reconcile.Result{}, argocd, argoCDStatus, err
 			}
@@ -292,6 +298,25 @@ func (r *ReconcileArgoCD) internalReconcile(ctx context.Context, request ctrl.Re
 		}
 
 		return reconcile.Result{}, argocd, argoCDStatus, nil
+	}
+
+	// A namespace supports a single Argo CD instance. Reconcile only the oldest instance; leave any
+	// additional instance inert with a Failed condition instead of minting a second set of
+	// ServiceAccounts/Roles/Deployments (see single_instance.go). The owning instance is recorded on
+	// the namespace so the openshift-gitops-single-argocd-per-namespace admission policy can deny
+	// creating another.
+	owner, err := r.namespaceArgoCDOwner(ctx, argocd.Namespace)
+	if err != nil {
+		return reconcile.Result{}, argocd, argoCDStatus, err
+	}
+	if owner != "" && owner != argocd.Name {
+		argoCDStatus.Phase = "Failed"
+		return reconcile.Result{}, argocd, argoCDStatus, fmt.Errorf(
+			"namespace %q already contains Argo CD instance %q; only one Argo CD instance is supported per namespace, so %q is not reconciled",
+			argocd.Namespace, owner, argocd.Name)
+	}
+	if err = r.setNamespaceArgoCDOwnerLabel(ctx, argocd.Namespace, argocd.Name); err != nil {
+		return reconcile.Result{}, argocd, argoCDStatus, err
 	}
 
 	if !argocd.IsDeletionFinalizerPresent() {

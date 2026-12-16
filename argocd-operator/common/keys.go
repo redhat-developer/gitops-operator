@@ -245,6 +245,14 @@ const (
 	// ArgoCDManagedByLabel is needed to identify namespace managed by an instance on ArgoCD
 	ArgoCDManagedByLabel = "argocd.argoproj.io/managed-by"
 
+	// ArgoCDInstanceNamespaceLabel records, on a namespace, the single Argo CD instance that owns
+	// it. A namespace supports at most one Argo CD instance; the operator sets this label to the
+	// owning instance's name, and the openshift-gitops-single-argocd-per-namespace
+	// ValidatingAdmissionPolicy (the gitops-operator's controllers/admissionpolicy.go) denies
+	// creating a differently-named instance in a namespace that already carries it. Keep this value
+	// in sync with that policy's CEL expression.
+	ArgoCDInstanceNamespaceLabel = "gitops.openshift.io/argocd-instance"
+
 	// ArgoCDManagedByClusterArgoCDLabel is needed to identify namespace mentioned as sourceNamespace on ArgoCD
 	ArgoCDManagedByClusterArgoCDLabel = "argocd.argoproj.io/managed-by-cluster-argocd"
 
