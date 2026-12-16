@@ -959,6 +959,24 @@ func TestAlphaToBetaConversion(t *testing.T) {
 				}
 			}),
 		},
+		{
+			name: "Mirror .spec.statusBadgeEnabled value",
+			input: makeTestArgoCDAlpha(func(cr *ArgoCD) {
+				cr.Spec.StatusBadgeEnabled = true
+			}),
+			expectedOutput: makeTestArgoCDBeta(func(cr *v1beta1.ArgoCD) {
+				cr.Spec.StatusBadgeEnabled = true
+			}),
+		},
+		{
+			name: "Mirror .spec.statusBadgeRootUrl custom value",
+			input: makeTestArgoCDAlpha(func(cr *ArgoCD) {
+				cr.Spec.StatusBadgeRootUrl = "https://custom-argo-cd-hostname.com/"
+			}),
+			expectedOutput: makeTestArgoCDBeta(func(cr *v1beta1.ArgoCD) {
+				cr.Spec.StatusBadgeRootUrl = "https://custom-argo-cd-hostname.com/"
+			}),
+		},
 	}
 
 	for _, test := range tests {
@@ -1479,6 +1497,24 @@ func TestBetaToAlphaConversion(t *testing.T) {
 						},
 					},
 				}
+			}),
+		},
+		{
+			name: "Mirror .spec.statusBadgeEnabled value",
+			input: makeTestArgoCDBeta(func(cr *v1beta1.ArgoCD) {
+				cr.Spec.StatusBadgeEnabled = true
+			}),
+			expectedOutput: makeTestArgoCDAlpha(func(cr *ArgoCD) {
+				cr.Spec.StatusBadgeEnabled = true
+			}),
+		},
+		{
+			name: "Mirror .spec.statusBadgeRootUrl custom value",
+			input: makeTestArgoCDBeta(func(cr *v1beta1.ArgoCD) {
+				cr.Spec.StatusBadgeRootUrl = "https://custom-argo-cd-hostname.com/"
+			}),
+			expectedOutput: makeTestArgoCDAlpha(func(cr *ArgoCD) {
+				cr.Spec.StatusBadgeRootUrl = "https://custom-argo-cd-hostname.com/"
 			}),
 		},
 	}

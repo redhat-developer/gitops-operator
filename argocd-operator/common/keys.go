@@ -165,6 +165,9 @@ const (
 	// ArgoCDKeyStatusBadgeEnabled is the configuration key for enabling the status badge.
 	ArgoCDKeyStatusBadgeEnabled = "statusbadge.enabled"
 
+	// ArgoCDKeyStatusBadgeRootUrl is the configuration key for the status badge root URL override.
+	ArgoCDKeyStatusBadgeRootUrl = "statusbadge.url"
+
 	// ArgoCDKeyTimeout is the configuration key for the reconciliation timeout in argocd-cm.
 	ArgoCDKeyTimeout = "timeout.reconciliation"
 
