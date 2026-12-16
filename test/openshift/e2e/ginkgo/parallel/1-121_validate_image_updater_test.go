@@ -48,11 +48,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 	Context("1-121_validate_image_updater_test", func() {
 
 		var (
-			k8sClient    client.Client
-			ctx          context.Context
-			ns           *corev1.Namespace
-			cleanupFunc  func()
-			imageUpdater *imageUpdaterApi.ImageUpdater
+			k8sClient client.Client
+			ctx       context.Context
+			ns        *corev1.Namespace
 		)
 
 		BeforeEach(func() {
@@ -63,24 +61,15 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		})
 
 		AfterEach(func() {
-			if imageUpdater != nil {
-				By("deleting ImageUpdater CR")
-				Expect(k8sClient.Delete(ctx, imageUpdater)).To(Succeed())
-				Eventually(imageUpdater).Should(k8sFixture.NotExistByName())
-			}
-
-			if cleanupFunc != nil {
-				cleanupFunc()
-			}
-
 			fixture.OutputDebugOnFail(ns)
-
 		})
 
 		It("ensures that Image Updater will update Argo CD Application to the latest image", func() {
 
 			By("creating simple namespace-scoped Argo CD instance with image updater enabled")
+			var cleanupFunc func()
 			ns, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			DeferCleanup(cleanupFunc)
 
 			if fixture.RunningOnOpenShift() {
 				By("ensuring default service account has anyuid SCC permission")
@@ -170,7 +159,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating ImageUpdater CR")
 			updateStrategy := "semver"
-			imageUpdater = &imageUpdaterApi.ImageUpdater{
+			imageUpdater := &imageUpdaterApi.ImageUpdater{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "image-updater",
 					Namespace: ns.Name,
@@ -193,6 +182,11 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				},
 			}
 			Expect(k8sClient.Create(ctx, imageUpdater)).To(Succeed())
+			DeferCleanup(func() {
+				By("deleting ImageUpdater CR")
+				Expect(k8sClient.Delete(ctx, imageUpdater)).To(Succeed())
+				Eventually(imageUpdater).Should(k8sFixture.NotExistByName())
+			})
 
 			By("ensuring that the Application image has `29437546.0` version after update")
 			Eventually(func() string {
