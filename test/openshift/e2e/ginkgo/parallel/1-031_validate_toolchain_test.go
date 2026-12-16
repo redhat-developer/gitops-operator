@@ -102,7 +102,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				// when running against RC/ released version of gitops
 				expected_dexVersion = "v2.46.1"
 				expected_redisVersion = "7.2.16"
-				expected_argocdVersion = "v3.6.3"
+				expected_argocdVersion = "v3.6.4"
 			}
 
 			By("locating pods containing toolchain in openshift-gitops")

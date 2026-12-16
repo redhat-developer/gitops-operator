@@ -62,7 +62,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		It("reconciles server and gRPC Ingress creation, updates, and deletion", Label("xks"), func() {
 
 			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			defer cleanupFunc()
+			DeferCleanup(cleanupFunc)
 
 			By("creating Argo CD with server and gRPC ingress enabled (server.insecure unset)")
 			argoCD := &argov1beta1api.ArgoCD{
@@ -140,7 +140,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		It("does not modify or delete an Ingress it does not own", Label("xks"), func() {
 
 			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			defer cleanupFunc()
+			DeferCleanup(cleanupFunc)
 
 			By("creating a user-owned Ingress with the name the operator would use")
 			pathType := networkingv1.PathTypeImplementationSpecific

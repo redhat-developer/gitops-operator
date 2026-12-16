@@ -28,10 +28,9 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 	Context("1-084_validate_prune_templates", func() {
 		var (
-			k8sClient   client.Client
-			ctx         context.Context
-			ns          *corev1.Namespace
-			cleanupFunc func()
+			k8sClient client.Client
+			ctx       context.Context
+			ns        *corev1.Namespace
 		)
 
 		BeforeEach(func() {
@@ -39,7 +38,9 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			k8sClient, _ = fixtureUtils.GetE2ETestKubeClient()
 			ctx = context.Background()
 
+			var cleanupFunc func()
 			ns, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			DeferCleanup(cleanupFunc)
 
 			// permissions
 			err := k8sClient.Get(ctx, client.ObjectKeyFromObject(ns), ns)
@@ -61,7 +62,6 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 		})
 
 		AfterEach(func() {
-			defer cleanupFunc()
 			fixture.OutputDebugOnFail(ns)
 		})
 

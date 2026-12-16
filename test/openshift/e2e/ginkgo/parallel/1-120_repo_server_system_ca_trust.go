@@ -163,10 +163,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			cmCert := createCmFromCert(ns, getCACert("github.com"))
 			Expect(k8sClient.Create(ctx, cmCert)).To(Succeed())
-			defer func() { _ = k8sClient.Delete(ctx, cmCert) }()
+			DeferCleanup(func() { _ = k8sClient.Delete(ctx, cmCert) })
 			secretCert := createSecretFromCert(ns, getCACert("github.io"))
 			Expect(k8sClient.Create(ctx, secretCert)).To(Succeed())
-			defer func() { _ = k8sClient.Delete(ctx, secretCert) }()
+			DeferCleanup(func() { _ = k8sClient.Delete(ctx, secretCert) })
 
 			pluginCm, pluginContainer, pluginVolumes := createGitPullingPlugin(ns)
 			Expect(k8sClient.Create(ctx, pluginCm)).To(Succeed())
@@ -286,7 +286,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating ConfigMap with 1 cert")
 			cmCert := createCmFromCert(ns, getCACert("github.com"))
-			defer func() { _ = k8sClient.Delete(ctx, cmCert) }()
+			DeferCleanup(func() { _ = k8sClient.Delete(ctx, cmCert) })
 			expectReconcile(k8sClient, ns, true, func() {
 				Expect(k8sClient.Create(ctx, cmCert)).To(Succeed())
 			})
@@ -295,7 +295,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating Secret with 1 cert")
 			secretCert := createSecretFromCert(ns, getCACert("github.io"))
-			defer func() { _ = k8sClient.Delete(ctx, secretCert) }()
+			DeferCleanup(func() { _ = k8sClient.Delete(ctx, secretCert) })
 			expectReconcile(k8sClient, ns, true, func() {
 				Expect(k8sClient.Create(ctx, secretCert)).To(Succeed())
 			})

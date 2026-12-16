@@ -47,9 +47,6 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			test_1_25_argo1  *corev1.Namespace
 			test_1_25_argo2  *corev1.Namespace
 			test_1_25_target *corev1.Namespace
-			cleanup1         func()
-			cleanup2         func()
-			cleanup3         func()
 		)
 
 		BeforeEach(func() {
@@ -61,27 +58,22 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 		AfterEach(func() {
 
 			fixture.OutputDebugOnFail("test-1-25-argo1", "test-1-25-argo2", "test-1-25-target")
-
-			if cleanup3 != nil {
-				cleanup3()
-			}
-			if cleanup2 != nil {
-				cleanup2()
-			}
-			if cleanup1 != nil {
-				cleanup1()
-			}
 		})
 
 		It("ensuring that managed-by label can transition between two different Argo CD instances", func() {
 
 			By("creating 3 namespaces: 2 contain argo cd instances, and one will be managed by one of those namespaces")
 
+			var cleanup1, cleanup2, cleanup3 func()
+
 			test_1_25_argo1, cleanup1 = fixture.CreateNamespaceWithCleanupFunc("test-1-25-argo1")
+			DeferCleanup(cleanup1)
 
 			test_1_25_argo2, cleanup2 = fixture.CreateNamespaceWithCleanupFunc("test-1-25-argo2")
+			DeferCleanup(cleanup2)
 
 			test_1_25_target, cleanup3 = fixture.CreateManagedNamespaceWithCleanupFunc("test-1-25-target", test_1_25_argo1.Name)
+			DeferCleanup(cleanup3)
 
 			argoCDtest_1_25_argo1 := &argov1beta1api.ArgoCD{
 				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: test_1_25_argo1.Name},
