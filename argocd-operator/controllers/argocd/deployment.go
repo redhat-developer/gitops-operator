@@ -1556,7 +1556,7 @@ func getPromoterInitContainer() []corev1.Container {
 		containers[0].Env = []corev1.EnvVar{
 			{
 				Name:  "EXTENSION_URL",
-				Value: common.GitopsPromoterExtensionURL,
+				Value: common.GitOpsPromoterExtensionURL,
 			},
 		}
 	}

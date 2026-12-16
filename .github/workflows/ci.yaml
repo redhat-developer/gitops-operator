@@ -93,7 +93,7 @@ jobs:
           LINT_AUTOFIX=false make lint
 
   verify_argo_cd_has_updated_dependencies:
-    name: Verify Argo CD has updated dependencies, for the given target version
+    name: Verify Argo CD and GitOps Promoter has updated dependencies, for the given target version
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
