@@ -42,7 +42,6 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 		var (
 			k8sClient client.Client
 			ctx       context.Context
-			ns        *corev1.Namespace
 		)
 
 		BeforeEach(func() {
@@ -52,16 +51,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			ctx = context.Background()
 		})
 
-		AfterEach(func() {
-			fixture.OutputDebugOnFail(ns)
-		})
-
 		It("verifies creating and configuring a user-defined AppProject instance with target namespaces and Application CR referencing it", func() {
 
 			By("creating namespace-scoped Argo CD instance")
-			var cleanupFunc func()
-			ns, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(cleanupFunc)
+			ns := fixture.CreatePerTestNs()
 
 			argoCD := &argov1beta1api.ArgoCD{
 				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
