@@ -54,3 +54,8 @@ func SetOAuthAPIFound(found bool) {
 func SetOLMAPIFound(found bool) {
 	olmAPIFound = found
 }
+
+// *** THIS SHOULD ONLY BE USED FOR UNIT TESTING ***
+func SetValidatingAdmissionPolicyAPIFound(found bool) {
+	admissionPolicyAPIFound = found
+}
