@@ -3349,10 +3349,11 @@ func TestReconcileArgoCD_reconcileRedisDeployment_customLabelsAndAnnotations(t *
 
 func TestBuildRedisArgs(t *testing.T) {
 	tests := []struct {
-		name       string
-		centralTLS tlsProfile.TLSConfigProfile
-		expected   []string
-		wantErr    bool
+		name        string
+		centralTLS  tlsProfile.TLSConfigProfile
+		fipsEnabled bool
+		expected    []string
+		wantErr     bool
 	}{
 		{
 			name: "central TLS config with invalid min version",
@@ -3436,11 +3437,88 @@ func TestBuildRedisArgs(t *testing.T) {
 			},
 			wantErr: false,
 		},
+		{
+			name: "central TLS config with curve preferences including PQC groups",
+			centralTLS: tlsProfile.TLSConfigProfile{
+				MinVersion: configv1.VersionTLS12,
+				CurvePreferences: []configv1.TLSGroup{
+					configv1.TLSGroupX25519MLKEM768,
+					configv1.TLSGroupX25519,
+					configv1.TLSGroupSecP256r1,
+					configv1.TLSGroupSecP384r1,
+				},
+			},
+			expected: []string{
+				"--tls-protocols",
+				"TLSv1.2",
+				"--tls-groups",
+				"X25519MLKEM768:X25519:secp256r1:secp384r1",
+			},
+			wantErr: false,
+		},
+		{
+			name: "central TLS config with ciphers and curve preferences",
+			centralTLS: tlsProfile.TLSConfigProfile{
+				MinVersion: configv1.VersionTLS13,
+				Ciphers: []string{
+					"TLS_AES_128_GCM_SHA256",
+				},
+				CurvePreferences: []configv1.TLSGroup{
+					configv1.TLSGroupX25519,
+					configv1.TLSGroupSecP256r1,
+				},
+			},
+			expected: []string{
+				"--tls-protocols",
+				"TLSv1.3",
+				"--tls-ciphersuites",
+				"TLS_AES_128_GCM_SHA256",
+				"--tls-groups",
+				"X25519:secp256r1",
+			},
+			wantErr: false,
+		},
+		{
+			name: "FIPS mode filters non-compliant OpenSSL curve preferences",
+			centralTLS: tlsProfile.TLSConfigProfile{
+				MinVersion: configv1.VersionTLS12,
+				CurvePreferences: []configv1.TLSGroup{
+					configv1.TLSGroupX25519MLKEM768,
+					configv1.TLSGroupX25519,
+					configv1.TLSGroupSecP256r1,
+					configv1.TLSGroupSecP384r1,
+				},
+			},
+			fipsEnabled: true,
+			expected: []string{
+				"--tls-protocols",
+				"TLSv1.2",
+				"--tls-groups",
+				"secp256r1:secp384r1",
+			},
+			wantErr: false,
+		},
+		{
+			name: "FIPS mode omits tls-groups when all preferences are non-compliant",
+			centralTLS: tlsProfile.TLSConfigProfile{
+				MinVersion: configv1.VersionTLS13,
+				CurvePreferences: []configv1.TLSGroup{
+					configv1.TLSGroupX25519MLKEM768,
+					configv1.TLSGroupX25519,
+				},
+			},
+			fipsEnabled: true,
+			expected: []string{
+				"--tls-protocols",
+				"TLSv1.3",
+			},
+			wantErr: false,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := BuildRedisArgsFromClusterTLSProfile(tt.centralTLS)
+			got := BuildRedisArgsFromClusterTLSProfile(tt.centralTLS, tt.fipsEnabled)
 			if !reflect.DeepEqual(got, tt.expected) {
 				t.Fatalf("expected %#v got %#v", tt.expected, got)
 			}
