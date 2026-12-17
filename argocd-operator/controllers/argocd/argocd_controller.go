@@ -385,6 +385,10 @@ func (r *ReconcileArgoCD) internalReconcile(ctx context.Context, request ctrl.Re
 			reqLogger.Info(err.Error())
 			return reconcile.Result{RequeueAfter: 5 * time.Second}, argocd, argoCDStatus, nil
 		}
+		if errs.Is(err, errSourceNamespaceRBACHandoffPending) {
+			reqLogger.Info(err.Error())
+			return reconcile.Result{RequeueAfter: 5 * time.Second}, argocd, argoCDStatus, nil
+		}
 		// Error reconciling ArgoCD sub-resources - requeue the request.
 		return reconcile.Result{}, argocd, argoCDStatus, err
 	}
@@ -455,6 +459,12 @@ func (r *ReconcileArgoCD) restoreTrackingLabelsForOrphanedNamespaces(ctx context
 // Orphan validation helpers
 // Core predicate that guarantees convergence and safety
 func isOrphanedRole(role *rbacv1.Role, cr *argoproj.ArgoCD) bool {
+	// Defense-in-depth: an Image Updater-managed Role must never be treated as an orphaned
+	// sourceNamespaces Role, even if it happens to carry a legacy name that collides with the
+	// sourceNamespaces naming scheme (see imageUpdaterRoleNameForNamespace in image_updater.go).
+	if role.Labels[imageUpdaterManagedNamespaceLabel] == "true" {
+		return false
+	}
 	isAppSetRole := role.Name == getResourceNameForApplicationSetSourceNamespaces(cr)
 	isAppRole := role.Name == getRoleNameForApplicationSourceNamespaces(role.Namespace, cr)
 

@@ -299,6 +299,25 @@ func (r *ReconcileArgoCD) reconcileRoleBinding(name string, rules []v1.PolicyRul
 			}
 
 			if roleBindingExists {
+				// Defense-in-depth: this RoleBinding is looked up purely by name, which can
+				// collide with a legacy-named Image Updater RoleBinding (see
+				// imageUpdaterRoleNameForNamespace in image_updater.go). Defer to Image Updater
+				// unless its CRD has been confirmed absent (IsImageUpdaterAPIConfirmedAbsent,
+				// backed by a direct CustomResourceDefinition lookup -- see util.go): while the
+				// CRD is present, reconcileImageUpdaterController runs later in the same
+				// reconcileResources pass and can migrate this namespace off the legacy name
+				// itself; while that lookup is merely unknown (e.g. a transient API server error
+				// during the one-time startup InspectCluster call), Image Updater may still be
+				// actively using this RoleBinding, so reclaiming it here would strip a live grant
+				// with no later step to recreate it. Only once the CRD is confirmed absent does
+				// reconcileImageUpdaterController never run at all -- not even to clean up after
+				// being disabled -- making it safe, and necessary, to reclaim the RoleBinding
+				// instead of leaving it permanently stuck.
+				reclaimedFromImageUpdater := existingRoleBinding.Labels[imageUpdaterManagedNamespaceLabel] == "true"
+				if reclaimedFromImageUpdater && !IsImageUpdaterAPIConfirmedAbsent() {
+					log.Info("skipping sourceNamespaces reconciliation of RoleBinding: it is managed by Image Updater", "rolebinding", existingRoleBinding.Name, "namespace", existingRoleBinding.Namespace)
+					continue
+				}
 				// reconcile role bindings for namespaces already containing managed-by-cluster-argocd label only
 				if n, ok := namespace.Labels[common.ArgoCDManagedByClusterArgoCDLabel]; !ok || n != cr.Namespace {
 					continue
@@ -310,8 +329,15 @@ func (r *ReconcileArgoCD) reconcileRoleBinding(name string, rules []v1.PolicyRul
 						return err
 					}
 				} else {
+					// Reclaiming a RoleBinding that still carries the Image Updater label (only
+					// reachable here once IsImageUpdaterAPIConfirmedAbsent() is true): strip it so
+					// a reinstalled Image Updater CRD doesn't later mistake this RoleBinding, now
+					// owned by sourceNamespaces, for one of its own.
+					if reclaimedFromImageUpdater {
+						delete(existingRoleBinding.Labels, imageUpdaterManagedNamespaceLabel)
+					}
 					// if the Subjects differ, update the role bindings
-					if !reflect.DeepEqual(roleBinding.Subjects, existingRoleBinding.Subjects) {
+					if reclaimedFromImageUpdater || !reflect.DeepEqual(roleBinding.Subjects, existingRoleBinding.Subjects) {
 						existingRoleBinding.Subjects = roleBinding.Subjects
 						argoutil.LogResourceUpdate(log, existingRoleBinding, "updating subjects")
 						if err = r.Update(context.TODO(), existingRoleBinding); err != nil {
