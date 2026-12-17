@@ -130,6 +130,23 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				Eventually(&monitoringv1.ServiceMonitor{ObjectMeta: metav1.ObjectMeta{Name: smName, Namespace: ns.Name}}).Should(k8sFixture.ExistByName())
 			}
 
+			By("monitoring ApplicationSet only while the controller is enabled")
+			appSetMonitor := &monitoringv1.ServiceMonitor{ObjectMeta: metav1.ObjectMeta{
+				Name: "argocd-applicationset-controller", Namespace: ns.Name,
+			}}
+			Eventually(appSetMonitor).Should(k8sFixture.NotExistByName())
+			argocdFixture.Update(argoCD, func(ac *argov1beta1api.ArgoCD) {
+				ac.Spec.ApplicationSet = &argov1beta1api.ArgoCDApplicationSet{Enabled: new(true)}
+			})
+			Eventually(appSetMonitor).Should(k8sFixture.ExistByName())
+			argocdFixture.Update(argoCD, func(ac *argov1beta1api.ArgoCD) {
+				ac.Spec.ApplicationSet.Enabled = new(false)
+			})
+			Eventually(appSetMonitor).Should(k8sFixture.NotExistByName())
+			for _, smName := range serviceMonitorsShouldExist {
+				Eventually(&monitoringv1.ServiceMonitor{ObjectMeta: metav1.ObjectMeta{Name: smName, Namespace: ns.Name}}).Should(k8sFixture.ExistByName())
+			}
+
 			By("verifying the default AppProject exists")
 			Eventually(&argocdv1alpha1.AppProject{ObjectMeta: metav1.ObjectMeta{Name: "default", Namespace: ns.Name}}).Should(k8sFixture.ExistByName())
 

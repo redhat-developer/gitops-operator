@@ -3,6 +3,12 @@
 
 OpenShift GitOps automatically detects Argo CD instances on the cluster and wires them up with the cluster monitoring stack. Instances in an `openshift-*` namespace need no extra configuration. Instances in other namespaces need user-workload monitoring: set `enableUserWorkload: true` in the `cluster-monitoring-config` ConfigMap in `openshift-monitoring`. Alerts appear under **Observe → Alerting**.
 
+## ApplicationSet controller metrics
+
+When the ApplicationSet controller is enabled, the Operator creates a `ServiceMonitor` in the Argo CD instance namespace. For the default instance, `openshift-gitops-applicationset-controller` selects the Service of the same name and scrapes its `metrics` port (8080). Disabling ApplicationSet or setting `spec.monitoring.disableMetrics: true` removes the Operator-owned monitor. Re-enabling both restores it.
+
+On upgrade, the Operator creates the monitor for existing eligible instances. It leaves a user-managed monitor with the same name unchanged. If you already scrape this Service through a differently named monitor, check for duplicate targets after upgrading.
+
 ## Application alerts
 
 By default, the Operator creates two `PrometheusRule` objects in the Argo CD instance namespace:
