@@ -142,19 +142,147 @@ func NameWithSuffix(meta metav1.ObjectMeta, suffix string) string {
 }
 
 func CheckClusterRoleOwnership(clusterRole *v1.ClusterRole, cr *argoproj.ArgoCD) bool {
+	if clusterRole == nil || cr == nil {
+		return false
+	}
 	managedByLabelValue, managedByLabelExists := clusterRole.Labels[common.ArgoCDKeyManagedBy]
 	if managedByLabelExists && managedByLabelValue != cr.Name {
+		return false
+	}
+	if !matchesOwnerAnnotationsIfPresent(clusterRole.GetAnnotations(), cr) {
 		return false
 	}
 	return true
 }
 
 func CheckClusterRoleBindingOwnership(clusterRoleBinding *v1.ClusterRoleBinding, cr *argoproj.ArgoCD) bool {
+	if clusterRoleBinding == nil || cr == nil {
+		return false
+	}
 	managedByLabelValue, managedByLabelExists := clusterRoleBinding.Labels[common.ArgoCDKeyManagedBy]
 	if managedByLabelExists && managedByLabelValue != cr.Name {
 		return false
 	}
+	if !matchesOwnerAnnotationsIfPresent(clusterRoleBinding.GetAnnotations(), cr) {
+		return false
+	}
 	return true
+}
+
+func matchesOwnerAnnotationsIfPresent(annotations map[string]string, cr *argoproj.ArgoCD) bool {
+	if len(annotations) == 0 {
+		return true
+	}
+	if annName, ok := annotations[common.AnnotationName]; ok && annName != cr.Name {
+		return false
+	}
+	if annNamespace, ok := annotations[common.AnnotationNamespace]; ok && annNamespace != cr.Namespace {
+		return false
+	}
+	if annUID, ok := annotations[common.AnnotationUID]; ok && annUID != "" && annUID != string(cr.UID) {
+		return false
+	}
+	return true
+}
+
+// IsOwnedByArgoCD reports whether obj belongs to the exact ArgoCD instance cr,
+// verifying complete CR identity (namespace, name, and UID when available).
+// It fails closed when ownership cannot be verified to prevent cross-namespace
+// deletion when same-named ArgoCD CRs exist in different namespaces.
+func IsOwnedByArgoCD(obj client.Object, cr *argoproj.ArgoCD) bool {
+	if obj == nil || cr == nil || cr.Name == "" || cr.Namespace == "" {
+		return false
+	}
+
+	// 1. Check Kubernetes OwnerReferences for namespaced resources owned by an ArgoCD CR.
+	for _, ref := range obj.GetOwnerReferences() {
+		if ref.Kind == "ArgoCD" && strings.HasPrefix(ref.APIVersion, "argoproj.io/") {
+			if obj.GetNamespace() != cr.Namespace || ref.Name != cr.Name {
+				return false
+			}
+			if ref.UID != "" && ref.UID != cr.UID {
+				return false
+			}
+			return true
+		}
+	}
+
+	// 2. Check explicit ArgoCD ownership annotations (set by AnnotationsForCluster).
+	annotations := obj.GetAnnotations()
+	annName, hasName := annotations[common.AnnotationName]
+	annNamespace, hasNamespace := annotations[common.AnnotationNamespace]
+	annUID, hasUID := annotations[common.AnnotationUID]
+	if hasName || hasNamespace || hasUID {
+		if annName != cr.Name || annNamespace != cr.Namespace {
+			return false
+		}
+		if annUID != "" && annUID != string(cr.UID) {
+			return false
+		}
+		return true
+	}
+
+	// 3. Legacy fallback for pre-upgrade resources created without ownership annotations
+	//    or OwnerReferences. Always require matching managed-by label AND unambiguous
+	//    namespace verification; otherwise fail closed.
+	labels := obj.GetLabels()
+	if labels[common.ArgoCDKeyManagedBy] != cr.Name {
+		return false
+	}
+
+	switch res := obj.(type) {
+	case *v1.ClusterRoleBinding:
+		return subjectsOwnedByNamespace(res.Subjects, cr.Namespace)
+	case *v1.RoleBinding:
+		if len(res.Subjects) > 0 {
+			return subjectsOwnedByNamespace(res.Subjects, cr.Namespace)
+		}
+		return res.Namespace == cr.Namespace
+	case *v1.ClusterRole:
+		return legacyClusterRoleOwnedByArgoCD(res, cr)
+	default:
+		// For namespaced resources (e.g. ControllerConfiguration) without owner annotations,
+		// verify the object resides in the owning CR's namespace.
+		return obj.GetNamespace() != "" && obj.GetNamespace() == cr.Namespace
+	}
+}
+
+func subjectsOwnedByNamespace(subjects []v1.Subject, namespace string) bool {
+	if len(subjects) == 0 || namespace == "" {
+		return false
+	}
+	hasServiceAccount := false
+	for _, subj := range subjects {
+		if subj.Kind == v1.ServiceAccountKind {
+			if subj.Namespace != namespace {
+				return false
+			}
+			hasServiceAccount = true
+		} else if subj.Namespace != "" && subj.Namespace != namespace {
+			return false
+		}
+	}
+	return hasServiceAccount
+}
+
+func legacyClusterRoleOwnedByArgoCD(clusterRole *v1.ClusterRole, cr *argoproj.ArgoCD) bool {
+	labels := clusterRole.GetLabels()
+	partOf := labels[common.ArgoCDKeyPartOf]
+	comp := labels[common.ArgoCDKeyComponent]
+	if comp == "" {
+		return false
+	}
+	switch partOf {
+	case "argocd-agent":
+		return clusterRole.Name == fmt.Sprintf("%s-%s-agent-%s", cr.Name, cr.Namespace, comp)
+	case "promoter":
+		baseName := fmt.Sprintf("%s-%s-%s", cr.Name, cr.Namespace, comp)
+		return clusterRole.Name == baseName ||
+			clusterRole.Name == baseName+"-apiserver-cert-rotation" ||
+			clusterRole.Name == baseName+"-promotionstrategydetails-viewer"
+	default:
+		return false
+	}
 }
 
 // NameWithSuffixForStatefulSet returns a StatefulSet name that stays within the Kubernetes
@@ -215,6 +343,9 @@ func LabelsForCluster(cr *argoproj.ArgoCD) map[string]string {
 // AnnotationsForCluster returns the annotations for all cluster resources.
 func AnnotationsForCluster(cr *argoproj.ArgoCD) map[string]string {
 	annotations := common.DefaultAnnotations(cr.Name, cr.Namespace)
+	if cr.UID != "" {
+		annotations[common.AnnotationUID] = string(cr.UID)
+	}
 	return annotations
 }
 

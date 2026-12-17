@@ -421,10 +421,14 @@ func (r *ReconcileArgoCD) reconcileClusterRole(componentName string, policyRules
 	return existingClusterRole, nil
 }
 
-func deleteClusterRoles(c client.Client, clusterRoleList *v1.ClusterRoleList) error {
-	for _, clusterRole := range clusterRoleList.Items {
-		argoutil.LogResourceDeletion(log, &clusterRole, "cleaning up cluster resources")
-		if err := c.Delete(context.TODO(), &clusterRole); err != nil {
+func deleteClusterRoles(c client.Client, clusterRoleList *v1.ClusterRoleList, cr *argoproj.ArgoCD) error {
+	for i := range clusterRoleList.Items {
+		clusterRole := &clusterRoleList.Items[i]
+		if !argoutil.IsOwnedByArgoCD(clusterRole, cr) {
+			continue
+		}
+		argoutil.LogResourceDeletion(log, clusterRole, "cleaning up cluster resources")
+		if err := c.Delete(context.TODO(), clusterRole); err != nil {
 			return fmt.Errorf("failed to delete ClusterRole %q during cleanup: %w", clusterRole.Name, err)
 		}
 	}

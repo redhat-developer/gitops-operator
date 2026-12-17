@@ -443,20 +443,28 @@ func (r *ReconcileArgoCD) reconcileClusterRoleBinding(name string, role *v1.Clus
 	return r.Create(context.TODO(), roleBinding)
 }
 
-func deleteClusterRoleBindings(c client.Client, clusterBindingList *v1.ClusterRoleBindingList) error {
-	for _, clusterBinding := range clusterBindingList.Items {
-		argoutil.LogResourceDeletion(log, &clusterBinding, "cleaning up cluster resources")
-		if err := c.Delete(context.TODO(), &clusterBinding); err != nil {
+func deleteClusterRoleBindings(c client.Client, clusterBindingList *v1.ClusterRoleBindingList, cr *argoproj.ArgoCD) error {
+	for i := range clusterBindingList.Items {
+		clusterBinding := &clusterBindingList.Items[i]
+		if !argoutil.IsOwnedByArgoCD(clusterBinding, cr) {
+			continue
+		}
+		argoutil.LogResourceDeletion(log, clusterBinding, "cleaning up cluster resources")
+		if err := c.Delete(context.TODO(), clusterBinding); err != nil {
 			return fmt.Errorf("failed to delete ClusterRoleBinding %q during cleanup: %w", clusterBinding.Name, err)
 		}
 	}
 	return nil
 }
 
-func deleteRoleBindings(c client.Client, roleBindingList *v1.RoleBindingList) error {
-	for _, roleBinding := range roleBindingList.Items {
-		argoutil.LogResourceDeletion(log, &roleBinding, "cleaning up cluster resources")
-		if err := c.Delete(context.TODO(), &roleBinding); err != nil {
+func deleteRoleBindings(c client.Client, roleBindingList *v1.RoleBindingList, cr *argoproj.ArgoCD) error {
+	for i := range roleBindingList.Items {
+		roleBinding := &roleBindingList.Items[i]
+		if !argoutil.IsOwnedByArgoCD(roleBinding, cr) {
+			continue
+		}
+		argoutil.LogResourceDeletion(log, roleBinding, "cleaning up cluster resources")
+		if err := c.Delete(context.TODO(), roleBinding); err != nil {
 			return fmt.Errorf("failed to delete RoleBinding %q during cleanup: %w", roleBinding.Name, err)
 		}
 	}

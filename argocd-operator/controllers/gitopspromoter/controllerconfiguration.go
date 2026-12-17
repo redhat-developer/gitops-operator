@@ -26,7 +26,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	argoproj "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
-	"github.com/redhat-developer/gitops-operator/argocd-operator/common"
 	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
 )
 
@@ -46,8 +45,7 @@ func ReconcilePromoterControllerConfiguration(client client.Client, compName str
 
 	if exists {
 		if !cr.Spec.Promoter.IsEnabled() || !allowed {
-			expectedLabels := buildLabelsForPromoterResources(compName, cr)
-			if controllerConfiguration.Labels[common.ArgoCDKeyManagedBy] != expectedLabels[common.ArgoCDKeyManagedBy] {
+			if !argoutil.IsOwnedByArgoCD(controllerConfiguration, cr) {
 				return controllerConfiguration, nil
 			}
 			argoutil.LogResourceDeletion(log, controllerConfiguration, "promoter controller configuration is being deleted due to being disabled")
@@ -86,9 +84,10 @@ func buildControllerConfiguration(compName string, cr *argoproj.ArgoCD) *promote
 		ObjectMeta: metav1.ObjectMeta{
 			// At the current moment, the controller fetches a configuration with the hard coded name of promoter-controller-configuration
 			// https://github.com/argoproj-labs/gitops-promoter/blob/1f41d319c802c593ac91247ffe30b822680cfdd5/internal/settings/manager.go#L17
-			Name:      "promoter-controller-configuration",
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForPromoterResources(compName, cr),
+			Name:        "promoter-controller-configuration",
+			Namespace:   cr.Namespace,
+			Labels:      buildLabelsForPromoterResources(compName, cr),
+			Annotations: argoutil.AnnotationsForCluster(cr),
 		},
 		Spec: promoter.ControllerConfigurationSpec{
 			PromotionStrategy: promoter.PromotionStrategyConfiguration{
@@ -204,11 +203,15 @@ func isRateLimiterUnset(rl promoter.RateLimiter) bool {
 		len(rl.MaxOf) == 0
 }
 
-// DeleteControllerConfigurations deletes a list of ControllerConfigurations
-func DeleteControllerConfigurations(c client.Client, controllerConfigList *promoter.ControllerConfigurationList) error {
-	for _, config := range controllerConfigList.Items {
-		argoutil.LogResourceDeletion(log, &config, "cleaning up cluster resources")
-		if err := c.Delete(context.TODO(), &config); err != nil {
+// DeleteControllerConfigurations deletes ControllerConfigurations owned by cr.
+func DeleteControllerConfigurations(c client.Client, controllerConfigList *promoter.ControllerConfigurationList, cr *argoproj.ArgoCD) error {
+	for i := range controllerConfigList.Items {
+		config := &controllerConfigList.Items[i]
+		if !argoutil.IsOwnedByArgoCD(config, cr) {
+			continue
+		}
+		argoutil.LogResourceDeletion(log, config, "cleaning up cluster resources")
+		if err := c.Delete(context.TODO(), config); err != nil {
 			return fmt.Errorf("failed to delete ControllerConfiguration %s during cleanup: %w", config.Name, err)
 		}
 	}

@@ -580,6 +580,236 @@ func TestReconcileArgoCD_CleanUp(t *testing.T) {
 	}
 }
 
+func TestReconcileArgoCD_CleanUp_SameNameDifferentNamespaces(t *testing.T) {
+	argoutil.SetRouteAPIFound(true)
+	logf.SetLogger(ZapLogger(true))
+
+	victim := makeTestArgoCD(func(a *argoproj.ArgoCD) {
+		a.Name = "shared-name"
+		a.Namespace = "victim"
+		a.UID = types.UID("victim-uid")
+	})
+
+	tenant := makeTestArgoCD(
+		func(a *argoproj.ArgoCD) {
+			a.Name = "shared-name"
+			a.Namespace = "tenant"
+			a.UID = types.UID("tenant-uid")
+		},
+		deletedAt(time.Now()),
+		addFinalizer(common.ArgoCDDeletionFinalizer),
+	)
+
+	// Victim resources across cluster-scoped, victim namespace, managed namespace, and legacy promoter/agent resources.
+	victimAppCtrlCR := newClusterRole(common.ArgoCDApplicationControllerComponent, []rbacv1.PolicyRule{}, victim)
+	victimServerCR := newClusterRole(common.ArgoCDServerComponent, []rbacv1.PolicyRule{}, victim)
+	victimAppCtrlCRB := newClusterRoleBindingWithname(common.ArgoCDApplicationControllerComponent, victim)
+	victimAppCtrlCRB.Subjects = []rbacv1.Subject{{Kind: rbacv1.ServiceAccountKind, Name: "shared-name-argocd-application-controller", Namespace: victim.Namespace}}
+	victimServerCRB := newClusterRoleBindingWithname(common.ArgoCDServerComponent, victim)
+	victimServerCRB.Subjects = []rbacv1.Subject{{Kind: rbacv1.ServiceAccountKind, Name: "shared-name-argocd-server", Namespace: victim.Namespace}}
+
+	victimOwnRB := newRoleBindingWithname(common.ArgoCDServerComponent, victim)
+	victimOwnRB.OwnerReferences = []metav1.OwnerReference{{
+		APIVersion: "argoproj.io/v1beta1",
+		Kind:       "ArgoCD",
+		Name:       victim.Name,
+		UID:        victim.UID,
+	}}
+	victimManagedNSRB := newRoleBindingWithname(common.ArgoCDServerComponent, victim)
+	victimManagedNSRB.Namespace = "victim-managed"
+	victimManagedNSRB.Subjects = []rbacv1.Subject{{Kind: rbacv1.ServiceAccountKind, Name: "shared-name-argocd-server", Namespace: victim.Namespace}}
+
+	// Legacy unannotated promoter RoleBinding in kube-system owned by victim via subject namespace.
+	victimPromoterKubeSystemRB := &rbacv1.RoleBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "shared-name-victim-promoter-apiserver-extension-auth-reader",
+			Namespace: "kube-system",
+			Labels: map[string]string{
+				common.ArgoCDKeyManagedBy: victim.Name,
+				common.ArgoCDKeyPartOf:    "promoter",
+			},
+		},
+		Subjects: []rbacv1.Subject{{
+			Kind:      rbacv1.ServiceAccountKind,
+			Name:      "shared-name-promoter-apiserver",
+			Namespace: victim.Namespace,
+		}},
+	}
+
+	// Legacy unannotated argocd-agent ClusterRole and ClusterRoleBinding owned by victim.
+	victimAgentCR := &rbacv1.ClusterRole{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "shared-name-victim-agent-principal",
+			Labels: map[string]string{
+				common.ArgoCDKeyManagedBy: victim.Name,
+				common.ArgoCDKeyPartOf:    "argocd-agent",
+				common.ArgoCDKeyComponent: "principal",
+			},
+		},
+	}
+	victimAgentCRB := &rbacv1.ClusterRoleBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "shared-name-victim-agent-principal",
+			Labels: map[string]string{
+				common.ArgoCDKeyManagedBy: victim.Name,
+				common.ArgoCDKeyPartOf:    "argocd-agent",
+				common.ArgoCDKeyComponent: "principal",
+			},
+		},
+		Subjects: []rbacv1.Subject{{
+			Kind:      rbacv1.ServiceAccountKind,
+			Name:      "shared-name-agent-principal",
+			Namespace: victim.Namespace,
+		}},
+	}
+
+	victimPromoterConfig := &promoter.ControllerConfiguration{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:        "promoter-controller-configuration",
+			Namespace:   victim.Namespace,
+			Labels:      map[string]string{common.ArgoCDKeyManagedBy: victim.Name},
+			Annotations: argoutil.AnnotationsForCluster(victim),
+		},
+	}
+
+	// Tenant resources that MUST be cleaned up when tenant CR is deleted.
+	tenantAppCtrlCR := newClusterRole(common.ArgoCDApplicationControllerComponent, []rbacv1.PolicyRule{}, tenant)
+	tenantAppCtrlCRB := newClusterRoleBindingWithname(common.ArgoCDApplicationControllerComponent, tenant)
+	tenantAppCtrlCRB.Subjects = []rbacv1.Subject{{Kind: rbacv1.ServiceAccountKind, Name: "shared-name-argocd-application-controller", Namespace: tenant.Namespace}}
+	tenantOwnRB := newRoleBindingWithname(common.ArgoCDServerComponent, tenant)
+	tenantPromoterConfig := &promoter.ControllerConfiguration{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:        "promoter-controller-configuration",
+			Namespace:   tenant.Namespace,
+			Labels:      map[string]string{common.ArgoCDKeyManagedBy: tenant.Name},
+			Annotations: argoutil.AnnotationsForCluster(tenant),
+		},
+	}
+
+	resources := []client.Object{
+		victim,
+		tenant,
+		victimAppCtrlCR,
+		victimServerCR,
+		victimAppCtrlCRB,
+		victimServerCRB,
+		victimOwnRB,
+		victimManagedNSRB,
+		victimPromoterKubeSystemRB,
+		victimAgentCR,
+		victimAgentCRB,
+		victimPromoterConfig,
+		tenantAppCtrlCR,
+		tenantAppCtrlCRB,
+		tenantOwnRB,
+		tenantPromoterConfig,
+	}
+
+	subresObjs := []client.Object{victim, tenant}
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme)
+	cl := makeTestReconcilerClient(sch, resources, subresObjs, nil)
+	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+
+	assert.NoError(t, createNamespace(r, victim.Namespace, ""))
+	assert.NoError(t, createNamespace(r, tenant.Namespace, ""))
+
+	_, err := r.Reconcile(context.TODO(), reconcile.Request{
+		NamespacedName: types.NamespacedName{Name: tenant.Name, Namespace: tenant.Namespace},
+	})
+	assert.NoError(t, err)
+
+	// Verify tenant's own resources were deleted.
+	tenantDeleted := []struct {
+		desc string
+		ns   string
+		name string
+		obj  client.Object
+	}{
+		{"tenant ClusterRole", "", tenantAppCtrlCR.Name, &rbacv1.ClusterRole{}},
+		{"tenant ClusterRoleBinding", "", tenantAppCtrlCRB.Name, &rbacv1.ClusterRoleBinding{}},
+		{"tenant RoleBinding", tenantOwnRB.Namespace, tenantOwnRB.Name, &rbacv1.RoleBinding{}},
+		{"tenant ControllerConfiguration", tenantPromoterConfig.Namespace, tenantPromoterConfig.Name, &promoter.ControllerConfiguration{}},
+	}
+	for _, tc := range tenantDeleted {
+		t.Run("deleted "+tc.desc, func(t *testing.T) {
+			found, err := argoutil.IsObjectFound(r.Client, tc.ns, tc.name, tc.obj)
+			assert.NoError(t, err)
+			assert.False(t, found, "expected %s (%s/%s) to be deleted", tc.desc, tc.ns, tc.name)
+		})
+	}
+
+	// Verify all of victim's resources were preserved.
+	victimPreserved := []struct {
+		desc string
+		ns   string
+		name string
+		obj  client.Object
+	}{
+		{"victim application-controller ClusterRole", "", victimAppCtrlCR.Name, &rbacv1.ClusterRole{}},
+		{"victim server ClusterRole", "", victimServerCR.Name, &rbacv1.ClusterRole{}},
+		{"victim application-controller ClusterRoleBinding", "", victimAppCtrlCRB.Name, &rbacv1.ClusterRoleBinding{}},
+		{"victim server ClusterRoleBinding", "", victimServerCRB.Name, &rbacv1.ClusterRoleBinding{}},
+		{"victim own RoleBinding", victimOwnRB.Namespace, victimOwnRB.Name, &rbacv1.RoleBinding{}},
+		{"victim managed-namespace RoleBinding", victimManagedNSRB.Namespace, victimManagedNSRB.Name, &rbacv1.RoleBinding{}},
+		{"victim legacy kube-system promoter RoleBinding", victimPromoterKubeSystemRB.Namespace, victimPromoterKubeSystemRB.Name, &rbacv1.RoleBinding{}},
+		{"victim legacy agent ClusterRole", "", victimAgentCR.Name, &rbacv1.ClusterRole{}},
+		{"victim legacy agent ClusterRoleBinding", "", victimAgentCRB.Name, &rbacv1.ClusterRoleBinding{}},
+		{"victim promoter ControllerConfiguration", victimPromoterConfig.Namespace, victimPromoterConfig.Name, &promoter.ControllerConfiguration{}},
+	}
+	for _, tc := range victimPreserved {
+		t.Run("preserved "+tc.desc, func(t *testing.T) {
+			found, err := argoutil.IsObjectFound(r.Client, tc.ns, tc.name, tc.obj)
+			assert.NoError(t, err)
+			assert.True(t, found, "expected %s (%s/%s) to be preserved", tc.desc, tc.ns, tc.name)
+		})
+	}
+}
+
+func TestReconcileArgoCD_CleanUp_SameNameSameNamespaceDifferentUID(t *testing.T) {
+	argoutil.SetRouteAPIFound(true)
+	logf.SetLogger(ZapLogger(true))
+
+	// Resource owned by a newer CR instance (uid-new) in the same namespace with the same name.
+	newerCR := makeTestArgoCD(func(a *argoproj.ArgoCD) {
+		a.Name = "shared-name"
+		a.Namespace = "victim"
+		a.UID = types.UID("uid-new")
+	})
+	newerClusterRole := newClusterRole(common.ArgoCDServerComponent, []rbacv1.PolicyRule{}, newerCR)
+	newerClusterRoleBinding := newClusterRoleBindingWithname(common.ArgoCDServerComponent, newerCR)
+
+	// Deleting an older CR identity (uid-old) must not delete resources owned by uid-new.
+	deletingOldCR := makeTestArgoCD(
+		func(a *argoproj.ArgoCD) {
+			a.Name = "shared-name"
+			a.Namespace = "victim"
+			a.UID = types.UID("uid-old")
+		},
+		deletedAt(time.Now()),
+		addFinalizer(common.ArgoCDDeletionFinalizer),
+	)
+
+	resources := []client.Object{deletingOldCR, newerClusterRole, newerClusterRoleBinding}
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme)
+	cl := makeTestReconcilerClient(sch, resources, []client.Object{deletingOldCR}, nil)
+	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+
+	assert.NoError(t, createNamespace(r, deletingOldCR.Namespace, ""))
+
+	_, err := r.Reconcile(context.TODO(), reconcile.Request{
+		NamespacedName: types.NamespacedName{Name: deletingOldCR.Name, Namespace: deletingOldCR.Namespace},
+	})
+	assert.NoError(t, err)
+
+	found, err := argoutil.IsObjectFound(r.Client, "", newerClusterRole.Name, &rbacv1.ClusterRole{})
+	assert.NoError(t, err)
+	assert.True(t, found, "expected ClusterRole with different UID to be preserved")
+
+	found, err = argoutil.IsObjectFound(r.Client, "", newerClusterRoleBinding.Name, &rbacv1.ClusterRoleBinding{})
+	assert.NoError(t, err)
+	assert.True(t, found, "expected ClusterRoleBinding with different UID to be preserved")
+}
+
 func addFinalizer(finalizerParam string) argoCDOpt { //nolint:unparam
 	return func(a *argoproj.ArgoCD) {
 		a.Finalizers = append(a.Finalizers, finalizerParam)

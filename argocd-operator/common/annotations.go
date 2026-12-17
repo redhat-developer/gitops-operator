@@ -9,6 +9,10 @@ const (
 	// namespace a specific object is associated with
 	AnnotationNamespace = "argocds.argoproj.io/namespace"
 
+	// AnnotationUID is the annotation on child resources that specifies the UID of the ArgoCD
+	// instance a specific object is associated with
+	AnnotationUID = "argocds.argoproj.io/uid"
+
 	// AnnotationOpenShiftServiceCA is the annotation on services used to
 	// request a TLS certificate from OpenShift's Service CA for AutoTLS
 	AnnotationOpenShiftServiceCA = "service.beta.openshift.io/serving-cert-secret-name"
