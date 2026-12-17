@@ -339,10 +339,10 @@ vs-ssh.visualstudio.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC7Hr1oTWqNqOlzGJOf
 	ArgoCDDefaultWebTerminalEnabled = "false"
 
 	// GitOpsPromoterDefaultImageName is the default image name for the GitOps Promoter
-	GitOpsPromoterDefaultImageName = "quay.io/argoprojlabs/gitops-promoter:v0.49.0"
+	GitOpsPromoterDefaultImageName = "quay.io/argoprojlabs/gitops-promoter@sha256:d5799b11eb946f9d7561c07e20a920a0a5bb40dc48245b225960a725fd8bffb1" // v0.49.0
 
-	// GitopsPromoterExtensionInstallerName is the default url for the GitOps Promoter extension
-	GitopsPromoterExtensionURL = "https://github.com/argoproj-labs/gitops-promoter/releases/download/v0.49.0/gitops-promoter-argocd-extension.tar.gz"
+	// GitOpsPromoterExtensionURL is the default url for the GitOps Promoter extension
+	GitOpsPromoterExtensionURL = "https://github.com/argoproj-labs/gitops-promoter/releases/download/v0.49.0/gitops-promoter-argocd-extension.tar.gz"
 )
 
 // DefaultLabels returns the default set of labels for controllers.
