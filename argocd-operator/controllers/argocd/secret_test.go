@@ -822,7 +822,7 @@ func Test_ReconcileArgoCD_ReconcileRedisSecret_LegacyMigration(t *testing.T) {
 
 	// A legacy secret holding every key the redis components expect.
 	newLegacySecret := func(cr *argoproj.ArgoCD) *corev1.Secret {
-		legacy := argoutil.NewSecretWithSuffix(cr, REDIS_INITIAL_PASSWORD)
+		legacy := argoutil.NewSecretWithSuffix(cr, "redis-initial-password")
 		legacy.Data = argoutil.GetRedisSecretData([]byte(legacyPwd))
 		return legacy
 	}
@@ -841,7 +841,7 @@ func Test_ReconcileArgoCD_ReconcileRedisSecret_LegacyMigration(t *testing.T) {
 
 		require.NoError(t, r.reconcileRedisSecret(argocd))
 
-		actual, err := getSecret(t, r, ARGOCD_REDIS)
+		actual, err := getSecret(t, r, common.ArgoCDRedisSecretKey)
 		require.NoError(t, err)
 		assert.Equal(t, legacyPwd, string(actual.Data[common.ArgoCDKeyAdminPassword]), "password should be carried over, not regenerated")
 		assert.Equal(t, legacyPwd, string(actual.Data["auth"]))
@@ -857,7 +857,7 @@ func Test_ReconcileArgoCD_ReconcileRedisSecret_LegacyMigration(t *testing.T) {
 
 	t.Run("salvages the password from the auth key when admin.password is absent", func(t *testing.T) {
 		argocd := newArgoCD()
-		legacy := argoutil.NewSecretWithSuffix(argocd, REDIS_INITIAL_PASSWORD)
+		legacy := argoutil.NewSecretWithSuffix(argocd, "redis-initial-password")
 		legacy.Data = map[string][]byte{
 			"immutable":     []byte("true"),
 			"auth":          []byte(legacyPwd),
@@ -867,7 +867,7 @@ func Test_ReconcileArgoCD_ReconcileRedisSecret_LegacyMigration(t *testing.T) {
 
 		require.NoError(t, r.reconcileRedisSecret(argocd))
 
-		actual, err := getSecret(t, r, ARGOCD_REDIS)
+		actual, err := getSecret(t, r, common.ArgoCDRedisSecretKey)
 		require.NoError(t, err)
 		assert.Equal(t, legacyPwd, string(actual.Data["auth"]), "auth should be used when admin.password is missing")
 		assert.Equal(t, legacyPwd, string(actual.Data[common.ArgoCDKeyAdminPassword]))
@@ -877,7 +877,7 @@ func Test_ReconcileArgoCD_ReconcileRedisSecret_LegacyMigration(t *testing.T) {
 
 	t.Run("generates a fresh password when the legacy secret holds nothing salvageable", func(t *testing.T) {
 		argocd := newArgoCD()
-		legacy := argoutil.NewSecretWithSuffix(argocd, REDIS_INITIAL_PASSWORD)
+		legacy := argoutil.NewSecretWithSuffix(argocd, "redis-initial-password")
 		legacy.Data = map[string][]byte{"immutable": []byte("true")} // no admin.password, no auth
 		r := newReconciler(argocd, legacy)
 
@@ -885,7 +885,7 @@ func Test_ReconcileArgoCD_ReconcileRedisSecret_LegacyMigration(t *testing.T) {
 
 		// There is no password to carry over, but argocd-redis must still come out complete
 		// and owned - not an empty secret.
-		actual, err := getSecret(t, r, ARGOCD_REDIS)
+		actual, err := getSecret(t, r, common.ArgoCDRedisSecretKey)
 		require.NoError(t, err)
 		pwd := string(actual.Data["auth"])
 		assert.NotEmpty(t, pwd, "a password must be generated when none can be salvaged")
@@ -898,14 +898,14 @@ func Test_ReconcileArgoCD_ReconcileRedisSecret_LegacyMigration(t *testing.T) {
 
 	t.Run("deletes the legacy secret when argocd-redis is already healthy", func(t *testing.T) {
 		argocd := newArgoCD()
-		existing := argoutil.NewSecretWithName(argocd, ARGOCD_REDIS)
+		existing := argoutil.NewSecretWithName(argocd, common.ArgoCDRedisSecretKey)
 		existing.Data = argoutil.GetRedisSecretData([]byte("current-password"))
 		legacy := newLegacySecret(argocd)
 		r := newReconciler(argocd, existing, legacy)
 
 		require.NoError(t, r.reconcileRedisSecret(argocd))
 
-		actual, err := getSecret(t, r, ARGOCD_REDIS)
+		actual, err := getSecret(t, r, common.ArgoCDRedisSecretKey)
 		require.NoError(t, err)
 		assert.Equal(t, "current-password", string(actual.Data[common.ArgoCDKeyAdminPassword]), "a healthy argocd-redis must be left alone")
 
@@ -934,7 +934,7 @@ func Test_ReconcileArgoCD_ReconcileRedisSecret_LegacyMigration(t *testing.T) {
 		assert.NoError(t, err, "legacy secret must survive while a running pod still mounts it")
 
 		// The new secret is still created, so the rollout has something to switch onto.
-		actual, err := getSecret(t, r, ARGOCD_REDIS)
+		actual, err := getSecret(t, r, common.ArgoCDRedisSecretKey)
 		require.NoError(t, err)
 		assert.Equal(t, legacyPwd, string(actual.Data[common.ArgoCDKeyAdminPassword]))
 	})

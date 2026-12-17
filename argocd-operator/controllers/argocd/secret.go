@@ -1147,7 +1147,7 @@ func (r *ReconcileArgoCD) reconcileRedisSecret(cr *argoproj.ArgoCD) error {
 	// Old secret name [instance]-redis-initial-password
 	// New secret name argocd-redis - upstream
 
-	new := argoutil.NewSecretWithName(cr, ARGOCD_REDIS)
+	new := argoutil.NewSecretWithName(cr, common.ArgoCDRedisSecretKey)
 	newExists, err := argoutil.IsObjectFound(r.Client, cr.Namespace, new.Name, new)
 	if err != nil {
 		return err
@@ -1159,7 +1159,7 @@ func (r *ReconcileArgoCD) reconcileRedisSecret(cr *argoproj.ArgoCD) error {
 			return r.deleteLegacyRedisSecretWithUsageCheck(cr)
 		}
 		// secret not healthy, update
-		new = argoutil.NewSecretWithName(cr, ARGOCD_REDIS)
+		new = argoutil.NewSecretWithName(cr, common.ArgoCDRedisSecretKey)
 		redisInitialPassword, err := generateRedisAdminPassword()
 		if err != nil {
 			return err
