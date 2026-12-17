@@ -161,6 +161,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(oldServer0), oldServer0)).To(Succeed())
 			server0UIDBeforeTLS := oldServer0.UID
 
+			haproxyDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-redis-ha-haproxy", Namespace: ns.Name}}
+			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(haproxyDepl), haproxyDepl)).To(Succeed())
+			haproxyGenerationBeforeTLS := haproxyDepl.Generation
+
 			_, err = osFixture.ExecCommand("kubectl", "annotate", "secret", "argocd-operator-redis-tls", "argocds.argoproj.io/name=argocd", "-n", ns.Name)
 			Expect(err).ToNot(HaveOccurred())
 
@@ -176,6 +180,18 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				}
 				return redisHAStatefulSet.UID != ssUIDBeforeTLS
 			}, "2m", "5s").Should(BeTrue(), "redis ha ss was never recreated after tls")
+
+			// The HAProxy pods only get the TLS configuration in a new rollout. Until it completes, the old
+			// non-TLS pods keep the ready count up, so checking ready replicas alone passes even when the new
+			// pods cannot start (e.g. a haproxy.cfg keyword the HAProxy image does not support).
+			By("wait until the redis ha haproxy deployment has rolled out with tls")
+			Eventually(func() int64 {
+				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(haproxyDepl), haproxyDepl); err != nil {
+					return 0
+				}
+				return haproxyDepl.Generation
+			}, "2m", "5s").Should(BeNumerically(">", haproxyGenerationBeforeTLS), "redis ha haproxy deployment was never updated for tls")
+			Eventually(haproxyDepl, "5m", "10s").Should(deplFixture.HaveCompletedRollout(3), "redis ha haproxy pods with the tls configuration never became ready")
 
 			expectComponentsAreRunning()
 
@@ -212,6 +228,14 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				"tls-replication yes",
 				"tls-auth-clients no",
 			}
+			if fixture.RunningOnOpenShift() {
+				expectedRedisConfig = append(expectedRedisConfig,
+					"tls-protocols TLSv1.2",
+					"tls-ciphers TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384:TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384:TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256:TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+					"tls-ciphersuites TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384:TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384:TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256:TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+					"tls-groups X25519MLKEM768:X25519:secp256r1:secp384r1",
+				)
+			}
 
 			// redisConfHasExpectedValues extracts the contents of /data/conf/redis.conf and
 			// returns an error if any of the expected values are missing.
@@ -244,6 +268,17 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				`tls-key-file "?/app/config/redis/tls/tls.key"?`,
 				"tls-replication yes",
 				"tls-auth-clients no",
+			}
+			if fixture.RunningOnOpenShift() {
+				// Sentinel rewrites /data/conf/sentinel.conf and may quote values
+				// (e.g. tls-protocols "TLSv1.2"), same as the cert-file lines above.
+				// Patterns are matched with regexp.MatchString; escape '.' in TLSv1.2.
+				expectedSentinelConfig = append(expectedSentinelConfig,
+					`tls-protocols "?TLSv1\.2"?`,
+					`tls-ciphers "?TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384:TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384:TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256:TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256"?`,
+					`tls-ciphersuites "?TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384:TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384:TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256:TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256"?`,
+					`tls-groups "?X25519MLKEM768:X25519:secp256r1:secp384r1"?`,
+				)
 			}
 
 			// sentinelConfHasExpectedValues extracts the contents of /data/conf/sentinel.conf

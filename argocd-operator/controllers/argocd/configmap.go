@@ -853,11 +853,11 @@ func (r *ReconcileArgoCD) reconcileRedisHAConfigMap(cr *argoproj.ArgoCD, useTLSF
 	ctx := context.TODO()
 	desired := newConfigMapWithName(common.ArgoCDRedisHAConfigMapName, cr)
 	desired.Data = map[string]string{
-		"haproxy.cfg":     argoutil.GetRedisHAProxyConfig(cr, useTLSForRedis, r.CentralTLSConfigProfile),
+		"haproxy.cfg":     argoutil.GetRedisHAProxyConfig(cr, useTLSForRedis, r.CentralTLSConfigProfile, argoutil.IsHostFipsEnabled(r.FipsConfigChecker, "Redis HAProxy")),
 		"haproxy_init.sh": argoutil.GetRedisHAProxyScript(cr),
 		"init.sh":         argoutil.GetRedisInitScript(cr, useTLSForRedis),
-		"redis.conf":      argoutil.GetRedisConf(useTLSForRedis),
-		"sentinel.conf":   argoutil.GetRedisSentinelConf(useTLSForRedis),
+		"redis.conf":      argoutil.GetRedisConf(useTLSForRedis, r.CentralTLSConfigProfile, argoutil.IsHostFipsEnabled(r.FipsConfigChecker, "Redis")),
+		"sentinel.conf":   argoutil.GetRedisSentinelConf(useTLSForRedis, r.CentralTLSConfigProfile, argoutil.IsHostFipsEnabled(r.FipsConfigChecker, "Redis Sentinel")),
 	}
 	existing := &corev1.ConfigMap{}
 	exists, err := argoutil.IsObjectFound(r.Client, cr.Namespace, desired.Name, existing)
