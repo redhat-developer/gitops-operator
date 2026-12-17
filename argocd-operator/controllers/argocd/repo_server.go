@@ -49,7 +49,7 @@ import (
 // replicas value is < 0.
 func getArgoCDRepoServerReplicas(cr *argocdoperatorv1beta1.ArgoCD) *int32 {
 	if isIdled(cr) {
-		return ptr.To(int32(0))
+		return new(int32(0))
 	}
 	if cr.Spec.Repo.Replicas != nil && *cr.Spec.Repo.Replicas >= 0 {
 		return cr.Spec.Repo.Replicas
@@ -225,10 +225,8 @@ func (r *ReconcileArgoCD) reconcileRepoDeployment(cr *argocdoperatorv1beta1.Argo
 		Image:           getRepoServerContainerImage(cr),
 		ImagePullPolicy: argoutil.GetImagePullPolicy(cr.Spec.ImagePullPolicy),
 		LivenessProbe: &corev1.Probe{
-			ProbeHandler: corev1.ProbeHandler{
-				TCPSocket: &corev1.TCPSocketAction{
-					Port: intstr.FromInt(common.ArgoCDDefaultRepoServerPort),
-				},
+			TCPSocket: &corev1.TCPSocketAction{
+				Port: intstr.FromInt(common.ArgoCDDefaultRepoServerPort),
 			},
 			InitialDelaySeconds: 5,
 			PeriodSeconds:       10,
@@ -245,10 +243,8 @@ func (r *ReconcileArgoCD) reconcileRepoDeployment(cr *argocdoperatorv1beta1.Argo
 			},
 		},
 		ReadinessProbe: &corev1.Probe{
-			ProbeHandler: corev1.ProbeHandler{
-				TCPSocket: &corev1.TCPSocketAction{
-					Port: intstr.FromInt(common.ArgoCDDefaultRepoServerPort),
-				},
+			TCPSocket: &corev1.TCPSocketAction{
+				Port: intstr.FromInt(common.ArgoCDDefaultRepoServerPort),
 			},
 			InitialDelaySeconds: 5,
 			PeriodSeconds:       10,
@@ -279,69 +275,47 @@ func (r *ReconcileArgoCD) reconcileRepoDeployment(cr *argocdoperatorv1beta1.Argo
 	repoServerVolumes := []corev1.Volume{
 		{
 			Name: "ssh-known-hosts",
-			VolumeSource: corev1.VolumeSource{
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: common.ArgoCDKnownHostsConfigMapName,
-					},
-				},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name: common.ArgoCDKnownHostsConfigMapName,
 			},
 		},
 		{
 			Name: "tls-certs",
-			VolumeSource: corev1.VolumeSource{
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: common.ArgoCDTLSCertsConfigMapName,
-					},
-				},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name: common.ArgoCDTLSCertsConfigMapName,
 			},
 		},
 		{
 			Name: "gpg-keys",
-			VolumeSource: corev1.VolumeSource{
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: common.ArgoCDGPGKeysConfigMapName,
-					},
-				},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name: common.ArgoCDGPGKeysConfigMapName,
 			},
 		},
 		{
-			Name: "gpg-keyring",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "gpg-keyring",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 		{
 			Name: "argocd-repo-server-tls",
-			VolumeSource: corev1.VolumeSource{
-				Secret: &corev1.SecretVolumeSource{
-					SecretName: common.ArgoCDRepoServerTLSSecretName,
-					Optional:   new(true),
-				},
+			Secret: &corev1.SecretVolumeSource{
+				SecretName: common.ArgoCDRepoServerTLSSecretName,
+				Optional:   new(true),
 			},
 		},
 		{
 			Name: common.ArgoCDRedisServerTLSSecretName,
-			VolumeSource: corev1.VolumeSource{
-				Secret: &corev1.SecretVolumeSource{
-					SecretName: common.ArgoCDRedisServerTLSSecretName,
-					Optional:   new(true),
-				},
+			Secret: &corev1.SecretVolumeSource{
+				SecretName: common.ArgoCDRedisServerTLSSecretName,
+				Optional:   new(true),
 			},
 		},
 		{
-			Name: "var-files",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "var-files",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 		{
-			Name: "plugins",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "plugins",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 		redisAuthVolume,
 	}
@@ -349,10 +323,8 @@ func (r *ReconcileArgoCD) reconcileRepoDeployment(cr *argocdoperatorv1beta1.Argo
 	// If the user is not used a custom /tmp mount, then just use the default
 	if !volumeMountOverridesTmpVolume {
 		repoServerVolumes = append(repoServerVolumes, corev1.Volume{
-			Name: "tmp",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "tmp",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		})
 	}
 
@@ -565,17 +537,13 @@ func (r *ReconcileArgoCD) injectCATrustToContainers(cr *argocdoperatorv1beta1.Ar
 	repoServerVolumes := []corev1.Volume{
 		{
 			Name: volumeSource,
-			VolumeSource: corev1.VolumeSource{
-				Projected: &corev1.ProjectedVolumeSource{
-					Sources:     sources,
-					DefaultMode: new(int32(0o444)),
-				},
+			Projected: &corev1.ProjectedVolumeSource{
+				Sources:     sources,
+				DefaultMode: new(int32(0o444)),
 			},
 		}, {
-			Name: volumeTarget,
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     volumeTarget,
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 	}
 
@@ -974,10 +942,8 @@ func (r *ReconcileArgoCD) systemCATrustMapper(ctx context.Context, o client.Obje
 			for _, trustSource := range argocd.Spec.Repo.SystemCATrust.Secrets {
 				if trustSource.Name == obj.Name {
 					toReconcile = append(toReconcile, reconcile.Request{
-						NamespacedName: types.NamespacedName{
-							Namespace: argocd.Namespace,
-							Name:      argocd.Name,
-						},
+						Namespace: argocd.Namespace,
+						Name:      argocd.Name,
 					})
 					break
 				}
@@ -986,10 +952,8 @@ func (r *ReconcileArgoCD) systemCATrustMapper(ctx context.Context, o client.Obje
 			for _, trustSource := range argocd.Spec.Repo.SystemCATrust.ConfigMaps {
 				if trustSource.Name == obj.Name {
 					toReconcile = append(toReconcile, reconcile.Request{
-						NamespacedName: types.NamespacedName{
-							Namespace: argocd.Namespace,
-							Name:      argocd.Name,
-						},
+						Namespace: argocd.Namespace,
+						Name:      argocd.Name,
 					})
 					break
 				}
@@ -998,10 +962,8 @@ func (r *ReconcileArgoCD) systemCATrustMapper(ctx context.Context, o client.Obje
 			for _, trustSource := range argocd.Spec.Repo.SystemCATrust.ClusterTrustBundles {
 				if isRelevantCtb(trustSource, obj) {
 					toReconcile = append(toReconcile, reconcile.Request{
-						NamespacedName: types.NamespacedName{
-							Namespace: argocd.Namespace,
-							Name:      argocd.Name,
-						},
+						Namespace: argocd.Namespace,
+						Name:      argocd.Name,
 					})
 					break
 				}

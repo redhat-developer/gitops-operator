@@ -102,14 +102,14 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating a Secret holding the Quay webhook secret")
 			quaySecret := &corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{Name: "quay-webhook", Namespace: ns.Name},
+				Name: "quay-webhook", Namespace: ns.Name,
 				StringData: map[string]string{"secret": "my-quay-secret"},
 			}
 			Expect(k8sClient.Create(ctx, quaySecret)).To(Succeed())
 
 			By("creating Argo CD with the Image Updater webhook exposed through a Route")
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "example", Namespace: ns.Name},
+				Name: "example", Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					ImageUpdater: argov1beta1api.ArgoCDImageUpdaterSpec{
 						Enabled: true,
@@ -126,7 +126,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("verifying the webhook Service requests a serving certificate and exposes the webhook port")
-			svc := &corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: "example-image-updater-webhook", Namespace: ns.Name}}
+			svc := &corev1.Service{Name: "example-image-updater-webhook", Namespace: ns.Name}
 			Eventually(svc).Should(k8sFixture.ExistByName())
 			Eventually(svc).Should(k8sFixture.HaveAnnotationWithValue("service.beta.openshift.io/serving-cert-secret-name", "example-image-updater-webhook-tls"))
 			Expect(svc.Spec.Ports).To(HaveLen(1))
@@ -135,11 +135,11 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(svc.Spec.Selector).To(HaveKeyWithValue("app.kubernetes.io/name", "example-argocd-image-updater-controller"))
 
 			By("verifying the serving certificate is issued")
-			tlsSecret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "example-image-updater-webhook-tls", Namespace: ns.Name}}
+			tlsSecret := &corev1.Secret{Name: "example-image-updater-webhook-tls", Namespace: ns.Name}
 			Eventually(tlsSecret, "2m", "5s").Should(k8sFixture.ExistByName())
 
 			By("verifying the webhook Route defaults to reencrypt termination")
-			route := &routev1.Route{ObjectMeta: metav1.ObjectMeta{Name: "example-image-updater-webhook", Namespace: ns.Name}}
+			route := &routev1.Route{Name: "example-image-updater-webhook", Namespace: ns.Name}
 			Eventually(route).Should(k8sFixture.ExistByName())
 			Eventually(route).Should(routeFixture.HaveTLS(routev1.TLSTerminationReencrypt, routev1.InsecureEdgeTerminationPolicyRedirect))
 			Eventually(route).Should(routeFixture.HavePort(intstr.FromString("webhook")))
@@ -148,17 +148,15 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(route.Spec.To.Name).To(Equal("example-image-updater-webhook"))
 
 			By("verifying the Image Updater deployment enables the webhook server with TLS")
-			depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-image-updater-controller", Namespace: ns.Name}}
+			depl := &appsv1.Deployment{Name: "example-argocd-image-updater-controller", Namespace: ns.Name}
 			Eventually(depl).Should(k8sFixture.ExistByName())
 			Eventually(depl).Should(deploymentFixture.HaveContainerWithEnvVar("ENABLE_WEBHOOK", "true", 0))
 			webhookTLSVolume := corev1.Volume{
 				Name: "webhook-tls",
-				VolumeSource: corev1.VolumeSource{
-					Secret: &corev1.SecretVolumeSource{
-						SecretName:  "example-image-updater-webhook-tls",
-						Optional:    new(true),
-						DefaultMode: new(int32(420)),
-					},
+				Secret: &corev1.SecretVolumeSource{
+					SecretName:  "example-image-updater-webhook-tls",
+					Optional:    new(true),
+					DefaultMode: new(int32(420)),
 				},
 			}
 			Eventually(depl).Should(deploymentFixture.HaveSpecTemplateSpecVolume(webhookTLSVolume))
@@ -180,9 +178,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				return nil
 			}).Should(Equal(&corev1.EnvVarSource{
 				SecretKeyRef: &corev1.SecretKeySelector{
-					LocalObjectReference: corev1.LocalObjectReference{Name: quaySecret.Name},
-					Key:                  "secret",
-					Optional:             new(true),
+					Name:     quaySecret.Name,
+					Key:      "secret",
+					Optional: new(true),
 				},
 			}))
 

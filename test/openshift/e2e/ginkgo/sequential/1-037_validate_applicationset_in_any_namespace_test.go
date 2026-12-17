@@ -28,7 +28,6 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -86,10 +85,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("1) create Argo CD instance with no source namespaces")
 
 			argoCD := &v1beta1.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example",
-					Namespace: appset_argocdNS.Name,
-				},
+				Name:      "example",
+				Namespace: appset_argocdNS.Name,
 				Spec: v1beta1.ArgoCDSpec{
 					ApplicationSet: &v1beta1.ArgoCDApplicationSet{
 						SCMProviders: []string{
@@ -102,10 +99,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying that the appset deployment does not contains 'applications in any namespace' parameter, since no source namespaces are specified")
 			appsetDeployment := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-applicationset-controller",
-					Namespace: argoCD.Namespace,
-				},
+				Name:      "example-applicationset-controller",
+				Namespace: argoCD.Namespace,
 			}
 			Eventually(appsetDeployment, "2m", "5s").Should(k8sFixture.ExistByName())
 			Expect(appsetDeployment).ShouldNot(deploymentFixture.HaveContainerCommandSubstring("--applicationset-namespaces", 0))
@@ -122,19 +117,15 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 					By("verifying '" + roleAndRoleBindingName + "'")
 
 					role := &rbacv1.Role{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      roleAndRoleBindingName,
-							Namespace: namespaceName,
-						},
+						Name:      roleAndRoleBindingName,
+						Namespace: namespaceName,
 					}
 					Eventually(role, "2m", "5s").Should(k8sFixture.NotExistByName())
 					Consistently(role, "10s", "1s").Should(k8sFixture.NotExistByName())
 
 					roleBinding := &rbacv1.RoleBinding{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      roleAndRoleBindingName,
-							Namespace: namespaceName,
-						},
+						Name:      roleAndRoleBindingName,
+						Namespace: namespaceName,
 					}
 					Eventually(roleBinding, "2m", "5s").Should(k8sFixture.NotExistByName())
 					Consistently(roleBinding, "10s", "1s").Should(k8sFixture.NotExistByName())
@@ -142,9 +133,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				}
 
 				nsToCheck := &corev1.Namespace{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: namespaceName,
-					},
+					Name: namespaceName,
 				}
 
 				By("verifying that namespace" + namespaceName + " does not have label 'argocd.argoproj.io/applicationset-managed-by-cluster-argocd': 'appset-argocd'")
@@ -175,10 +164,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying that the appset deployment does not contain 'applications in any namespace' parameter, because .spec.sourceNamespaces is not specified")
 			appsetDeployment = &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-applicationset-controller",
-					Namespace: argoCD.Namespace,
-				},
+				Name:      "example-applicationset-controller",
+				Namespace: argoCD.Namespace,
 			}
 			Eventually(appsetDeployment, "2m", "5s").Should(k8sFixture.ExistByName())
 			Eventually(appsetDeployment, "2m", "5s").ShouldNot(deploymentFixture.HaveContainerCommandSubstring("--applicationset-namespaces", 0))
@@ -233,7 +220,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying that Role in appset-new-ns has expected RBAC permissions: ability to modify applications, batch, and applicationsets")
 			example_appset_new_nsRole := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{Name: "example_appset-new-ns", Namespace: appset_new_nsNS.Name},
+				Name: "example_appset-new-ns", Namespace: appset_new_nsNS.Name,
 			}
 			Eventually(example_appset_new_nsRole, "2m", "5s").Should(k8sFixture.ExistByName())
 
@@ -268,10 +255,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying RoleBinding for argocd-server and argocd-application-controller exists in appset-new-ns namespace")
 			example_appset_new_nsRoleBinding := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example_appset-new-ns",
-					Namespace: appset_new_nsNS.Name,
-				},
+				Name:      "example_appset-new-ns",
+				Namespace: appset_new_nsNS.Name,
 			}
 			Eventually(example_appset_new_nsRoleBinding, "2m", "5s").Should(k8sFixture.ExistByName())
 			Expect(example_appset_new_nsRoleBinding.RoleRef).To(Equal(rbacv1.RoleRef{
@@ -294,18 +279,14 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			}))
 
 			example_appset_argocd_applicationsetRole := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-appset-argocd-applicationset",
-					Namespace: "appset-new-ns",
-				},
+				Name:      "example-appset-argocd-applicationset",
+				Namespace: "appset-new-ns",
 			}
 			Eventually(example_appset_argocd_applicationsetRole, "2m", "5s").Should(k8sFixture.ExistByName())
 
 			example_appset_argocd_applicationsetRoleBinding := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-appset-argocd-applicationset",
-					Namespace: "appset-new-ns",
-				},
+				Name:      "example-appset-argocd-applicationset",
+				Namespace: "appset-new-ns",
 			}
 			Eventually(example_appset_argocd_applicationsetRoleBinding, "2m", "5s").Should(k8sFixture.ExistByName())
 
@@ -344,10 +325,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying that appset-old-ns gains Role/RoleBindings similar to appset-new-ns")
 			example_appset_old_nsRole := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example_appset-old-ns",
-					Namespace: appset_old_nsNS.Name,
-				},
+				Name:      "example_appset-old-ns",
+				Namespace: appset_old_nsNS.Name,
 			}
 
 			Eventually(example_appset_old_nsRole, "2m", "5s").Should(roleFixture.HaveRules([]rbacv1.PolicyRule{
@@ -382,10 +361,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			}))
 
 			example_appset_old_nsRoleBinding := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example_appset-old-ns",
-					Namespace: appset_old_nsNS.Name,
-				},
+				Name:      "example_appset-old-ns",
+				Namespace: appset_old_nsNS.Name,
 			}
 
 			Eventually(example_appset_old_nsRoleBinding, "2m", "5s").Should(k8sFixture.ExistByName())
@@ -409,18 +386,14 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			}))
 
 			oldExample_appset_argocd_applicationsetRole := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-appset-argocd-applicationset",
-					Namespace: "appset-old-ns",
-				},
+				Name:      "example-appset-argocd-applicationset",
+				Namespace: "appset-old-ns",
 			}
 			Eventually(oldExample_appset_argocd_applicationsetRole, "2m", "5s").Should(k8sFixture.ExistByName())
 
 			oldExample_appset_argocd_applicationsetRoleBinding := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-appset-argocd-applicationset",
-					Namespace: "appset-old-ns",
-				},
+				Name:      "example-appset-argocd-applicationset",
+				Namespace: "appset-old-ns",
 			}
 			Eventually(oldExample_appset_argocd_applicationsetRoleBinding, "2m", "5s").Should(k8sFixture.ExistByName())
 
@@ -612,10 +585,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("finding operator deployment")
 			operatorDeployment := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "openshift-gitops-operator-controller-manager",
-					Namespace: "openshift-gitops-operator",
-				},
+				Name:      "openshift-gitops-operator-controller-manager",
+				Namespace: "openshift-gitops-operator",
 			}
 			if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(operatorDeployment), operatorDeployment); err != nil {
 				var nsList corev1.NamespaceList
@@ -653,7 +624,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				restoreOperatorClusterRoleRulesSnapshots(revokedClusterRoleSnapshots)
 			}()
 			for _, snapshot := range operatorClusterRoleSnapshots {
-				clusterRole := &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: snapshot.name}}
+				clusterRole := &rbacv1.ClusterRole{Name: snapshot.name}
 				modifiedRules := snapshot.modifiedRules
 				clusterroleFixture.Update(clusterRole, func(cr *rbacv1.ClusterRole) { cr.Rules = modifiedRules })
 				revokedClusterRoleSnapshots = append(revokedClusterRoleSnapshots, snapshot)
@@ -665,10 +636,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			targetNS, cleanupTarget := fixture.CreateNamespaceWithCleanupFunc("appset-target-err")
 			cleanupFunctions = append(cleanupFunctions, cleanupTarget)
 			argoCD := &v1beta1.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example",
-					Namespace: argocdNS.Name,
-				},
+				Name:      "example",
+				Namespace: argocdNS.Name,
 				Spec: v1beta1.ArgoCDSpec{
 					SourceNamespaces: []string{targetNS.Name},
 					ApplicationSet: &v1beta1.ArgoCDApplicationSet{
@@ -679,10 +648,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
 			appsetDeployment := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-applicationset-controller",
-					Namespace: argoCD.Namespace,
-				},
+				Name:      "example-applicationset-controller",
+				Namespace: argoCD.Namespace,
 			}
 
 			By("verifying ApplicationSet deployment is not created while namespace list fails (blocked reconcile)")
@@ -716,10 +683,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating ArgoCD instance with target ns as a source NS, BUT note the ArgoCD instance is namespace-scoped")
 			argoCD := &v1beta1.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example",
-					Namespace: appset_argocdNS.Name,
-				},
+				Name:      "example",
+				Namespace: appset_argocdNS.Name,
 				Spec: v1beta1.ArgoCDSpec{
 					ApplicationSet: &v1beta1.ArgoCDApplicationSet{
 						SourceNamespaces: []string{targetNS.Name},
@@ -732,20 +697,16 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying that the appset deplomyent does not contain 'applications in any namespace' parameter")
 			appsetDeployment := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-applicationset-controller",
-					Namespace: argoCD.Namespace,
-				},
+				Name:      "example-applicationset-controller",
+				Namespace: argoCD.Namespace,
 			}
 			Eventually(appsetDeployment, "2m", "5s").Should(k8sFixture.ExistByName())
 			Expect(appsetDeployment).ShouldNot(deploymentFixture.HaveContainerCommandSubstring("--applicationset-namespaces", 0))
 
 			By("first verify that the ClusterRole was not automatically created for the Argo CD instance")
 			clusterRole := &rbacv1.ClusterRole{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:        argocd.GenerateUniqueResourceName(common.ArgoCDApplicationSetControllerComponent, argoCD),
-					Annotations: common.DefaultAnnotations(argoCD.Name, argoCD.Namespace),
-				},
+				Name:        argocd.GenerateUniqueResourceName(common.ArgoCDApplicationSetControllerComponent, argoCD),
+				Annotations: common.DefaultAnnotations(argoCD.Name, argoCD.Namespace),
 			}
 			Consistently(clusterRole, "10s", "1s").Should(k8sFixture.NotExistByName())
 
@@ -755,10 +716,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("first verify that ClusterRoleBinding was not automatically created for the Argo CD instance")
 			clusterRoleBinding := &rbacv1.ClusterRoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:        argocd.GenerateUniqueResourceName(common.ArgoCDApplicationSetControllerComponent, argoCD),
-					Annotations: common.DefaultAnnotations(argoCD.Name, argoCD.Namespace),
-				},
+				Name:        argocd.GenerateUniqueResourceName(common.ArgoCDApplicationSetControllerComponent, argoCD),
+				Annotations: common.DefaultAnnotations(argoCD.Name, argoCD.Namespace),
 				Subjects: []rbacv1.Subject{
 					{
 						Kind:      "ServiceAccount",
@@ -779,10 +738,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("first verifying that Role does not exist in namespace specified in appset sourceNamespaces field")
 			roleInTargetNS := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      fmt.Sprintf("%s-%s-applicationset", argoCD.Name, argoCD.Namespace),
-					Namespace: targetNS.Name,
-				},
+				Name:      fmt.Sprintf("%s-%s-applicationset", argoCD.Name, argoCD.Namespace),
+				Namespace: targetNS.Name,
 			}
 			Consistently(roleInTargetNS, "10s", "1s").Should(k8sFixture.NotExistByName())
 			By("creating Role in source NS and verifying it is not cleaned up (yet)")
@@ -810,10 +767,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("first verifying that RoleBinding does not exist in source namespace")
 			roleBindingInTargetNS := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      fmt.Sprintf("%s-%s-applicationset", argoCD.Name, argoCD.Namespace),
-					Namespace: targetNS.Name,
-				},
+				Name:      fmt.Sprintf("%s-%s-applicationset", argoCD.Name, argoCD.Namespace),
+				Namespace: targetNS.Name,
 				Subjects: []rbacv1.Subject{
 					{
 						Kind:      "ServiceAccount",
@@ -875,10 +830,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("1) create Argo CD instance with wildcard pattern 'team-*' in both sourceNamespaces and applicationSet.sourceNamespaces")
 
 			argoCD := &v1beta1.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "wildcard-example",
-					Namespace: appset_wildcard_argocdNS.Name,
-				},
+				Name:      "wildcard-example",
+				Namespace: appset_wildcard_argocdNS.Name,
 				Spec: v1beta1.ArgoCDSpec{
 					SourceNamespaces: []string{
 						"team-*",
@@ -900,10 +853,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("2) verifying that the appset deployment contains all matching namespaces in the command")
 			appsetDeployment := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "wildcard-example-applicationset-controller",
-					Namespace: argoCD.Namespace,
-				},
+				Name:      "wildcard-example-applicationset-controller",
+				Namespace: argoCD.Namespace,
 			}
 			Eventually(appsetDeployment, "2m", "5s").Should(k8sFixture.ExistByName())
 
@@ -931,18 +882,14 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("3) verifying that Role and RoleBinding are created in all matching team-* namespaces")
 			verifyAppSetResourcesInNamespace := func(namespaceName string) {
 				appsetRole := &rbacv1.Role{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "wildcard-example-appset-argocd-applicationset",
-						Namespace: namespaceName,
-					},
+					Name:      "wildcard-example-appset-argocd-applicationset",
+					Namespace: namespaceName,
 				}
 				Eventually(appsetRole, "2m", "5s").Should(k8sFixture.ExistByName())
 
 				appsetRoleBinding := &rbacv1.RoleBinding{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "wildcard-example-appset-argocd-applicationset",
-						Namespace: namespaceName,
-					},
+					Name:      "wildcard-example-appset-argocd-applicationset",
+					Namespace: namespaceName,
 				}
 				Eventually(appsetRoleBinding, "2m", "5s").Should(k8sFixture.ExistByName())
 				Expect(appsetRoleBinding.RoleRef).To(Equal(rbacv1.RoleRef{
@@ -970,18 +917,14 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("5) verifying that non-matching namespace (other-ns) does NOT have appset resources")
 			otherNSAppSetRole := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "wildcard-example-appset-argocd-applicationset",
-					Namespace: otherNS.Name,
-				},
+				Name:      "wildcard-example-appset-argocd-applicationset",
+				Namespace: otherNS.Name,
 			}
 			Consistently(otherNSAppSetRole, "10s", "1s").Should(k8sFixture.NotExistByName())
 
 			otherNSAppSetRoleBinding := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "wildcard-example-appset-argocd-applicationset",
-					Namespace: otherNS.Name,
-				},
+				Name:      "wildcard-example-appset-argocd-applicationset",
+				Namespace: otherNS.Name,
 			}
 			Consistently(otherNSAppSetRoleBinding, "10s", "1s").Should(k8sFixture.NotExistByName())
 
@@ -994,10 +937,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			// Wait for reconciliation to pick up the new namespace
 			Eventually(func() bool {
 				appsetRole := &rbacv1.Role{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "wildcard-example-appset-argocd-applicationset",
-						Namespace: team3NS.Name,
-					},
+					Name:      "wildcard-example-appset-argocd-applicationset",
+					Namespace: team3NS.Name,
 				}
 				return k8sClient.Get(ctx, client.ObjectKeyFromObject(appsetRole), appsetRole) == nil
 			}, "2m", "5s").Should(BeTrue())
@@ -1022,37 +963,29 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("8) verifying that team-1 still has resources")
 			team1AppSetRole := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "wildcard-example-appset-argocd-applicationset",
-					Namespace: team1NS.Name,
-				},
+				Name:      "wildcard-example-appset-argocd-applicationset",
+				Namespace: team1NS.Name,
 			}
 			Eventually(team1AppSetRole, "2m", "5s").Should(k8sFixture.ExistByName())
 
 			By("9) verifying that other team-* namespaces have resources cleaned up")
 			team2AppSetRole := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "wildcard-example-appset-argocd-applicationset",
-					Namespace: team2NS.Name,
-				},
+				Name:      "wildcard-example-appset-argocd-applicationset",
+				Namespace: team2NS.Name,
 			}
 			Eventually(team2AppSetRole, "2m", "5s").Should(k8sFixture.NotExistByName())
 			Consistently(team2AppSetRole, "10s", "1s").Should(k8sFixture.NotExistByName())
 
 			team3AppSetRole := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "wildcard-example-appset-argocd-applicationset",
-					Namespace: team3NS.Name,
-				},
+				Name:      "wildcard-example-appset-argocd-applicationset",
+				Namespace: team3NS.Name,
 			}
 			Eventually(team3AppSetRole, "2m", "5s").Should(k8sFixture.NotExistByName())
 			Consistently(team3AppSetRole, "10s", "1s").Should(k8sFixture.NotExistByName())
 
 			teamFrontendAppSetRole := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "wildcard-example-appset-argocd-applicationset",
-					Namespace: teamFrontendNS.Name,
-				},
+				Name:      "wildcard-example-appset-argocd-applicationset",
+				Namespace: teamFrontendNS.Name,
 			}
 			Eventually(teamFrontendAppSetRole, "2m", "5s").Should(k8sFixture.NotExistByName())
 			Consistently(teamFrontendAppSetRole, "10s", "1s").Should(k8sFixture.NotExistByName())
@@ -1094,10 +1027,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating Argo CD instance with source namespaces")
 			argoCD := &v1beta1.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "appset-example",
-					Namespace: argoNamespace.Name,
-				},
+				Name:      "appset-example",
+				Namespace: argoNamespace.Name,
 				Spec: v1beta1.ArgoCDSpec{
 					SourceNamespaces: []string{
 						targetNS.Name,
@@ -1119,10 +1050,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("2) verifying that the appset deployment contains matching namespace in the command")
 			appsetDeployment := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "appset-example-applicationset-controller",
-					Namespace: argoCD.Namespace,
-				},
+				Name:      "appset-example-applicationset-controller",
+				Namespace: argoCD.Namespace,
 			}
 			Eventually(appsetDeployment).Should(k8sFixture.ExistByName())
 
@@ -1130,10 +1059,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Eventually(appsetDeployment).Should(deploymentFixture.HaveContainerCommandSubstring("--applicationset-namespaces", 0))
 
 			appProject := &appv1alpha1.AppProject{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "default",
-					Namespace: argoCD.Namespace,
-				},
+				Name:      "default",
+				Namespace: argoCD.Namespace,
 			}
 			Eventually(appProject).Should(k8sFixture.ExistByName())
 			appprojectFixture.Update(appProject, func(appProject *appv1alpha1.AppProject) {
@@ -1142,9 +1069,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying ApplicationSet controller ClusterRole has expected rules")
 			appsetClusterRole := &rbacv1.ClusterRole{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: argocd.GenerateUniqueResourceName(common.ArgoCDApplicationSetControllerComponent, argoCD),
-				},
+				Name: argocd.GenerateUniqueResourceName(common.ArgoCDApplicationSetControllerComponent, argoCD),
 			}
 			Eventually(appsetClusterRole, "5m", "10s").Should(k8sFixture.ExistByName())
 			Eventually(appsetClusterRole, "5m", "10s").Should(clusterroleFixture.HaveRules([]rbacv1.PolicyRule{
@@ -1283,10 +1208,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying ApplicationSet generates Application in target namespace")
 			generatedApp := &appv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "guestbook",
-					Namespace: targetNS.Name,
-				},
+				Name:      "guestbook",
+				Namespace: targetNS.Name,
 			}
 			Eventually(generatedApp, "5m", "10s").Should(k8sFixture.ExistByName())
 			Eventually(generatedApp, "5m", "10s").Should(applicationFixture.HaveHealthStatusCode(health.HealthStatusMissing))
@@ -1304,10 +1227,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			cleanupFunctions = append(cleanupFunctions, cleanupFunc)
 
 			argoCD := &v1beta1.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "tokenref-strict-true",
-					Namespace: appsetArgocdNS.Name,
-				},
+				Name:      "tokenref-strict-true",
+				Namespace: appsetArgocdNS.Name,
 				Spec: v1beta1.ArgoCDSpec{
 					ApplicationSet: &v1beta1.ArgoCDApplicationSet{
 						SourceNamespaces: []string{targetNS.Name},
@@ -1317,10 +1238,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
 			cmdParamsCM := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      common.ArgoCDCmdParamsConfigMapName,
-					Namespace: argoCD.Namespace,
-				},
+				Name:      common.ArgoCDCmdParamsConfigMapName,
+				Namespace: argoCD.Namespace,
 			}
 			Eventually(cmdParamsCM, "3m", "5s").Should(configmapFixture.HaveStringDataKeyValue(common.ArgoCDApplicationSetControllerTokenRefStrictModeCmdParamKey, "true"))
 		})
@@ -1330,10 +1249,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			cleanupFunctions = append(cleanupFunctions, cleanupFunc)
 
 			argoCD := &v1beta1.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "tokenref-strict-false-empty",
-					Namespace: appsetArgocdNS.Name,
-				},
+				Name:      "tokenref-strict-false-empty",
+				Namespace: appsetArgocdNS.Name,
 				Spec: v1beta1.ArgoCDSpec{
 					ApplicationSet: &v1beta1.ArgoCDApplicationSet{
 						SourceNamespaces: []string{},
@@ -1343,10 +1260,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
 			cmdParamsCM := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      common.ArgoCDCmdParamsConfigMapName,
-					Namespace: argoCD.Namespace,
-				},
+				Name:      common.ArgoCDCmdParamsConfigMapName,
+				Namespace: argoCD.Namespace,
 			}
 			Eventually(cmdParamsCM, "3m", "5s").Should(configmapFixture.HaveStringDataKeyValue(common.ArgoCDApplicationSetControllerTokenRefStrictModeCmdParamKey, "false"))
 		})
@@ -1359,10 +1274,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			cleanupFunctions = append(cleanupFunctions, cleanupFunc)
 
 			argoCD := &v1beta1.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "tokenref-strict-false-removed",
-					Namespace: appsetArgocdNS.Name,
-				},
+				Name:      "tokenref-strict-false-removed",
+				Namespace: appsetArgocdNS.Name,
 				Spec: v1beta1.ArgoCDSpec{
 					ApplicationSet: &v1beta1.ArgoCDApplicationSet{
 						SourceNamespaces: []string{targetNS.Name},
@@ -1372,10 +1285,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
 			cmdParamsCM := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      common.ArgoCDCmdParamsConfigMapName,
-					Namespace: argoCD.Namespace,
-				},
+				Name:      common.ArgoCDCmdParamsConfigMapName,
+				Namespace: argoCD.Namespace,
 			}
 			Eventually(cmdParamsCM, "3m", "5s").Should(configmapFixture.HaveStringDataKeyValue(common.ArgoCDApplicationSetControllerTokenRefStrictModeCmdParamKey, "true"))
 
@@ -1393,10 +1304,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			cleanupFunctions = append(cleanupFunctions, cleanupFunc)
 
 			argoCD := &v1beta1.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "tokenref-strict-drift",
-					Namespace: appsetArgocdNS.Name,
-				},
+				Name:      "tokenref-strict-drift",
+				Namespace: appsetArgocdNS.Name,
 				Spec: v1beta1.ArgoCDSpec{
 					ApplicationSet: &v1beta1.ArgoCDApplicationSet{
 						SourceNamespaces: []string{targetNS.Name},
@@ -1406,10 +1315,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
 			cmdParamsCM := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      common.ArgoCDCmdParamsConfigMapName,
-					Namespace: argoCD.Namespace,
-				},
+				Name:      common.ArgoCDCmdParamsConfigMapName,
+				Namespace: argoCD.Namespace,
 			}
 			Eventually(cmdParamsCM, "3m", "5s").Should(configmapFixture.HaveStringDataKeyValue(common.ArgoCDApplicationSetControllerTokenRefStrictModeCmdParamKey, "true"))
 
@@ -1427,10 +1334,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			cleanupFunctions = append(cleanupFunctions, cleanupFunc)
 
 			argoCD := &v1beta1.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "tokenref-strict-optout",
-					Namespace: appsetArgocdNS.Name,
-				},
+				Name:      "tokenref-strict-optout",
+				Namespace: appsetArgocdNS.Name,
 				Spec: v1beta1.ArgoCDSpec{
 					ApplicationSet: &v1beta1.ArgoCDApplicationSet{
 						SourceNamespaces: []string{targetNS.Name},
@@ -1443,10 +1348,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
 			cmdParamsCM := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      common.ArgoCDCmdParamsConfigMapName,
-					Namespace: argoCD.Namespace,
-				},
+				Name:      common.ArgoCDCmdParamsConfigMapName,
+				Namespace: argoCD.Namespace,
 			}
 			Eventually(cmdParamsCM, "3m", "5s").Should(configmapFixture.HaveStringDataKeyValue(common.ArgoCDApplicationSetControllerTokenRefStrictModeCmdParamKey, "false"))
 
@@ -1563,7 +1466,7 @@ func snapshotsForOperatorNamespacesListPermission(ctx context.Context, k8sClient
 			continue
 		}
 
-		clusterRole := &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: crb.RoleRef.Name}}
+		clusterRole := &rbacv1.ClusterRole{Name: crb.RoleRef.Name}
 		if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(clusterRole), clusterRole); err != nil {
 			continue
 		}
@@ -1591,7 +1494,7 @@ func snapshotsForOperatorNamespacesListPermission(ctx context.Context, k8sClient
 
 func restoreOperatorClusterRoleRulesSnapshots(snapshots []operatorClusterRoleRulesSnapshot) {
 	for _, snapshot := range snapshots {
-		clusterRole := &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: snapshot.name}}
+		clusterRole := &rbacv1.ClusterRole{Name: snapshot.name}
 		originalRules := snapshot.originalRules
 		clusterroleFixture.Update(clusterRole, func(cr *rbacv1.ClusterRole) { cr.Rules = originalRules })
 	}

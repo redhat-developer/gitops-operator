@@ -38,10 +38,8 @@ import (
 
 func Test_newCASecret(t *testing.T) {
 	cr := &argoproj.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test-argocd",
-			Namespace: "argocd",
-		},
+		Name:      "test-argocd",
+		Namespace: "argocd",
 	}
 
 	s, err := newCASecret(cr)
@@ -141,8 +139,8 @@ func TestReconcileArgoCD_reconcileClusterCASecret(t *testing.T) {
 		})
 
 		existingSecret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{Name: customName, Namespace: a.Namespace},
-			Type:       corev1.SecretTypeTLS,
+			Name: customName, Namespace: a.Namespace,
+			Type: corev1.SecretTypeTLS,
 			Data: map[string][]byte{
 				corev1.TLSCertKey:              []byte("existing-cert"),
 				corev1.TLSPrivateKeyKey:        []byte("existing-key"),
@@ -179,41 +177,35 @@ func byteMapKeys(m map[string][]byte) []string {
 
 func Test_ReconcileArgoCD_ReconcileRepoTLSSecret(t *testing.T) {
 	argocd := &argoproj.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "argocd",
-			Namespace: "argocd-operator",
-			UID:       "abcd",
-		},
+		Name:      "argocd",
+		Namespace: "argocd-operator",
+		UID:       "abcd",
 	}
 	crt := []byte("foo")
 	key := []byte("bar")
 	t.Run("Reconcile TLS secret", func(t *testing.T) {
 		service := &corev1.Service{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "argocd-repo-server",
-				Namespace: "argocd-operator",
-				OwnerReferences: []metav1.OwnerReference{
-					{
-						APIVersion: "argoproj.io/v1alpha1",
-						Kind:       "ArgoCD",
-						Name:       "argocd",
-						UID:        argocd.GetUID(),
-					},
+			Name:      "argocd-repo-server",
+			Namespace: "argocd-operator",
+			OwnerReferences: []metav1.OwnerReference{
+				{
+					APIVersion: "argoproj.io/v1alpha1",
+					Kind:       "ArgoCD",
+					Name:       "argocd",
+					UID:        argocd.GetUID(),
 				},
-				UID: "service-123",
 			},
+			UID: "service-123",
 		}
 		secret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "argocd-repo-server-tls",
-				Namespace: "argocd-operator",
-				OwnerReferences: []metav1.OwnerReference{
-					{
-						APIVersion: "v1",
-						Kind:       "Service",
-						Name:       "argocd-repo-server",
-						UID:        service.GetUID(),
-					},
+			Name:      "argocd-repo-server-tls",
+			Namespace: "argocd-operator",
+			OwnerReferences: []metav1.OwnerReference{
+				{
+					APIVersion: "v1",
+					Kind:       "Service",
+					Name:       "argocd-repo-server",
+					UID:        service.GetUID(),
 				},
 			},
 			Type: corev1.SecretTypeTLS,
@@ -362,10 +354,8 @@ func Test_ReconcileArgoCD_ReconcileRepoTLSSecret(t *testing.T) {
 
 func Test_ReconcileArgoCD_ReconcileExistingArgoSecret(t *testing.T) {
 	argocd := &argoproj.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "argocd",
-			Namespace: "argocd-operator",
-		},
+		Name:      "argocd",
+		Namespace: "argocd-operator",
 	}
 
 	clusterSecret := argoutil.NewSecretWithSuffix(argocd, "cluster")
@@ -412,10 +402,8 @@ func Test_ReconcileArgoCD_ReconcileExistingArgoSecret(t *testing.T) {
 
 func Test_ReconcileArgoSecret_CreateIncludesDeclarativeWebhookSecrets(t *testing.T) {
 	argocd := &argoproj.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "argocd",
-			Namespace: "argocd-operator",
-		},
+		Name:      "argocd",
+		Namespace: "argocd-operator",
 		Spec: argoproj.ArgoCDSpec{
 			WebhookSecrets: &argoproj.ArgoCDWebhookSecretsSpec{
 				GitHub: &argoproj.ArgoCDWebhookSecretsGitHub{
@@ -426,8 +414,8 @@ func Test_ReconcileArgoSecret_CreateIncludesDeclarativeWebhookSecrets(t *testing
 	}
 
 	srcSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Name: "webhook-src", Namespace: "argocd-operator"},
-		Data:       map[string][]byte{"token": []byte("declared-token")},
+		Name: "webhook-src", Namespace: "argocd-operator",
+		Data: map[string][]byte{"token": []byte("declared-token")},
 	}
 
 	clusterSecret := argoutil.NewSecretWithSuffix(argocd, "cluster")
@@ -455,10 +443,8 @@ func Test_ReconcileArgoSecret_CreateIncludesDeclarativeWebhookSecrets(t *testing
 
 func Test_ReconcileArgoCD_ReconcileShouldNotChangeWhenUpdatedAdminPass(t *testing.T) {
 	argocd := &argoproj.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "argocd",
-			Namespace: "argocd-operator",
-		},
+		Name:      "argocd",
+		Namespace: "argocd-operator",
 	}
 
 	clusterSecret := argoutil.NewSecretWithSuffix(argocd, "cluster")
@@ -526,10 +512,8 @@ func Test_ReconcileArgoCD_ReconcileShouldNotChangeWhenUpdatedAdminPass(t *testin
 func Test_ReconcileArgoCD_ReconcileRedisInitialPasswordSecret(t *testing.T) {
 	const suffix = "redis-initial-password"
 	argocd := &argoproj.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "argocd",
-			Namespace: "argocd-operator",
-		},
+		Name:      "argocd",
+		Namespace: "argocd-operator",
 	}
 	secretName := argoutil.NewSecretWithSuffix(argocd, suffix).Name
 	secretNN := types.NamespacedName{Name: secretName, Namespace: "argocd-operator"}
@@ -596,41 +580,35 @@ func Test_ReconcileArgoCD_ReconcileRedisInitialPasswordSecret(t *testing.T) {
 
 func Test_ReconcileArgoCD_ReconcileRedisTLSSecret(t *testing.T) {
 	argocd := &argoproj.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "argocd",
-			Namespace: "argocd-operator",
-			UID:       "abcd",
-		},
+		Name:      "argocd",
+		Namespace: "argocd-operator",
+		UID:       "abcd",
 	}
 	crt := []byte("foo")
 	key := []byte("bar")
 	t.Run("Reconcile TLS secret", func(t *testing.T) {
 		service := &corev1.Service{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "argocd-redis",
-				Namespace: "argocd-operator",
-				OwnerReferences: []metav1.OwnerReference{
-					{
-						APIVersion: "argoproj.io/v1alpha1",
-						Kind:       "ArgoCD",
-						Name:       "argocd",
-						UID:        argocd.GetUID(),
-					},
+			Name:      "argocd-redis",
+			Namespace: "argocd-operator",
+			OwnerReferences: []metav1.OwnerReference{
+				{
+					APIVersion: "argoproj.io/v1alpha1",
+					Kind:       "ArgoCD",
+					Name:       "argocd",
+					UID:        argocd.GetUID(),
 				},
-				UID: "service-123",
 			},
+			UID: "service-123",
 		}
 		secret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "argocd-operator-redis-tls",
-				Namespace: "argocd-operator",
-				OwnerReferences: []metav1.OwnerReference{
-					{
-						APIVersion: "v1",
-						Kind:       "Service",
-						Name:       "argocd-redis",
-						UID:        service.GetUID(),
-					},
+			Name:      "argocd-operator-redis-tls",
+			Namespace: "argocd-operator",
+			OwnerReferences: []metav1.OwnerReference{
+				{
+					APIVersion: "v1",
+					Kind:       "Service",
+					Name:       "argocd-redis",
+					UID:        service.GetUID(),
 				},
 			},
 			Type: corev1.SecretTypeTLS,
@@ -875,10 +853,8 @@ func TestGenerateSortedManagedNamespaceListForArgoCDCR(t *testing.T) {
 
 	t.Run("should return default and managedBy namespaces", func(t *testing.T) {
 		ns := corev1.Namespace{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:   "my-managed-namespace",
-				Labels: map[string]string{common.ArgoCDManagedByLabel: a.Namespace},
-			},
+			Name:   "my-managed-namespace",
+			Labels: map[string]string{common.ArgoCDManagedByLabel: a.Namespace},
 		}
 		err := cl.Create(context.Background(), &ns)
 		assert.NoError(t, err)
@@ -889,14 +865,12 @@ func TestGenerateSortedManagedNamespaceListForArgoCDCR(t *testing.T) {
 	})
 
 	t.Run("should return sorted managedBy namespaces", func(t *testing.T) {
-		err := cl.Delete(context.Background(), &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "my-managed-namespace"}})
+		err := cl.Delete(context.Background(), &corev1.Namespace{Name: "my-managed-namespace"})
 		assert.NoError(t, err)
 
 		ns := corev1.Namespace{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:   "aaaa-first-when-sorted",
-				Labels: map[string]string{common.ArgoCDManagedByLabel: a.Namespace},
-			},
+			Name:   "aaaa-first-when-sorted",
+			Labels: map[string]string{common.ArgoCDManagedByLabel: a.Namespace},
 		}
 		err = cl.Create(context.Background(), &ns)
 		assert.NoError(t, err)
@@ -908,19 +882,15 @@ func TestGenerateSortedManagedNamespaceListForArgoCDCR(t *testing.T) {
 
 	t.Run("should ignore NamespaceManagement when feature is disabled", func(t *testing.T) {
 		nsMgmt1 := argoproj.NamespaceManagement{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "namespace-mgmt-1",
-				Namespace: "aaaa-second-when-sorted-nm",
-			},
+			Name:      "namespace-mgmt-1",
+			Namespace: "aaaa-second-when-sorted-nm",
 			Spec: argoproj.NamespaceManagementSpec{
 				ManagedBy: a.Namespace,
 			},
 		}
 		nsMgmt2 := argoproj.NamespaceManagement{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "namespace-mgmt-2",
-				Namespace: "bbbb-third-when-sorted-nm",
-			},
+			Name:      "namespace-mgmt-2",
+			Namespace: "bbbb-third-when-sorted-nm",
 			Spec: argoproj.NamespaceManagementSpec{
 				ManagedBy: a.Namespace,
 			},
@@ -938,10 +908,8 @@ func TestGenerateSortedManagedNamespaceListForArgoCDCR(t *testing.T) {
 
 	t.Run("should ignore NamespaceManagement CRs with different managedBy", func(t *testing.T) {
 		nsMgmtOther := argoproj.NamespaceManagement{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "namespace-mgmt-other",
-				Namespace: "zzzz-should-not-be-included",
-			},
+			Name:      "namespace-mgmt-other",
+			Namespace: "zzzz-should-not-be-included",
 			Spec: argoproj.NamespaceManagementSpec{
 				ManagedBy: "some-other-namespace",
 			},
@@ -1124,7 +1092,7 @@ func Test_applyWebhookSecretFromRef(t *testing.T) {
 
 	newCRWithWebhookRef := func(withSecretRef func(ws *argoproj.ArgoCDWebhookSecretsSpec)) *argoproj.ArgoCD {
 		cr := &argoproj.ArgoCD{
-			ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: "ns-a"},
+			Name: "argocd", Namespace: "ns-a",
 			Spec: argoproj.ArgoCDSpec{
 				WebhookSecrets: &argoproj.ArgoCDWebhookSecretsSpec{},
 			},
@@ -1138,11 +1106,11 @@ func Test_applyWebhookSecretFromRef(t *testing.T) {
 			t.Run(p.name, func(t *testing.T) {
 				cr := newCRWithWebhookRef(p.withSecretRef)
 				src := &corev1.Secret{
-					ObjectMeta: metav1.ObjectMeta{Name: "src", Namespace: "ns-a"},
-					Data:       map[string][]byte{"token": []byte("supersecret")},
+					Name: "src", Namespace: "ns-a",
+					Data: map[string][]byte{"token": []byte("supersecret")},
 				}
 				cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(src).Build()
-				argocd := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "argocd-secret", Namespace: "ns-a"}, Data: map[string][]byte{}}
+				argocd := &corev1.Secret{Name: "argocd-secret", Namespace: "ns-a", Data: map[string][]byte{}}
 				changed, err := applyWebhookSecretFromRef(ctx, cl, cr, argocd, p.getRef(cr), p.destKey, p.logName)
 				require.NoError(t, err)
 				assert.True(t, changed)
@@ -1156,12 +1124,12 @@ func Test_applyWebhookSecretFromRef(t *testing.T) {
 			t.Run(p.name, func(t *testing.T) {
 				cr := newCRWithWebhookRef(p.withSecretRef)
 				src := &corev1.Secret{
-					ObjectMeta: metav1.ObjectMeta{Name: "src", Namespace: "ns-a"},
-					Data:       map[string][]byte{"token": []byte("same")},
+					Name: "src", Namespace: "ns-a",
+					Data: map[string][]byte{"token": []byte("same")},
 				}
 				cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(src).Build()
 				argocd := &corev1.Secret{
-					ObjectMeta: metav1.ObjectMeta{Name: "argocd-secret", Namespace: "ns-a"},
+					Name: "argocd-secret", Namespace: "ns-a",
 					Data: map[string][]byte{
 						p.destKey: []byte("same"),
 					},
@@ -1194,8 +1162,8 @@ func Test_applyWebhookSecretFromRef(t *testing.T) {
 			t.Run(p.name, func(t *testing.T) {
 				cr := newCRWithWebhookRef(p.withSecretRef)
 				src := &corev1.Secret{
-					ObjectMeta: metav1.ObjectMeta{Name: "src", Namespace: "ns-a"},
-					Data:       map[string][]byte{"other": []byte("x")},
+					Name: "src", Namespace: "ns-a",
+					Data: map[string][]byte{"other": []byte("x")},
 				}
 				cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(src).Build()
 				argocd := &corev1.Secret{Data: map[string][]byte{
@@ -1244,7 +1212,7 @@ func Test_applyWebhookSecretFromRef(t *testing.T) {
 	t.Run("no webhook spec", func(t *testing.T) {
 		for _, p := range providers {
 			t.Run(p.name, func(t *testing.T) {
-				cr := &argoproj.ArgoCD{ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: "ns-a"}}
+				cr := &argoproj.ArgoCD{Name: "argocd", Namespace: "ns-a"}
 				cl := fake.NewClientBuilder().WithScheme(scheme).Build()
 				argocd := &corev1.Secret{Data: map[string][]byte{
 					p.destKey: []byte("stale"),
@@ -1280,7 +1248,7 @@ func Test_applyAzureDevOpsWebhookSecretRefs(t *testing.T) {
 	scheme := runtime.NewScheme()
 	assert.NoError(t, clientgoscheme.AddToScheme(scheme))
 	assert.NoError(t, argoproj.AddToScheme(scheme))
-	cleanupBase := &argoproj.ArgoCD{ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: "ns-a"}}
+	cleanupBase := &argoproj.ArgoCD{Name: "argocd", Namespace: "ns-a"}
 
 	t.Run("copies username and password from referenced Secret", func(t *testing.T) {
 		ws := &argoproj.ArgoCDWebhookSecretsSpec{
@@ -1290,11 +1258,11 @@ func Test_applyAzureDevOpsWebhookSecretRefs(t *testing.T) {
 			},
 		}
 		cr := &argoproj.ArgoCD{
-			ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: "ns-a"},
-			Spec:       argoproj.ArgoCDSpec{WebhookSecrets: ws},
+			Name: "argocd", Namespace: "ns-a",
+			Spec: argoproj.ArgoCDSpec{WebhookSecrets: ws},
 		}
 		ado := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{Name: "ado", Namespace: "ns-a"},
+			Name: "ado", Namespace: "ns-a",
 			Data: map[string][]byte{
 				"username": []byte("ado-user"),
 				"password": []byte("ado-pass"),
@@ -1329,8 +1297,8 @@ func Test_applyAzureDevOpsWebhookSecretRefs(t *testing.T) {
 				PasswordSecretRef: &argoproj.WebhookSecretKeySelector{Name: "ado", Key: "password"},
 			},
 		}
-		cr := &argoproj.ArgoCD{ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: "ns-a"}, Spec: argoproj.ArgoCDSpec{WebhookSecrets: ws}}
-		ado := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "ado", Namespace: "ns-a"}, Data: map[string][]byte{"password": []byte("p-only")}}
+		cr := &argoproj.ArgoCD{Name: "argocd", Namespace: "ns-a", Spec: argoproj.ArgoCDSpec{WebhookSecrets: ws}}
+		ado := &corev1.Secret{Name: "ado", Namespace: "ns-a", Data: map[string][]byte{"password": []byte("p-only")}}
 		cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(ado).Build()
 		argocd := &corev1.Secret{Data: map[string][]byte{
 			common.ArgoCDKeyAzureDevOpsWebhookUsername: []byte("stale-user"),
@@ -1349,8 +1317,8 @@ func Test_applyAzureDevOpsWebhookSecretRefs(t *testing.T) {
 				PasswordSecretRef: &argoproj.WebhookSecretKeySelector{Name: "missing", Key: "password"},
 			},
 		}
-		cr := &argoproj.ArgoCD{ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: "ns-a"}, Spec: argoproj.ArgoCDSpec{WebhookSecrets: ws}}
-		ado := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "ado", Namespace: "ns-a"}, Data: map[string][]byte{"username": []byte("u-ok")}}
+		cr := &argoproj.ArgoCD{Name: "argocd", Namespace: "ns-a", Spec: argoproj.ArgoCDSpec{WebhookSecrets: ws}}
+		ado := &corev1.Secret{Name: "ado", Namespace: "ns-a", Data: map[string][]byte{"username": []byte("u-ok")}}
 		cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(ado).Build()
 		argocd := &corev1.Secret{Data: map[string][]byte{
 			common.ArgoCDKeyAzureDevOpsWebhookUsername: []byte("old-u"),
@@ -1371,7 +1339,7 @@ func Test_applyAzureDevOpsWebhookSecretRefs(t *testing.T) {
 				PasswordSecretRef: &argoproj.WebhookSecretKeySelector{Name: "missing", Key: "p"},
 			},
 		}
-		cr := &argoproj.ArgoCD{ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: "ns-a"}, Spec: argoproj.ArgoCDSpec{WebhookSecrets: ws}}
+		cr := &argoproj.ArgoCD{Name: "argocd", Namespace: "ns-a", Spec: argoproj.ArgoCDSpec{WebhookSecrets: ws}}
 		cl := &getAlwaysErrClient{Client: fake.NewClientBuilder().WithScheme(scheme).Build(), getErr: want}
 		u, p := []byte("u-stale"), []byte("p-stale")
 		argocd := &corev1.Secret{Data: map[string][]byte{
@@ -1394,7 +1362,7 @@ func Test_applyDeclarativeWebhookSecrets_multiProvider(t *testing.T) {
 	assert.NoError(t, clientgoscheme.AddToScheme(scheme))
 	assert.NoError(t, argoproj.AddToScheme(scheme))
 	cr := &argoproj.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: "ns-a"},
+		Name: "argocd", Namespace: "ns-a",
 		Spec: argoproj.ArgoCDSpec{
 			WebhookSecrets: &argoproj.ArgoCDWebhookSecretsSpec{
 				GitHub: &argoproj.ArgoCDWebhookSecretsGitHub{
@@ -1406,8 +1374,8 @@ func Test_applyDeclarativeWebhookSecrets_multiProvider(t *testing.T) {
 			},
 		},
 	}
-	gh := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "gh", Namespace: "ns-a"}, Data: map[string][]byte{"t": []byte("g")}}
-	gl := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "gl", Namespace: "ns-a"}, Data: map[string][]byte{"s": []byte("l")}}
+	gh := &corev1.Secret{Name: "gh", Namespace: "ns-a", Data: map[string][]byte{"t": []byte("g")}}
+	gl := &corev1.Secret{Name: "gl", Namespace: "ns-a", Data: map[string][]byte{"s": []byte("l")}}
 	cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(gh, gl).Build()
 	argocd := &corev1.Secret{Data: map[string][]byte{}}
 	var changes []string
@@ -1426,8 +1394,8 @@ func Test_applyDeclarativeWebhookSecrets_nilWebhookSecretsSpecPreservesManualKey
 	assert.NoError(t, clientgoscheme.AddToScheme(scheme))
 	assert.NoError(t, argoproj.AddToScheme(scheme))
 	cr := &argoproj.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: "ns-a"},
-		Spec:       argoproj.ArgoCDSpec{},
+		Name: "argocd", Namespace: "ns-a",
+		Spec: argoproj.ArgoCDSpec{},
 	}
 	cl := fake.NewClientBuilder().WithScheme(scheme).Build()
 	gh, gl := []byte("manual-github"), []byte("manual-gitlab")
@@ -1462,7 +1430,7 @@ func Test_applyDeclarativeWebhookSecrets_partialProviderClearsUnconfiguredKey(t 
 	assert.NoError(t, clientgoscheme.AddToScheme(scheme))
 	assert.NoError(t, argoproj.AddToScheme(scheme))
 	cr := &argoproj.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: "ns-a"},
+		Name: "argocd", Namespace: "ns-a",
 		Spec: argoproj.ArgoCDSpec{
 			WebhookSecrets: &argoproj.ArgoCDWebhookSecretsSpec{
 				GitHub: &argoproj.ArgoCDWebhookSecretsGitHub{
@@ -1473,8 +1441,8 @@ func Test_applyDeclarativeWebhookSecrets_partialProviderClearsUnconfiguredKey(t 
 		},
 	}
 	gh := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Name: "gh", Namespace: "ns-a"},
-		Data:       map[string][]byte{"t": []byte("gh-val")},
+		Name: "gh", Namespace: "ns-a",
+		Data: map[string][]byte{"t": []byte("gh-val")},
 	}
 	cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(gh).Build()
 	argocd := &corev1.Secret{Data: map[string][]byte{

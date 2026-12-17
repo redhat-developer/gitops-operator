@@ -28,7 +28,6 @@ import (
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -56,8 +55,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
-				Spec:       argov1beta1api.ArgoCDSpec{},
+				Name: "argocd", Namespace: ns.Name,
+				Spec: argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
@@ -71,7 +70,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying that argocd-repo-server has execTimeout value we set on ArgoCD CR")
 
-			depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-repo-server", Namespace: ns.Name}}
+			depl := &appsv1.Deployment{Name: "argocd-repo-server", Namespace: ns.Name}
 			Eventually(depl).Should(k8sFixture.ExistByName())
 
 			Eventually(depl).Should(deploymentFixture.HaveContainerWithEnvVar("ARGOCD_EXEC_TIMEOUT", "300s", 0))

@@ -26,7 +26,6 @@ import (
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -67,7 +66,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			} else {
 				subscription := &olmv1alpha1.Subscription{
-					ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-operator", Namespace: "openshift-gitops-operator"},
+					Name: "openshift-gitops-operator", Namespace: "openshift-gitops-operator",
 				}
 				Expect(subscription).Should(k8sFixture.ExistByName())
 
@@ -79,10 +78,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying that the CSV install spec does not contain DISABLE_DEX")
 
-			csv := &olmv1alpha1.ClusterServiceVersion{ObjectMeta: metav1.ObjectMeta{
+			csv := &olmv1alpha1.ClusterServiceVersion{
 				Name:      operatorNameVersion,
-				Namespace: "openshift-gitops-operator",
-			}}
+				Namespace: "openshift-gitops-operator"}
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(csv), csv)).To(Succeed())
 
 			deploymentSpecs := csv.Spec.InstallStrategy.StrategySpec.DeploymentSpecs

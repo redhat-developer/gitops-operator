@@ -46,12 +46,10 @@ func TestReconcileImagePullSecrets_CopiesFromOperatorNamespace(t *testing.T) {
 	cr := makeTestArgoCD()
 
 	srcSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "my-pull-secret",
-			Namespace: operatorNS,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretPropagateLabel: "true",
-			},
+		Name:      "my-pull-secret",
+		Namespace: operatorNS,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretPropagateLabel: "true",
 		},
 		Type: corev1.SecretTypeDockerConfigJson,
 		Data: map[string][]byte{
@@ -59,8 +57,8 @@ func TestReconcileImagePullSecrets_CopiesFromOperatorNamespace(t *testing.T) {
 		},
 	}
 
-	operatorNSObj := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: operatorNS}}
-	crNSObj := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: testNamespace}}
+	operatorNSObj := &corev1.Namespace{Name: operatorNS}
+	crNSObj := &corev1.Namespace{Name: testNamespace}
 
 	resObjs := []client.Object{cr, srcSecret, operatorNSObj, crNSObj}
 	sch := makeTestReconcilerScheme(argoproj.AddToScheme)
@@ -85,12 +83,10 @@ func TestReconcileImagePullSecrets_SkipsWhenLabelIsFalse(t *testing.T) {
 	cr := makeTestArgoCD()
 
 	disabledSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "disabled-pull-secret",
-			Namespace: operatorNS,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretPropagateLabel: "false",
-			},
+		Name:      "disabled-pull-secret",
+		Namespace: operatorNS,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretPropagateLabel: "false",
 		},
 		Type: corev1.SecretTypeDockerConfigJson,
 		Data: map[string][]byte{
@@ -98,8 +94,8 @@ func TestReconcileImagePullSecrets_SkipsWhenLabelIsFalse(t *testing.T) {
 		},
 	}
 
-	operatorNSObj := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: operatorNS}}
-	crNSObj := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: testNamespace}}
+	operatorNSObj := &corev1.Namespace{Name: operatorNS}
+	crNSObj := &corev1.Namespace{Name: testNamespace}
 
 	resObjs := []client.Object{cr, disabledSecret, operatorNSObj, crNSObj}
 	sch := makeTestReconcilerScheme(argoproj.AddToScheme)
@@ -120,12 +116,10 @@ func TestReconcileImagePullSecrets_SkipsWhenSameNamespace(t *testing.T) {
 	cr := makeTestArgoCD()
 
 	srcSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "my-pull-secret",
-			Namespace: testNamespace,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretPropagateLabel: "true",
-			},
+		Name:      "my-pull-secret",
+		Namespace: testNamespace,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretPropagateLabel: "true",
 		},
 		Type: corev1.SecretTypeDockerConfigJson,
 		Data: map[string][]byte{
@@ -155,23 +149,21 @@ func TestReconcileImagePullSecrets_DeletesStaleCopies(t *testing.T) {
 	cr.UID = "test-uid-1"
 
 	staleCopy := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "old-pull-secret",
-			Namespace: testNamespace,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretCopiedLabel: "old-pull-secret",
-				common.ArgoCDTrackedByOperatorLabel:     common.ArgoCDAppName,
-			},
-			OwnerReferences: []metav1.OwnerReference{testOwnerRef(cr)},
+		Name:      "old-pull-secret",
+		Namespace: testNamespace,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretCopiedLabel: "old-pull-secret",
+			common.ArgoCDTrackedByOperatorLabel:     common.ArgoCDAppName,
 		},
-		Type: corev1.SecretTypeDockerConfigJson,
+		OwnerReferences: []metav1.OwnerReference{testOwnerRef(cr)},
+		Type:            corev1.SecretTypeDockerConfigJson,
 		Data: map[string][]byte{
 			".dockerconfigjson": []byte(`{"auths":{}}`),
 		},
 	}
 
-	operatorNSObj := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: operatorNS}}
-	crNSObj := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: testNamespace}}
+	operatorNSObj := &corev1.Namespace{Name: operatorNS}
+	crNSObj := &corev1.Namespace{Name: testNamespace}
 
 	resObjs := []client.Object{cr, staleCopy, operatorNSObj, crNSObj}
 	sch := makeTestReconcilerScheme(argoproj.AddToScheme)
@@ -194,12 +186,10 @@ func TestReconcileImagePullSecrets_UpdatesCopyWhenDataChanges(t *testing.T) {
 	cr.UID = "test-uid-1"
 
 	srcSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "my-pull-secret",
-			Namespace: operatorNS,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretPropagateLabel: "true",
-			},
+		Name:      "my-pull-secret",
+		Namespace: operatorNS,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretPropagateLabel: "true",
 		},
 		Type: corev1.SecretTypeDockerConfigJson,
 		Data: map[string][]byte{
@@ -208,23 +198,21 @@ func TestReconcileImagePullSecrets_UpdatesCopyWhenDataChanges(t *testing.T) {
 	}
 
 	existingCopy := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "my-pull-secret",
-			Namespace: testNamespace,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretCopiedLabel: "my-pull-secret",
-				common.ArgoCDTrackedByOperatorLabel:     common.ArgoCDAppName,
-			},
-			OwnerReferences: []metav1.OwnerReference{testOwnerRef(cr)},
+		Name:      "my-pull-secret",
+		Namespace: testNamespace,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretCopiedLabel: "my-pull-secret",
+			common.ArgoCDTrackedByOperatorLabel:     common.ArgoCDAppName,
 		},
-		Type: corev1.SecretTypeDockerConfigJson,
+		OwnerReferences: []metav1.OwnerReference{testOwnerRef(cr)},
+		Type:            corev1.SecretTypeDockerConfigJson,
 		Data: map[string][]byte{
 			".dockerconfigjson": []byte(`{"auths":{"old":"data"}}`),
 		},
 	}
 
-	operatorNSObj := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: operatorNS}}
-	crNSObj := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: testNamespace}}
+	operatorNSObj := &corev1.Namespace{Name: operatorNS}
+	crNSObj := &corev1.Namespace{Name: testNamespace}
 
 	resObjs := []client.Object{cr, srcSecret, existingCopy, operatorNSObj, crNSObj}
 	sch := makeTestReconcilerScheme(argoproj.AddToScheme)
@@ -247,12 +235,10 @@ func TestReconcileImagePullSecrets_SkipsNonOperatorSecret(t *testing.T) {
 	cr := makeTestArgoCD()
 
 	srcSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "existing-secret",
-			Namespace: operatorNS,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretPropagateLabel: "true",
-			},
+		Name:      "existing-secret",
+		Namespace: operatorNS,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretPropagateLabel: "true",
 		},
 		Type: corev1.SecretTypeDockerConfigJson,
 		Data: map[string][]byte{
@@ -261,18 +247,16 @@ func TestReconcileImagePullSecrets_SkipsNonOperatorSecret(t *testing.T) {
 	}
 
 	existingNonOperator := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "existing-secret",
-			Namespace: testNamespace,
-		},
-		Type: corev1.SecretTypeOpaque,
+		Name:      "existing-secret",
+		Namespace: testNamespace,
+		Type:      corev1.SecretTypeOpaque,
 		Data: map[string][]byte{
 			"key": []byte("original-data"),
 		},
 	}
 
-	operatorNSObj := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: operatorNS}}
-	crNSObj := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: testNamespace}}
+	operatorNSObj := &corev1.Namespace{Name: operatorNS}
+	crNSObj := &corev1.Namespace{Name: testNamespace}
 
 	resObjs := []client.Object{cr, srcSecret, existingNonOperator, operatorNSObj, crNSObj}
 	sch := makeTestReconcilerScheme(argoproj.AddToScheme)
@@ -296,14 +280,12 @@ func TestGetImagePullSecretRefs_ReturnsCopiedSecrets(t *testing.T) {
 	cr := makeTestArgoCD()
 
 	copiedSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "my-pull-secret",
-			Namespace: testNamespace,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretCopiedLabel: "my-pull-secret",
-			},
-			OwnerReferences: []metav1.OwnerReference{testOwnerRef(cr)},
+		Name:      "my-pull-secret",
+		Namespace: testNamespace,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretCopiedLabel: "my-pull-secret",
 		},
+		OwnerReferences: []metav1.OwnerReference{testOwnerRef(cr)},
 	}
 
 	resObjs := []client.Object{cr, copiedSecret}
@@ -323,12 +305,10 @@ func TestGetImagePullSecretRefs_ReturnsInNamespaceSecrets(t *testing.T) {
 	cr := makeTestArgoCD()
 
 	labeledSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "my-pull-secret",
-			Namespace: testNamespace,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretPropagateLabel: "true",
-			},
+		Name:      "my-pull-secret",
+		Namespace: testNamespace,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretPropagateLabel: "true",
 		},
 	}
 
@@ -366,25 +346,21 @@ func TestGetImagePullSecretRefs_SortedByName(t *testing.T) {
 	cr := makeTestArgoCD()
 
 	secretB := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "b-secret",
-			Namespace: testNamespace,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretCopiedLabel: "b-secret",
-			},
-			OwnerReferences: []metav1.OwnerReference{testOwnerRef(cr)},
+		Name:      "b-secret",
+		Namespace: testNamespace,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretCopiedLabel: "b-secret",
 		},
+		OwnerReferences: []metav1.OwnerReference{testOwnerRef(cr)},
 	}
 
 	secretA := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "a-secret",
-			Namespace: testNamespace,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretCopiedLabel: "a-secret",
-			},
-			OwnerReferences: []metav1.OwnerReference{testOwnerRef(cr)},
+		Name:      "a-secret",
+		Namespace: testNamespace,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretCopiedLabel: "a-secret",
 		},
+		OwnerReferences: []metav1.OwnerReference{testOwnerRef(cr)},
 	}
 
 	resObjs := []client.Object{cr, secretB, secretA}
@@ -406,14 +382,12 @@ func TestReconcileServiceAccount_SetsImagePullSecrets(t *testing.T) {
 	cr := makeTestArgoCD()
 
 	copiedSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "my-pull-secret",
-			Namespace: testNamespace,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretCopiedLabel: "my-pull-secret",
-			},
-			OwnerReferences: []metav1.OwnerReference{testOwnerRef(cr)},
+		Name:      "my-pull-secret",
+		Namespace: testNamespace,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretCopiedLabel: "my-pull-secret",
 		},
+		OwnerReferences: []metav1.OwnerReference{testOwnerRef(cr)},
 	}
 
 	resObjs := []client.Object{cr, copiedSecret}
@@ -440,30 +414,26 @@ func TestReconcileServiceAccount_UpdatesImagePullSecrets(t *testing.T) {
 	cr := makeTestArgoCD()
 
 	existingSA := &corev1.ServiceAccount{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      getServiceAccountName(cr.Name, common.ArgoCDServerComponent),
-			Namespace: testNamespace,
-			Labels:    argoutil.LabelsForCluster(cr),
-			OwnerReferences: []metav1.OwnerReference{
-				{
-					APIVersion: "argoproj.io/v1beta1",
-					Kind:       "ArgoCD",
-					Name:       cr.Name,
-					UID:        cr.UID,
-				},
+		Name:      getServiceAccountName(cr.Name, common.ArgoCDServerComponent),
+		Namespace: testNamespace,
+		Labels:    argoutil.LabelsForCluster(cr),
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				APIVersion: "argoproj.io/v1beta1",
+				Kind:       "ArgoCD",
+				Name:       cr.Name,
+				UID:        cr.UID,
 			},
 		},
 	}
 
 	copiedSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "new-pull-secret",
-			Namespace: testNamespace,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretCopiedLabel: "new-pull-secret",
-			},
-			OwnerReferences: []metav1.OwnerReference{testOwnerRef(cr)},
+		Name:      "new-pull-secret",
+		Namespace: testNamespace,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretCopiedLabel: "new-pull-secret",
 		},
+		OwnerReferences: []metav1.OwnerReference{testOwnerRef(cr)},
 	}
 
 	resObjs := []client.Object{cr, existingSA, copiedSecret}
@@ -489,17 +459,15 @@ func TestReconcileServiceAccount_ClearsImagePullSecrets(t *testing.T) {
 	cr := makeTestArgoCD()
 
 	existingSA := &corev1.ServiceAccount{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      getServiceAccountName(cr.Name, common.ArgoCDServerComponent),
-			Namespace: testNamespace,
-			Labels:    argoutil.LabelsForCluster(cr),
-			OwnerReferences: []metav1.OwnerReference{
-				{
-					APIVersion: "argoproj.io/v1beta1",
-					Kind:       "ArgoCD",
-					Name:       cr.Name,
-					UID:        cr.UID,
-				},
+		Name:      getServiceAccountName(cr.Name, common.ArgoCDServerComponent),
+		Namespace: testNamespace,
+		Labels:    argoutil.LabelsForCluster(cr),
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				APIVersion: "argoproj.io/v1beta1",
+				Kind:       "ArgoCD",
+				Name:       cr.Name,
+				UID:        cr.UID,
 			},
 		},
 		ImagePullSecrets: []corev1.LocalObjectReference{
@@ -524,10 +492,10 @@ func TestReconcileServiceAccount_ClearsImagePullSecrets(t *testing.T) {
 
 func TestImagePullSecretMapper_EnqueuesAllArgoCDInstances(t *testing.T) {
 	cr1 := &argoproj.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{Name: "argocd-1", Namespace: "ns-1"},
+		Name: "argocd-1", Namespace: "ns-1",
 	}
 	cr2 := &argoproj.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{Name: "argocd-2", Namespace: "ns-2"},
+		Name: "argocd-2", Namespace: "ns-2",
 	}
 
 	resObjs := []client.Object{cr1, cr2}
@@ -536,12 +504,10 @@ func TestImagePullSecretMapper_EnqueuesAllArgoCDInstances(t *testing.T) {
 	r := makeTestReconciler(cl, sch, nil)
 
 	labeledSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "pull-secret",
-			Namespace: "operator-ns",
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretPropagateLabel: "true",
-			},
+		Name:      "pull-secret",
+		Namespace: "operator-ns",
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretPropagateLabel: "true",
 		},
 	}
 
@@ -567,12 +533,10 @@ func TestImagePullSecretMapper_EnqueuesOnDeleteEvent(t *testing.T) {
 	r := makeTestReconciler(cl, sch, nil)
 
 	deletedSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "removed-secret",
-			Namespace: "operator-ns",
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretPropagateLabel: "true",
-			},
+		Name:      "removed-secret",
+		Namespace: "operator-ns",
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretPropagateLabel: "true",
 		},
 	}
 
@@ -587,31 +551,27 @@ func TestReconcileImagePullSecrets_SkipsWhenMultipleLabeled(t *testing.T) {
 	cr := makeTestArgoCD()
 
 	secret1 := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "pull-secret-1",
-			Namespace: operatorNS,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretPropagateLabel: "true",
-			},
+		Name:      "pull-secret-1",
+		Namespace: operatorNS,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretPropagateLabel: "true",
 		},
 		Type: corev1.SecretTypeDockerConfigJson,
 		Data: map[string][]byte{".dockerconfigjson": []byte(`{"auths":{}}`)},
 	}
 
 	secret2 := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "pull-secret-2",
-			Namespace: operatorNS,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretPropagateLabel: "true",
-			},
+		Name:      "pull-secret-2",
+		Namespace: operatorNS,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretPropagateLabel: "true",
 		},
 		Type: corev1.SecretTypeDockerConfigJson,
 		Data: map[string][]byte{".dockerconfigjson": []byte(`{"auths":{}}`)},
 	}
 
-	operatorNSObj := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: operatorNS}}
-	crNSObj := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: testNamespace}}
+	operatorNSObj := &corev1.Namespace{Name: operatorNS}
+	crNSObj := &corev1.Namespace{Name: testNamespace}
 
 	resObjs := []client.Object{cr, secret1, secret2, operatorNSObj, crNSObj}
 	sch := makeTestReconcilerScheme(argoproj.AddToScheme)
@@ -635,45 +595,39 @@ func TestReconcileImagePullSecrets_CleansUpStaleWhenMultipleLabeled(t *testing.T
 	cr.UID = "test-uid-1"
 
 	staleCopy := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "old-pull-secret",
-			Namespace: testNamespace,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretCopiedLabel: "old-pull-secret",
-				common.ArgoCDTrackedByOperatorLabel:     common.ArgoCDAppName,
-			},
-			OwnerReferences: []metav1.OwnerReference{testOwnerRef(cr)},
+		Name:      "old-pull-secret",
+		Namespace: testNamespace,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretCopiedLabel: "old-pull-secret",
+			common.ArgoCDTrackedByOperatorLabel:     common.ArgoCDAppName,
 		},
-		Type: corev1.SecretTypeDockerConfigJson,
-		Data: map[string][]byte{".dockerconfigjson": []byte(`{"auths":{}}`)},
+		OwnerReferences: []metav1.OwnerReference{testOwnerRef(cr)},
+		Type:            corev1.SecretTypeDockerConfigJson,
+		Data:            map[string][]byte{".dockerconfigjson": []byte(`{"auths":{}}`)},
 	}
 
 	secret1 := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "pull-secret-1",
-			Namespace: operatorNS,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretPropagateLabel: "true",
-			},
+		Name:      "pull-secret-1",
+		Namespace: operatorNS,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretPropagateLabel: "true",
 		},
 		Type: corev1.SecretTypeDockerConfigJson,
 		Data: map[string][]byte{".dockerconfigjson": []byte(`{"auths":{}}`)},
 	}
 
 	secret2 := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "pull-secret-2",
-			Namespace: operatorNS,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretPropagateLabel: "true",
-			},
+		Name:      "pull-secret-2",
+		Namespace: operatorNS,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretPropagateLabel: "true",
 		},
 		Type: corev1.SecretTypeDockerConfigJson,
 		Data: map[string][]byte{".dockerconfigjson": []byte(`{"auths":{}}`)},
 	}
 
-	operatorNSObj := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: operatorNS}}
-	crNSObj := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: testNamespace}}
+	operatorNSObj := &corev1.Namespace{Name: operatorNS}
+	crNSObj := &corev1.Namespace{Name: testNamespace}
 
 	resObjs := []client.Object{cr, staleCopy, secret1, secret2, operatorNSObj, crNSObj}
 	sch := makeTestReconcilerScheme(argoproj.AddToScheme)
@@ -695,22 +649,18 @@ func TestGetImagePullSecretRefs_SkipsWhenMultipleLabeledInNamespace(t *testing.T
 	cr := makeTestArgoCD()
 
 	secret1 := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "pull-secret-1",
-			Namespace: testNamespace,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretPropagateLabel: "true",
-			},
+		Name:      "pull-secret-1",
+		Namespace: testNamespace,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretPropagateLabel: "true",
 		},
 	}
 
 	secret2 := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "pull-secret-2",
-			Namespace: testNamespace,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretPropagateLabel: "true",
-			},
+		Name:      "pull-secret-2",
+		Namespace: testNamespace,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretPropagateLabel: "true",
 		},
 	}
 
@@ -783,12 +733,10 @@ func TestReconcileImagePullSecrets_PreservesCopiedLabelSecretNotOwnedByThisCR(t 
 	cr.UID = "test-uid-1"
 
 	srcSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "pull-secret",
-			Namespace: operatorNS,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretPropagateLabel: "true",
-			},
+		Name:      "pull-secret",
+		Namespace: operatorNS,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretPropagateLabel: "true",
 		},
 		Type: corev1.SecretTypeDockerConfigJson,
 		Data: map[string][]byte{".dockerconfigjson": []byte(`{"auths":{"new":"creds"}}`)},
@@ -801,20 +749,18 @@ func TestReconcileImagePullSecrets_PreservesCopiedLabelSecretNotOwnedByThisCR(t 
 		UID:        "other-uid-999",
 	}
 	existingNotOwned := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "pull-secret",
-			Namespace: testNamespace,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretCopiedLabel: "pull-secret",
-			},
-			OwnerReferences: []metav1.OwnerReference{otherOwner},
+		Name:      "pull-secret",
+		Namespace: testNamespace,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretCopiedLabel: "pull-secret",
 		},
-		Type: corev1.SecretTypeDockerConfigJson,
-		Data: map[string][]byte{".dockerconfigjson": []byte(`{"auths":{"old":"creds"}}`)},
+		OwnerReferences: []metav1.OwnerReference{otherOwner},
+		Type:            corev1.SecretTypeDockerConfigJson,
+		Data:            map[string][]byte{".dockerconfigjson": []byte(`{"auths":{"old":"creds"}}`)},
 	}
 
-	operatorNSObj := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: operatorNS}}
-	crNSObj := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: testNamespace}}
+	operatorNSObj := &corev1.Namespace{Name: operatorNS}
+	crNSObj := &corev1.Namespace{Name: testNamespace}
 
 	resObjs := []client.Object{cr, srcSecret, existingNotOwned, operatorNSObj, crNSObj}
 	sch := makeTestReconcilerScheme(argoproj.AddToScheme)
@@ -842,12 +788,10 @@ func TestImagePullSecretPredicate_AcceptsOperatorNamespace(t *testing.T) {
 	pred := r.imagePullSecretFilterPredicate()
 
 	secret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "pull-secret",
-			Namespace: operatorNS,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretPropagateLabel: "true",
-			},
+		Name:      "pull-secret",
+		Namespace: operatorNS,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretPropagateLabel: "true",
 		},
 	}
 
@@ -865,12 +809,10 @@ func TestImagePullSecretPredicate_RejectsOtherNamespace(t *testing.T) {
 	pred := r.imagePullSecretFilterPredicate()
 
 	secret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "pull-secret",
-			Namespace: "some-other-ns",
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretPropagateLabel: "true",
-			},
+		Name:      "pull-secret",
+		Namespace: "some-other-ns",
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretPropagateLabel: "true",
 		},
 	}
 
@@ -889,10 +831,8 @@ func TestImagePullSecretPredicate_RejectsUnlabeledSecret(t *testing.T) {
 	pred := r.imagePullSecretFilterPredicate()
 
 	oldSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "unrelated-secret",
-			Namespace: operatorNS,
-		},
+		Name:      "unrelated-secret",
+		Namespace: operatorNS,
 	}
 	newSecret := oldSecret.DeepCopy()
 
@@ -910,12 +850,10 @@ func TestImagePullSecretPredicate_AcceptsLabelTrueToFalse(t *testing.T) {
 	pred := r.imagePullSecretFilterPredicate()
 
 	oldSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "pull-secret",
-			Namespace: operatorNS,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretPropagateLabel: "true",
-			},
+		Name:      "pull-secret",
+		Namespace: operatorNS,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretPropagateLabel: "true",
 		},
 	}
 	newSecret := oldSecret.DeepCopy()
@@ -936,12 +874,10 @@ func TestImagePullSecretPredicate_AcceptsLabelFalseToTrue(t *testing.T) {
 	pred := r.imagePullSecretFilterPredicate()
 
 	oldSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "pull-secret",
-			Namespace: operatorNS,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretPropagateLabel: "false",
-			},
+		Name:      "pull-secret",
+		Namespace: operatorNS,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretPropagateLabel: "false",
 		},
 	}
 	newSecret := oldSecret.DeepCopy()
@@ -968,14 +904,12 @@ func TestReconcileServiceAccount_OpenShift_DoesNotSetImagePullSecrets(t *testing
 	cr := makeTestArgoCD()
 
 	copiedSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "my-pull-secret",
-			Namespace: testNamespace,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretCopiedLabel: "my-pull-secret",
-			},
-			OwnerReferences: []metav1.OwnerReference{testOwnerRef(cr)},
+		Name:      "my-pull-secret",
+		Namespace: testNamespace,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretCopiedLabel: "my-pull-secret",
 		},
+		OwnerReferences: []metav1.OwnerReference{testOwnerRef(cr)},
 	}
 
 	resObjs := []client.Object{cr, copiedSecret}
@@ -1002,17 +936,15 @@ func TestReconcileServiceAccount_OpenShift_DoesNotOverwriteExistingSecrets(t *te
 	cr := makeTestArgoCD()
 
 	existingSA := &corev1.ServiceAccount{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      getServiceAccountName(cr.Name, common.ArgoCDServerComponent),
-			Namespace: testNamespace,
-			Labels:    argoutil.LabelsForCluster(cr),
-			OwnerReferences: []metav1.OwnerReference{
-				{
-					APIVersion: "argoproj.io/v1beta1",
-					Kind:       "ArgoCD",
-					Name:       cr.Name,
-					UID:        cr.UID,
-				},
+		Name:      getServiceAccountName(cr.Name, common.ArgoCDServerComponent),
+		Namespace: testNamespace,
+		Labels:    argoutil.LabelsForCluster(cr),
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				APIVersion: "argoproj.io/v1beta1",
+				Kind:       "ArgoCD",
+				Name:       cr.Name,
+				UID:        cr.UID,
 			},
 		},
 		ImagePullSecrets: []corev1.LocalObjectReference{
@@ -1045,12 +977,10 @@ func TestReconcileImagePullSecrets_OpenShift_SkipsReconciliation(t *testing.T) {
 	cr := makeTestArgoCD()
 
 	srcSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "my-pull-secret",
-			Namespace: operatorNS,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretPropagateLabel: "true",
-			},
+		Name:      "my-pull-secret",
+		Namespace: operatorNS,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretPropagateLabel: "true",
 		},
 		Type: corev1.SecretTypeDockerConfigJson,
 		Data: map[string][]byte{".dockerconfigjson": []byte(`{"auths":{}}`)},
@@ -1084,14 +1014,12 @@ func TestReconcileApplicationSetServiceAccount_OpenShift_DoesNotSetImagePullSecr
 	})
 
 	copiedSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "my-pull-secret",
-			Namespace: testNamespace,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretCopiedLabel: "my-pull-secret",
-			},
-			OwnerReferences: []metav1.OwnerReference{testOwnerRef(cr)},
+		Name:      "my-pull-secret",
+		Namespace: testNamespace,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretCopiedLabel: "my-pull-secret",
 		},
+		OwnerReferences: []metav1.OwnerReference{testOwnerRef(cr)},
 	}
 
 	resObjs := []client.Object{cr, copiedSecret}
@@ -1120,14 +1048,12 @@ func TestReconcileImageUpdaterServiceAccount_OpenShift_DoesNotSetImagePullSecret
 	})
 
 	copiedSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "my-pull-secret",
-			Namespace: testNamespace,
-			Labels: map[string]string{
-				common.ArgoCDImagePullSecretCopiedLabel: "my-pull-secret",
-			},
-			OwnerReferences: []metav1.OwnerReference{testOwnerRef(cr)},
+		Name:      "my-pull-secret",
+		Namespace: testNamespace,
+		Labels: map[string]string{
+			common.ArgoCDImagePullSecretCopiedLabel: "my-pull-secret",
 		},
+		OwnerReferences: []metav1.OwnerReference{testOwnerRef(cr)},
 	}
 
 	resObjs := []client.Object{cr, copiedSecret}
@@ -1156,11 +1082,9 @@ func TestReconcileApplicationSetServiceAccount_OpenShift_DoesNotOverwriteExistin
 	})
 
 	existingSA := &corev1.ServiceAccount{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      getServiceAccountName(cr.Name, "applicationset-controller"),
-			Namespace: testNamespace,
-			Labels:    argoutil.LabelsForCluster(cr),
-		},
+		Name:      getServiceAccountName(cr.Name, "applicationset-controller"),
+		Namespace: testNamespace,
+		Labels:    argoutil.LabelsForCluster(cr),
 		ImagePullSecrets: []corev1.LocalObjectReference{
 			{Name: "openshift-dockercfg-abc123"},
 		},
@@ -1193,11 +1117,9 @@ func TestReconcileImageUpdaterServiceAccount_OpenShift_DoesNotOverwriteExistingS
 	})
 
 	existingSA := &corev1.ServiceAccount{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      getServiceAccountName(cr.Name, common.ArgoCDImageUpdaterControllerComponent),
-			Namespace: testNamespace,
-			Labels:    argoutil.LabelsForCluster(cr),
-		},
+		Name:      getServiceAccountName(cr.Name, common.ArgoCDImageUpdaterControllerComponent),
+		Namespace: testNamespace,
+		Labels:    argoutil.LabelsForCluster(cr),
 		ImagePullSecrets: []corev1.LocalObjectReference{
 			{Name: "openshift-dockercfg-abc123"},
 		},

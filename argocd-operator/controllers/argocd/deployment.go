@@ -45,7 +45,7 @@ import (
 // replicas value is < 0. If Autoscale is enabled, the value for replicas in the argocd CR will be ignored.
 func getArgoCDServerReplicas(cr *argoproj.ArgoCD) *int32 {
 	if isIdled(cr) {
-		return ptr.To(int32(0))
+		return new(int32(0))
 	}
 	if !cr.Spec.Server.Autoscale.Enabled && cr.Spec.Server.Replicas != nil && *cr.Spec.Server.Replicas >= 0 {
 		return cr.Spec.Server.Replicas
@@ -127,10 +127,8 @@ func getArgoImportContainerEnv(cr *argoprojv1alpha1.ArgoCDExport) []corev1.EnvVa
 			Name: "AWS_ACCESS_KEY_ID",
 			ValueFrom: &corev1.EnvVarSource{
 				SecretKeyRef: &corev1.SecretKeySelector{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: argoutil.FetchStorageSecretName(cr),
-					},
-					Key: "aws.access.key.id",
+					Name: argoutil.FetchStorageSecretName(cr),
+					Key:  "aws.access.key.id",
 				},
 			},
 		})
@@ -139,10 +137,8 @@ func getArgoImportContainerEnv(cr *argoprojv1alpha1.ArgoCDExport) []corev1.EnvVa
 			Name: "AWS_SECRET_ACCESS_KEY",
 			ValueFrom: &corev1.EnvVarSource{
 				SecretKeyRef: &corev1.SecretKeySelector{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: argoutil.FetchStorageSecretName(cr),
-					},
-					Key: "aws.secret.access.key",
+					Name: argoutil.FetchStorageSecretName(cr),
+					Key:  "aws.secret.access.key",
 				},
 			},
 		})
@@ -194,35 +190,27 @@ func getArgoImportVolumes(cr *argoprojv1alpha1.ArgoCDExport) []corev1.Volume {
 	if cr.Spec.Storage != nil && cr.Spec.Storage.Backend == common.ArgoCDExportStorageBackendLocal {
 		volumes = append(volumes, corev1.Volume{
 			Name: "backup-storage",
-			VolumeSource: corev1.VolumeSource{
-				PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
-					ClaimName: cr.Name,
-				},
+			PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
+				ClaimName: cr.Name,
 			},
 		})
 	} else {
 		volumes = append(volumes, corev1.Volume{
-			Name: "backup-storage",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "backup-storage",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		})
 	}
 
 	volumes = append(volumes, corev1.Volume{
 		Name: "secret-storage",
-		VolumeSource: corev1.VolumeSource{
-			Secret: &corev1.SecretVolumeSource{
-				SecretName: getArgoExportSecretName(cr),
-			},
+		Secret: &corev1.SecretVolumeSource{
+			SecretName: getArgoExportSecretName(cr),
 		},
 	})
 
 	volumes = append(volumes, corev1.Volume{
-		Name: "tmp",
-		VolumeSource: corev1.VolumeSource{
-			EmptyDir: &corev1.EmptyDirVolumeSource{},
-		},
+		Name:     "tmp",
+		EmptyDir: &corev1.EmptyDirVolumeSource{},
 	})
 	return volumes
 }
@@ -373,11 +361,9 @@ func getDexServerAddress(cr *argoproj.ArgoCD) string {
 // newDeployment returns a new Deployment instance for the given ArgoCD.
 func newDeployment(cr *argoproj.ArgoCD) *appsv1.Deployment {
 	return &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      cr.Name,
-			Namespace: cr.Namespace,
-			Labels:    argoutil.LabelsForCluster(cr),
-		},
+		Name:      cr.Name,
+		Namespace: cr.Namespace,
+		Labels:    argoutil.LabelsForCluster(cr),
 	}
 }
 
@@ -516,11 +502,9 @@ func (r *ReconcileArgoCD) reconcileRedisDeployment(cr *argoproj.ArgoCD, useTLS b
 	deploy.Spec.Template.Spec.Volumes = []corev1.Volume{
 		{
 			Name: common.ArgoCDRedisServerTLSSecretName,
-			VolumeSource: corev1.VolumeSource{
-				Secret: &corev1.SecretVolumeSource{
-					SecretName: common.ArgoCDRedisServerTLSSecretName,
-					Optional:   new(true),
-				},
+			Secret: &corev1.SecretVolumeSource{
+				SecretName: common.ArgoCDRedisServerTLSSecretName,
+				Optional:   new(true),
 			},
 		},
 		redisVolume,
@@ -690,14 +674,14 @@ func (r *ReconcileArgoCD) reconcileRedisHAProxyDeployment(cr *argoproj.ArgoCD) e
 		Type: appsv1.RollingUpdateDeploymentStrategyType,
 		RollingUpdate: &appsv1.RollingUpdateDeployment{
 			MaxSurge:       &intstr.IntOrString{IntVal: 0},
-			MaxUnavailable: ptr.To(intstr.FromString("25%")), // API-server default; set so the update check doesn't see a diff
+			MaxUnavailable: new(intstr.FromString("25%")), // API-server default; set so the update check doesn't see a diff
 		},
 	}
 
 	redisEnv := proxyEnvVars()
 
 	if isIdled(cr) {
-		deploy.Spec.Replicas = ptr.To(int32(0))
+		deploy.Spec.Replicas = new(int32(0))
 	} else {
 		deploy.Spec.Replicas = argoutil.GetRedisHAReplicas()
 	}
@@ -738,11 +722,9 @@ func (r *ReconcileArgoCD) reconcileRedisHAProxyDeployment(cr *argoproj.ArgoCD) e
 		Name:            "haproxy",
 		Env:             redisEnv,
 		LivenessProbe: &corev1.Probe{
-			ProbeHandler: corev1.ProbeHandler{
-				HTTPGet: &corev1.HTTPGetAction{
-					Path: "/healthz",
-					Port: intstr.FromInt(8888),
-				},
+			HTTPGet: &corev1.HTTPGetAction{
+				Path: "/healthz",
+				Port: intstr.FromInt(8888),
 			},
 			InitialDelaySeconds: int32(5),
 			PeriodSeconds:       int32(3),
@@ -802,33 +784,23 @@ func (r *ReconcileArgoCD) reconcileRedisHAProxyDeployment(cr *argoproj.ArgoCD) e
 	deploy.Spec.Template.Spec.Volumes = []corev1.Volume{
 		{
 			Name: "config-volume",
-			VolumeSource: corev1.VolumeSource{
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: common.ArgoCDRedisHAConfigMapName,
-					},
-				},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name: common.ArgoCDRedisHAConfigMapName,
 			},
 		},
 		{
-			Name: "shared-socket",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "shared-socket",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 		{
-			Name: "data",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "data",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 		{
 			Name: common.ArgoCDRedisServerTLSSecretName,
-			VolumeSource: corev1.VolumeSource{
-				Secret: &corev1.SecretVolumeSource{
-					SecretName: common.ArgoCDRedisServerTLSSecretName,
-					Optional:   new(true),
-				},
+			Secret: &corev1.SecretVolumeSource{
+				SecretName: common.ArgoCDRedisServerTLSSecretName,
+				Optional:   new(true),
 			},
 		},
 		redisAuthVolume,
@@ -1027,11 +999,9 @@ func (r *ReconcileArgoCD) reconcileServerDeployment(cr *argoproj.ArgoCD, useTLSF
 		ImagePullPolicy: argoutil.GetImagePullPolicy(cr.Spec.ImagePullPolicy),
 		Env:             serverEnv,
 		LivenessProbe: &corev1.Probe{
-			ProbeHandler: corev1.ProbeHandler{
-				HTTPGet: &corev1.HTTPGetAction{
-					Path: "/healthz",
-					Port: intstr.FromInt(8080),
-				},
+			HTTPGet: &corev1.HTTPGetAction{
+				Path: "/healthz",
+				Port: intstr.FromInt(8080),
 			},
 			InitialDelaySeconds: 3,
 			PeriodSeconds:       30,
@@ -1045,11 +1015,9 @@ func (r *ReconcileArgoCD) reconcileServerDeployment(cr *argoproj.ArgoCD, useTLSF
 			},
 		},
 		ReadinessProbe: &corev1.Probe{
-			ProbeHandler: corev1.ProbeHandler{
-				HTTPGet: &corev1.HTTPGetAction{
-					Path: "/healthz",
-					Port: intstr.FromInt(8080),
-				},
+			HTTPGet: &corev1.HTTPGetAction{
+				Path: "/healthz",
+				Port: intstr.FromInt(8080),
 			},
 			InitialDelaySeconds: 3,
 			PeriodSeconds:       30,
@@ -1064,70 +1032,50 @@ func (r *ReconcileArgoCD) reconcileServerDeployment(cr *argoproj.ArgoCD, useTLSF
 	serverVolumes := []corev1.Volume{
 		{
 			Name: "ssh-known-hosts",
-			VolumeSource: corev1.VolumeSource{
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: common.ArgoCDKnownHostsConfigMapName,
-					},
-				},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name: common.ArgoCDKnownHostsConfigMapName,
 			},
 		},
 		{
 			Name: "tls-certs",
-			VolumeSource: corev1.VolumeSource{
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: common.ArgoCDTLSCertsConfigMapName,
-					},
-				},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name: common.ArgoCDTLSCertsConfigMapName,
 			},
 		},
 		{
 			Name: "argocd-repo-server-tls",
-			VolumeSource: corev1.VolumeSource{
-				Secret: &corev1.SecretVolumeSource{
-					SecretName: common.ArgoCDRepoServerTLSSecretName,
-					Optional:   new(true),
-				},
+			Secret: &corev1.SecretVolumeSource{
+				SecretName: common.ArgoCDRepoServerTLSSecretName,
+				Optional:   new(true),
 			},
 		},
 		{
 			Name: common.ArgoCDRedisServerTLSSecretName,
-			VolumeSource: corev1.VolumeSource{
-				Secret: &corev1.SecretVolumeSource{
-					SecretName: common.ArgoCDRedisServerTLSSecretName,
-					Optional:   new(true),
-				},
+			Secret: &corev1.SecretVolumeSource{
+				SecretName: common.ArgoCDRedisServerTLSSecretName,
+				Optional:   new(true),
 			},
 		},
 		{
-			Name: "plugins-home",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "plugins-home",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 		{
 			Name: "argocd-cmd-params-cm",
-			VolumeSource: corev1.VolumeSource{
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: "argocd-cmd-params-cm",
-					},
-					Optional: new(true),
-					Items: []corev1.KeyToPath{
-						{
-							Key:  "server.profile.enabled",
-							Path: "profiler.enabled",
-						},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name:     "argocd-cmd-params-cm",
+				Optional: new(true),
+				Items: []corev1.KeyToPath{
+					{
+						Key:  "server.profile.enabled",
+						Path: "profiler.enabled",
 					},
 				},
 			},
 		},
 		{
-			Name: "tmp",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "tmp",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 		redisAuthVolume,
 	}
@@ -1192,10 +1140,8 @@ func (r *ReconcileArgoCD) reconcileServerDeployment(cr *argoproj.ArgoCD, useTLSF
 
 		if !hasExtensionsVolume {
 			deploy.Spec.Template.Spec.Volumes = append(deploy.Spec.Template.Spec.Volumes, corev1.Volume{
-				Name: extensionsVolumeName,
-				VolumeSource: corev1.VolumeSource{
-					EmptyDir: &corev1.EmptyDirVolumeSource{},
-				},
+				Name:     extensionsVolumeName,
+				EmptyDir: &corev1.EmptyDirVolumeSource{},
 			})
 		}
 	} else {
@@ -1514,7 +1460,7 @@ func getRolloutInitContainer(cr *argoproj.ArgoCD) []corev1.Container {
 	}
 
 	if !IsOpenShiftCluster() {
-		containers[0].SecurityContext.RunAsUser = ptr.To(int64(1000))
+		containers[0].SecurityContext.RunAsUser = new(int64(1000))
 	}
 
 	if value, exists := os.LookupEnv(common.ArgoCDRolloutsExtensionImageEnvName); exists {
@@ -1550,7 +1496,7 @@ func getPromoterInitContainer() []corev1.Container {
 	}
 
 	if !IsOpenShiftCluster() {
-		containers[0].SecurityContext.RunAsUser = ptr.To(int64(1000))
+		containers[0].SecurityContext.RunAsUser = new(int64(1000))
 	}
 
 	if value, exists := os.LookupEnv(common.ArgoCDPromoterExtensionImageEnvName); exists {

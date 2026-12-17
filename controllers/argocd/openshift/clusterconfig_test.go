@@ -48,10 +48,8 @@ func makeTestArgoCDForClusterConfig() *argoapp.ArgoCD {
 
 func makeTestArgoCD() *argoapp.ArgoCD {
 	a := &argoapp.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      testArgoCDName,
-			Namespace: testDummyNameSpace,
-		},
+		Name:      testArgoCDName,
+		Namespace: testDummyNameSpace,
 	}
 	return a
 }
@@ -62,9 +60,7 @@ func setClusterConfigNamespaces(t *testing.T) {
 
 func makeTestClusterRole() *rbacv1.ClusterRole {
 	return &rbacv1.ClusterRole{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: testApplicationController,
-		},
+		Name:  testApplicationController,
 		Rules: makeTestPolicyRules(),
 	}
 }
@@ -72,10 +68,8 @@ func makeTestClusterRole() *rbacv1.ClusterRole {
 func makeTestDeployment() *appsv1.Deployment {
 	var replicas int32 = 1
 	return &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      testApplicationController,
-			Namespace: testNamespace,
-		},
+		Name:      testApplicationController,
+		Namespace: testNamespace,
 		Spec: appsv1.DeploymentSpec{
 			Replicas: &replicas,
 			Selector: &metav1.LabelSelector{
@@ -115,11 +109,9 @@ func newStatefulSetWithName(name string, component string, cr *argoapp.ArgoCD) *
 
 func newStatefulSet(cr *argoapp.ArgoCD) *appsv1.StatefulSet {
 	ss := appsv1.StatefulSet{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      cr.Name,
-			Namespace: cr.Namespace,
-			Labels:    argoutil.LabelsForCluster(cr),
-		},
+		Name:      cr.Name,
+		Namespace: cr.Namespace,
+		Labels:    argoutil.LabelsForCluster(cr),
 	}
 
 	ss.Spec.Template.Spec.Containers = []corev1.Container{
@@ -133,10 +125,8 @@ func newStatefulSet(cr *argoapp.ArgoCD) *appsv1.StatefulSet {
 			Image:           "dummy-image",
 			ImagePullPolicy: corev1.PullIfNotPresent,
 			LivenessProbe: &corev1.Probe{
-				ProbeHandler: corev1.ProbeHandler{
-					TCPSocket: &corev1.TCPSocketAction{
-						Port: intstr.FromInt(common.ArgoCDDefaultRedisPort),
-					},
+				TCPSocket: &corev1.TCPSocketAction{
+					Port: intstr.FromInt(common.ArgoCDDefaultRedisPort),
 				},
 				InitialDelaySeconds: int32(15),
 			},
@@ -163,10 +153,8 @@ func newStatefulSet(cr *argoapp.ArgoCD) *appsv1.StatefulSet {
 			Image:           "dummy-image",
 			ImagePullPolicy: corev1.PullIfNotPresent,
 			LivenessProbe: &corev1.Probe{
-				ProbeHandler: corev1.ProbeHandler{
-					TCPSocket: &corev1.TCPSocketAction{
-						Port: intstr.FromInt(common.ArgoCDDefaultRedisSentinelPort),
-					},
+				TCPSocket: &corev1.TCPSocketAction{
+					Port: intstr.FromInt(common.ArgoCDDefaultRedisSentinelPort),
 				},
 				InitialDelaySeconds: int32(15),
 			},

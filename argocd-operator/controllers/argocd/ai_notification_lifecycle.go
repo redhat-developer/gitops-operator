@@ -40,9 +40,9 @@ func (r *ReconcileArgoCD) migrateLegacyAINotifications(cr *argoproj.ArgoCD) erro
 	nc.SetName(aiNotificationsConfigurationName)
 	evidence := []client.Object{
 		nc,
-		&corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: aiNotificationsSAName}},
-		&corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: aiTriggerTokenSecretName}},
-		&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: aiCAConfigMapName}},
+		&corev1.ServiceAccount{Name: aiNotificationsSAName},
+		&corev1.Secret{Name: aiTriggerTokenSecretName},
+		&corev1.ConfigMap{Name: aiCAConfigMapName},
 	}
 	legacy := false
 	for _, obj := range evidence {
@@ -161,14 +161,14 @@ func aiOnlyNotificationsResources(cr *argoproj.ArgoCD) []client.Object {
 	metricsMeta := metav1.ObjectMeta{Name: nameWithSuffix("notifications-controller-metrics", cr), Namespace: cr.Namespace}
 	clusterMeta := metav1.ObjectMeta{Name: GenerateUniqueResourceName(component, cr)}
 	objects := []client.Object{
-		&appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: nameWithSuffix("notifications-controller", cr), Namespace: cr.Namespace}},
+		&appsv1.Deployment{Name: nameWithSuffix("notifications-controller", cr), Namespace: cr.Namespace},
 		&rbacv1.RoleBinding{ObjectMeta: meta},
 		&rbacv1.ClusterRoleBinding{ObjectMeta: clusterMeta},
 		&rbacv1.Role{ObjectMeta: meta},
 		&rbacv1.ClusterRole{ObjectMeta: clusterMeta},
 		&corev1.ServiceAccount{ObjectMeta: meta},
-		&corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: aiNotificationsSecretName, Namespace: cr.Namespace}},
-		&v1alpha1.NotificationsConfiguration{ObjectMeta: metav1.ObjectMeta{Name: DefaultNotificationsConfigurationInstanceName, Namespace: cr.Namespace}},
+		&corev1.Secret{Name: aiNotificationsSecretName, Namespace: cr.Namespace},
+		&v1alpha1.NotificationsConfiguration{Name: DefaultNotificationsConfigurationInstanceName, Namespace: cr.Namespace},
 		&corev1.Service{ObjectMeta: metricsMeta},
 	}
 	if IsPrometheusAPIAvailable() {

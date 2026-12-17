@@ -32,7 +32,6 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -66,7 +65,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCDTest_1_23_custom := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: nsTest_1_23_custom.Name},
+				Name: "argocd", Namespace: nsTest_1_23_custom.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Repo: argov1beta1api.ArgoCDRepoSpec{
 						AutoTLS: "openshift",
@@ -78,7 +77,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("waiting for ArgoCD CR to be reconciled and ready, and verifying the expected Secret exists")
 			Eventually(argoCDTest_1_23_custom, "5m", "5s").Should(argocdFixture.BeAvailable())
 
-			argocdRepoServerTLSSecret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "argocd-repo-server-tls", Namespace: nsTest_1_23_custom.Name}}
+			argocdRepoServerTLSSecret := &corev1.Secret{Name: "argocd-repo-server-tls", Namespace: nsTest_1_23_custom.Name}
 			Eventually(argocdRepoServerTLSSecret).Should(k8sFixture.ExistByName())
 
 			By("enabling verifyTLS in the ArgoCD instance, and checking that the argocd-server Deployment has expected parameters")
@@ -89,7 +88,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			// Check that the service has what we need, here.
 
 			checkArgoCDServer := func() bool {
-				depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-server", Namespace: nsTest_1_23_custom.Name}}
+				depl := &appsv1.Deployment{Name: "argocd-server", Namespace: nsTest_1_23_custom.Name}
 				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(depl), depl); err != nil {
 					GinkgoWriter.Println(err)
 					return false
@@ -127,7 +126,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("ensuring we can deploy to the namespace via the ArgoCD instance")
 			app := &argocdv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{Name: "guestbook", Namespace: nsTest_1_23_custom.Name},
+				Name: "guestbook", Namespace: nsTest_1_23_custom.Name,
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Source: &argocdv1alpha1.ApplicationSource{
 						Path:           "./test/examples/nginx",

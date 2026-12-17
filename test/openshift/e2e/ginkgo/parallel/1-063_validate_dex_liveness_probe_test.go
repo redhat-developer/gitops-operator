@@ -28,7 +28,6 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -56,10 +55,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd",
-					Namespace: ns.Name,
-				},
+				Name:      "argocd",
+				Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					SSO: &argov1beta1api.ArgoCDSSOSpec{
 						Provider: argov1beta1api.SSOProviderTypeDex,
@@ -75,7 +72,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("verifying dex-server Deployment has expected liveness probe values")
-			depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: argoCD.Name + "-dex-server", Namespace: ns.Name}}
+			depl := &appsv1.Deployment{Name: argoCD.Name + "-dex-server", Namespace: ns.Name}
 			Eventually(depl).Should(k8sFixture.ExistByName())
 
 			Eventually(func(g Gomega) {

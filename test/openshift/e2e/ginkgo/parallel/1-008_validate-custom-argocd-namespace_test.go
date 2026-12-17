@@ -29,7 +29,6 @@ import (
 	argocdFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/argocd"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -64,7 +63,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: test1_8_customNS.Name},
+				Name: "argocd", Namespace: test1_8_customNS.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{
@@ -84,7 +83,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("creating a test Argo CD Application")
 
 			app := &argocdv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{Name: "validate-custom-argocd", Namespace: test1_8_customNS.Name},
+				Name: "validate-custom-argocd", Namespace: test1_8_customNS.Name,
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Source: &argocdv1alpha1.ApplicationSource{
 						Path:           "test/examples/nginx",

@@ -32,7 +32,6 @@ import (
 	namespaceFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/namespace"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -75,7 +74,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Eventually(nsTestDemo2).Should(namespaceFixture.HavePhase(corev1.NamespaceActive))
 
 			argoCDTestDemo1 := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd-instance-demo-1", Namespace: nsTestDemo1.Name},
+				Name: "argocd-instance-demo-1", Namespace: nsTestDemo1.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					InstallationID:         "instance-demo-1",
 					ResourceTrackingMethod: "annotation+label",
@@ -84,7 +83,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, argoCDTestDemo1)).To(Succeed())
 
 			argoCDTestDemo2 := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd-instance-demo-2", Namespace: nsTestDemo2.Name},
+				Name: "argocd-instance-demo-2", Namespace: nsTestDemo2.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					InstallationID:         "instance-demo-2",
 					ResourceTrackingMethod: "annotation+label",
@@ -108,7 +107,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("creating an Application in each Argo CD instance, targeting one of the namespaces and verifying the deploy succeeds")
 
 			appOnTestDemo1 := &argocdv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{Name: "nginx-app", Namespace: argoCDTestDemo1.Namespace},
+				Name: "nginx-app", Namespace: argoCDTestDemo1.Namespace,
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Source: &argocdv1alpha1.ApplicationSource{
 						Path:           "test/examples/nginx",
@@ -130,7 +129,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Eventually(appOnTestDemo1, "4m", "5s").Should(appFixture.HaveSyncStatusCode(argocdv1alpha1.SyncStatusCodeSynced))
 
 			appOnTestDemo2 := &argocdv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{Name: "nginx-app", Namespace: argoCDTestDemo2.Namespace},
+				Name: "nginx-app", Namespace: argoCDTestDemo2.Namespace,
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Source: &argocdv1alpha1.ApplicationSource{
 						Path:           "test/examples/nginx",
@@ -157,20 +156,16 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying argocd-cm has application.resourceTrackingMethod set to annotation+label, and installationID matches the installationID value from ArgoCD CR, in both Argo CD instances")
 			cmInArgoCDTestDemo1 := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-cm",
-					Namespace: argoCDTestDemo1.Namespace,
-				},
+				Name:      "argocd-cm",
+				Namespace: argoCDTestDemo1.Namespace,
 			}
 			Eventually(cmInArgoCDTestDemo1).Should(k8sFixture.ExistByName())
 			Eventually(cmInArgoCDTestDemo1).Should(configmapFixture.HaveStringDataKeyValue("application.resourceTrackingMethod", "annotation+label"))
 			Eventually(cmInArgoCDTestDemo1).Should(configmapFixture.HaveStringDataKeyValue("installationID", "instance-demo-1"))
 
 			cmInArgoCDTestDemo2 := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-cm",
-					Namespace: argoCDTestDemo2.Namespace,
-				},
+				Name:      "argocd-cm",
+				Namespace: argoCDTestDemo2.Namespace,
 			}
 			Eventually(cmInArgoCDTestDemo2).Should(k8sFixture.ExistByName())
 			Eventually(cmInArgoCDTestDemo2).Should(configmapFixture.HaveStringDataKeyValue("application.resourceTrackingMethod", "annotation+label"))

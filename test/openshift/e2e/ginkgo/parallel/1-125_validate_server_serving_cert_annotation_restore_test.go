@@ -30,7 +30,6 @@ import (
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -54,10 +53,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(nsCleanup)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example",
-					Namespace: ns.Name,
-				},
+				Name:      "example",
+				Namespace: ns.Name,
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
@@ -65,10 +62,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD, "3m", "5s").Should(argocdFixture.HaveServerStatus("Running"))
 
 			serverSvc := &corev1.Service{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-server",
-					Namespace: ns.Name,
-				},
+				Name:      "example-server",
+				Namespace: ns.Name,
 			}
 			Eventually(serverSvc, "3m", "5s").Should(k8sFixture.ExistByName())
 			Eventually(serverSvc, "3m", "5s").Should(
@@ -155,11 +150,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("pre-creating argocd-server-tls without OpenShift Service CA annotations or ownerReferences")
 
 			customTLS := &corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      common.ArgoCDServerTLSSecretName,
-					Namespace: ns.Name,
-				},
-				Type: corev1.SecretTypeTLS,
+				Name:      common.ArgoCDServerTLSSecretName,
+				Namespace: ns.Name,
+				Type:      corev1.SecretTypeTLS,
 				StringData: map[string]string{
 					"tls.crt": string(certPem),
 					"tls.key": string(keyPem),
@@ -168,10 +161,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, customTLS)).To(Succeed())
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocd",
+				Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{
@@ -188,10 +179,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD, "3m", "5s").Should(argocdFixture.HaveServerStatus("Running"))
 
 			serverSvc := &corev1.Service{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-server",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocd-server",
+				Namespace: ns.Name,
 			}
 			Eventually(serverSvc, "3m", "5s").Should(k8sFixture.ExistByName())
 

@@ -415,12 +415,10 @@ func TestReconcileRoles_ManagedTerminatingNamespace(t *testing.T) {
 
 	// Create a configmap with an invalid finalizer in the "managedNS".
 	configMap := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "dummy",
-			Namespace: "managedNS",
-			Finalizers: []string{
-				"nonexistent.finalizer/dummy",
-			},
+		Name:      "dummy",
+		Namespace: "managedNS",
+		Finalizers: []string{
+			"nonexistent.finalizer/dummy",
 		},
 	}
 	assert.NoError(t, r.Create(

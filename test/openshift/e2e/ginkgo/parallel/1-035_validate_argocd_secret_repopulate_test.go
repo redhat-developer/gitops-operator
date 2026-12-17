@@ -12,7 +12,6 @@ import (
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -38,14 +37,14 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			namespace, cleanup := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
 			DeferCleanup(cleanup)
 			argocd := &v1beta1.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: namespace.Name},
+				Name: "argocd", Namespace: namespace.Name,
 			}
 			Expect(k8sClient.Create(ctx, argocd)).To(Succeed())
 
 			Eventually(argocd, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("removing data from argocd-secret, to check that it is regenerated")
-			secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "argocd-secret", Namespace: namespace.Name}}
+			secret := &corev1.Secret{Name: "argocd-secret", Namespace: namespace.Name}
 			secretFixture.Update(secret, func(s *corev1.Secret) {
 				s.Data = nil
 			})

@@ -164,7 +164,7 @@ func buildDexWebTLSConfig(centralTLSConfig tlsProfile.TLSConfigProfile) string {
 			hasContent = true
 		}
 		b.WriteString("\n  tlsCurvePreferences:")
-		for _, curve := range strings.Split(curves, ":") {
+		for curve := range strings.SplitSeq(curves, ":") {
 			fmt.Fprintf(&b, "\n    - %q", curve)
 		}
 	}

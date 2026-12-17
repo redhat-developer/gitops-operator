@@ -23,7 +23,6 @@ import (
 	. "github.com/onsi/gomega"
 	appsv1 "k8s.io/api/apps/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
@@ -56,10 +55,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				for _, deployment := range deploymentsShouldExist {
 					By("verifying Deployment '" + deployment + "' exists")
 					depl := &appsv1.Deployment{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      deployment,
-							Namespace: testNS.Name,
-						},
+						Name:      deployment,
+						Namespace: testNS.Name,
 					}
 					Eventually(depl).Should(k8sFixture.ExistByName())
 				}
@@ -69,10 +66,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				for _, deployment := range deploymentsShouldNotExist {
 					By("verifying Deployment '" + deployment + "' consistently doesn't exist")
 					depl := &appsv1.Deployment{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      deployment,
-							Namespace: testNS.Name,
-						},
+						Name:      deployment,
+						Namespace: testNS.Name,
 					}
 					Eventually(depl).Should(k8sFixture.NotExistByName())
 					Consistently(depl).Should(k8sFixture.NotExistByName())
@@ -83,10 +78,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				for _, roleName := range roleShouldExist {
 					By("verifying Role '" + roleName + "' exists")
 					role := &rbacv1.Role{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      roleName,
-							Namespace: testNS.Name,
-						},
+						Name:      roleName,
+						Namespace: testNS.Name,
 					}
 					Eventually(role).Should(k8sFixture.ExistByName())
 				}
@@ -95,10 +88,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				for _, roleName := range roleShouldNotExist {
 					By("verifying Role '" + roleName + "' consistently doesn't exist")
 					role := &rbacv1.Role{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      roleName,
-							Namespace: testNS.Name,
-						},
+						Name:      roleName,
+						Namespace: testNS.Name,
 					}
 					Eventually(role).Should(k8sFixture.NotExistByName())
 					Consistently(role).Should(k8sFixture.NotExistByName())
@@ -109,10 +100,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				for _, rolebindingName := range rolebindingsShouldExist {
 					By("verifying RoleBinding '" + rolebindingName + "' exists")
 					rb := &rbacv1.RoleBinding{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      rolebindingName,
-							Namespace: testNS.Name,
-						},
+						Name:      rolebindingName,
+						Namespace: testNS.Name,
 					}
 					Eventually(rb).Should(k8sFixture.ExistByName())
 				}
@@ -122,10 +111,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				for _, rolebindingName := range rolebindingsShouldNotExist {
 					By("verifying RoleBinding '" + rolebindingName + "' consistently doesn't exist")
 					rb := &rbacv1.RoleBinding{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      rolebindingName,
-							Namespace: testNS.Name,
-						},
+						Name:      rolebindingName,
+						Namespace: testNS.Name,
 					}
 					Eventually(rb).Should(k8sFixture.NotExistByName())
 					Consistently(rb).Should(k8sFixture.NotExistByName())
@@ -136,10 +123,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				for _, ssName := range statefulsetShouldExist {
 					By("verifying StatefulSet '" + ssName + "' exists")
 					ss := &appsv1.StatefulSet{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      ssName,
-							Namespace: testNS.Name,
-						},
+						Name:      ssName,
+						Namespace: testNS.Name,
 					}
 					Eventually(ss).Should(k8sFixture.ExistByName())
 				}
@@ -149,10 +134,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				for _, ssName := range statefulsetShouldNotExist {
 					By("verifying StatefulSet '" + ssName + "' consistently doesn't exist")
 					ss := &appsv1.StatefulSet{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      ssName,
-							Namespace: testNS.Name,
-						},
+						Name:      ssName,
+						Namespace: testNS.Name,
 					}
 					Eventually(ss).Should(k8sFixture.NotExistByName())
 					Consistently(ss).Should(k8sFixture.NotExistByName())
@@ -162,10 +145,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("1) create Argo CD instance with all workloads enabled")
 			argocd_test1 := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-test",
-					Namespace: testNS.Name,
-				},
+				Name:      "argocd-test",
+				Namespace: testNS.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Controller: argov1beta1api.ArgoCDApplicationControllerSpec{
 						Enabled: new(true),

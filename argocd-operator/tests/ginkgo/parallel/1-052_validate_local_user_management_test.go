@@ -57,7 +57,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			defer cleanupFunc()
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
+				Name: "example-argocd", Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					LocalUsers: []argov1beta1api.LocalUserSpec{
 						{
@@ -73,22 +73,16 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			aliceLocalUser := &corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "alice-local-user",
-					Namespace: ns.Name,
-				},
+				Name:      "alice-local-user",
+				Namespace: ns.Name,
 			}
 			argocdCMConfigMap := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-cm",
-					Namespace: argoCD.Namespace,
-				},
+				Name:      "argocd-cm",
+				Namespace: argoCD.Namespace,
 			}
 			argocdSecret := &corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-secret",
-					Namespace: argoCD.Namespace,
-				},
+				Name:      "argocd-secret",
+				Namespace: argoCD.Namespace,
 			}
 
 			// verifyConfigurationIsAsExpected verifies all related resources (ConfigMap, Secret, etc) exist and have expected value
@@ -148,10 +142,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("verifying bob-local-user Secret is created")
 
 			bobLocalUser := &corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "bob-local-user",
-					Namespace: ns.Name,
-				},
+				Name:      "bob-local-user",
+				Namespace: ns.Name,
 			}
 			Eventually(bobLocalUser).Should(k8sFixture.ExistByName())
 
@@ -201,8 +193,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			defer cleanupFunc()
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
-				Spec:       argov1beta1api.ArgoCDSpec{},
+				Name: "example-argocd", Namespace: ns.Name,
+				Spec: argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
@@ -212,10 +204,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("adding account fields to ConfigMap, and verifying they are removed by reconciler")
 
 			argocdCMConfigMap := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-cm",
-					Namespace: argoCD.Namespace,
-				},
+				Name:      "argocd-cm",
+				Namespace: argoCD.Namespace,
 			}
 
 			configmapFixture.Update(argocdCMConfigMap, func(cm *corev1.ConfigMap) {
@@ -238,25 +228,23 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			// Create a manually crafted local user Secret to verify it gets deleted by the reconciler
 			manuallyCreatedSecret := &corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "alice-local-user",
-					Namespace: ns.Name,
-					Labels: map[string]string{
-						"app.kubernetes.io/component":     "local-users",
-						"app.kubernetes.io/managed-by":    "example-argocd",
-						"app.kubernetes.io/name":          "alice-local-user",
-						"app.kubernetes.io/part-of":       "argocd",
-						"operator.argoproj.io/tracked-by": "argocd",
-					},
-					OwnerReferences: []metav1.OwnerReference{
-						{
-							APIVersion:         "argoproj.io/v1beta1",
-							Kind:               "ArgoCD",
-							BlockOwnerDeletion: new(true),
-							Controller:         new(true),
-							Name:               argoCD.Name,
-							UID:                argoCD.UID,
-						},
+				Name:      "alice-local-user",
+				Namespace: ns.Name,
+				Labels: map[string]string{
+					"app.kubernetes.io/component":     "local-users",
+					"app.kubernetes.io/managed-by":    "example-argocd",
+					"app.kubernetes.io/name":          "alice-local-user",
+					"app.kubernetes.io/part-of":       "argocd",
+					"operator.argoproj.io/tracked-by": "argocd",
+				},
+				OwnerReferences: []metav1.OwnerReference{
+					{
+						APIVersion:         "argoproj.io/v1beta1",
+						Kind:               "ArgoCD",
+						BlockOwnerDeletion: new(true),
+						Controller:         new(true),
+						Name:               argoCD.Name,
+						UID:                argoCD.UID,
 					},
 				},
 				Type: corev1.SecretTypeOpaque,

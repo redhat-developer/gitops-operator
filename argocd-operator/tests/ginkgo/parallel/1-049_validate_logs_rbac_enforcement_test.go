@@ -22,7 +22,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
@@ -62,10 +61,8 @@ p, role:with-logs, applications, get, */*, allow
 p, role:with-logs, logs, get, */*, allow`
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd",
-					Namespace: ns.Name,
-				},
+				Name:      "argocd",
+				Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					RBAC: argov1beta1api.ArgoCDRBACSpec{
 						Policy: new(policyStr),
@@ -76,10 +73,8 @@ p, role:with-logs, logs, get, */*, allow`
 
 			By("verifying the 'argocd-cm' ConfigMap exists and has expected content")
 			argocdcmConfigMap := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-cm",
-					Namespace: ns.Name,
-				},
+				Name:      "argocd-cm",
+				Namespace: ns.Name,
 			}
 			Eventually(argocdcmConfigMap, "4m", "5s").Should(k8sFixture.ExistByName())
 			Eventually(argocdcmConfigMap, "4m", "5s").Should(configmapFixture.HaveStringDataKeyValue("admin.enabled", "true")) // required to satisfy object type
@@ -89,10 +84,8 @@ p, role:with-logs, logs, get, */*, allow`
 
 			By("verifying policy value is set in 'argocd-rbac-cm' ConfigMap")
 			argocdRBACCMConfigMap := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-rbac-cm",
-					Namespace: ns.Name,
-				},
+				Name:      "argocd-rbac-cm",
+				Namespace: ns.Name,
 			}
 			Eventually(argocdRBACCMConfigMap).Should(k8sFixture.ExistByName())
 			Eventually(argocdRBACCMConfigMap).Should(configmapFixture.HaveStringDataKeyValue("policy.csv", policyStr))

@@ -28,7 +28,6 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -55,7 +54,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating a certificate in a ConfigMap that we expect to be mounted into applicationset controller Deployment")
 			configMap := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{Name: "test-1-104-appsets-scm-tls-cm", Namespace: ns.Name},
+				Name: "test-1-104-appsets-scm-tls-cm", Namespace: ns.Name,
 				Data: map[string]string{
 					"cert": `-----BEGIN CERTIFICATE-----
 AIIEBCCA7+gAwIBAgIUQdTcSHY2Sxd3Tq/v1eIEZPCNbOowDQYJKoZIhvcNAQEL
@@ -98,7 +97,7 @@ XWyb96wrUlv+E8I=
 			By("creating simple Argo CD instance that references the ConfigMap via .spec.applicationSet.scmRootCAConfigMap ")
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Name: "argocd", Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					ApplicationSet: &argov1beta1api.ArgoCDApplicationSet{
 						SCMRootCAConfigMap: configMap.Name,
@@ -113,7 +112,7 @@ XWyb96wrUlv+E8I=
 			By("expecting application set controller to be running with parameter that references the cert via volume mount path")
 
 			appsetDepl := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd-applicationset-controller", Namespace: ns.Name},
+				Name: "argocd-applicationset-controller", Namespace: ns.Name,
 			}
 			Expect(appsetDepl).To(deploymentFixture.HaveContainerCommandSubstring("--scm-root-ca-path /app/tls/scm/cert", 0))
 
@@ -164,42 +163,36 @@ XWyb96wrUlv+E8I=
 
 			Expect(appsetDepl.Spec.Template.Spec.Volumes).To(Equal([]corev1.Volume{
 				{
-					Name: "ssh-known-hosts", VolumeSource: corev1.VolumeSource{
-						ConfigMap: &corev1.ConfigMapVolumeSource{
-							DefaultMode:          new(int32(420)),
-							LocalObjectReference: corev1.LocalObjectReference{Name: "argocd-ssh-known-hosts-cm"}},
-					},
+					Name: "ssh-known-hosts",
+					ConfigMap: &corev1.ConfigMapVolumeSource{
+						DefaultMode: new(int32(420)),
+						Name:        "argocd-ssh-known-hosts-cm"},
 				},
 				{
-					Name: "tls-certs", VolumeSource: corev1.VolumeSource{
-						ConfigMap: &corev1.ConfigMapVolumeSource{
-							DefaultMode:          new(int32(420)),
-							LocalObjectReference: corev1.LocalObjectReference{Name: "argocd-tls-certs-cm"}},
-					},
+					Name: "tls-certs",
+					ConfigMap: &corev1.ConfigMapVolumeSource{
+						DefaultMode: new(int32(420)),
+						Name:        "argocd-tls-certs-cm"},
 				},
 				{
-					Name: "gpg-keys", VolumeSource: corev1.VolumeSource{
-						ConfigMap: &corev1.ConfigMapVolumeSource{
-							DefaultMode:          new(int32(420)),
-							LocalObjectReference: corev1.LocalObjectReference{Name: "argocd-gpg-keys-cm"}},
-					},
+					Name: "gpg-keys",
+					ConfigMap: &corev1.ConfigMapVolumeSource{
+						DefaultMode: new(int32(420)),
+						Name:        "argocd-gpg-keys-cm"},
 				},
 				{
-					Name: "gpg-keyring", VolumeSource: corev1.VolumeSource{
-						EmptyDir: &corev1.EmptyDirVolumeSource{},
-					},
+					Name:     "gpg-keyring",
+					EmptyDir: &corev1.EmptyDirVolumeSource{},
 				},
 				{
-					Name: "tmp", VolumeSource: corev1.VolumeSource{
-						EmptyDir: &corev1.EmptyDirVolumeSource{},
-					},
+					Name:     "tmp",
+					EmptyDir: &corev1.EmptyDirVolumeSource{},
 				},
 				{
-					Name: "appset-gitlab-scm-tls-cert", VolumeSource: corev1.VolumeSource{
-						ConfigMap: &corev1.ConfigMapVolumeSource{
-							DefaultMode:          new(int32(420)),
-							LocalObjectReference: corev1.LocalObjectReference{Name: "argocd-appset-gitlab-scm-tls-certs-cm"}},
-					},
+					Name: "appset-gitlab-scm-tls-cert",
+					ConfigMap: &corev1.ConfigMapVolumeSource{
+						DefaultMode: new(int32(420)),
+						Name:        "argocd-appset-gitlab-scm-tls-certs-cm"},
 				},
 			}))
 

@@ -253,11 +253,9 @@ func TestReconcileArgoCD_reconcile_ServerIngress_ingressClassName_update(t *test
 
 	// Existing ingress with different ingressClassName
 	ingress := &networkingv1.Ingress{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:            "argocd-server",
-			Namespace:       a.Namespace,
-			OwnerReferences: []metav1.OwnerReference{*metav1.NewControllerRef(a, argoproj.GroupVersion.WithKind("ArgoCD"))},
-		},
+		Name:            "argocd-server",
+		Namespace:       a.Namespace,
+		OwnerReferences: []metav1.OwnerReference{*metav1.NewControllerRef(a, argoproj.GroupVersion.WithKind("ArgoCD"))},
 		Spec: networkingv1.IngressSpec{
 			IngressClassName: &existingIngressClassName,
 		},

@@ -21,7 +21,6 @@ import (
 	routev1 "github.com/openshift/api/route/v1"
 	"github.com/stretchr/testify/assert"
 	"k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
@@ -61,12 +60,10 @@ func makeTestReconcilerSchemeWithRoute() *runtime.Scheme {
 // Helper function to create a test route
 func makeTestRoute(cr *argoproj.ArgoCD) *routev1.Route {
 	return &routev1.Route{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testCompName),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		},
-		Spec: buildPrincipalRouteSpec(testCompName, cr),
+		Name:      generateAgentResourceName(cr.Name, testCompName),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		Spec:      buildPrincipalRouteSpec(testCompName, cr),
 	}
 }
 

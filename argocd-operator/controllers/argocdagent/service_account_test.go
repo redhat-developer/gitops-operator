@@ -21,7 +21,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes/scheme"
@@ -43,10 +42,8 @@ type argoCDOpt func(*argoproj.ArgoCD)
 
 func makeTestArgoCD(opts ...argoCDOpt) *argoproj.ArgoCD {
 	a := &argoproj.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      testArgoCDName,
-			Namespace: testNamespace,
-		},
+		Name:      testArgoCDName,
+		Namespace: testNamespace,
 	}
 	for _, o := range opts {
 		o(a)
@@ -147,11 +144,9 @@ func TestReconcilePrincipalServiceAccount_ServiceAccountExists_PrincipalDisabled
 
 	// Create existing ServiceAccount
 	existingSA := &corev1.ServiceAccount{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testCompName),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		},
+		Name:      generateAgentResourceName(cr.Name, testCompName),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
 	}
 
 	resObjs := []client.Object{cr, existingSA}
@@ -179,11 +174,9 @@ func TestReconcilePrincipalServiceAccount_ServiceAccountExists_PrincipalEnabled(
 
 	// Create existing ServiceAccount
 	existingSA := &corev1.ServiceAccount{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testCompName),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		},
+		Name:      generateAgentResourceName(cr.Name, testCompName),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
 	}
 
 	resObjs := []client.Object{cr, existingSA}
@@ -214,11 +207,9 @@ func TestReconcilePrincipalServiceAccount_ServiceAccountExists_PrincipalNotSet(t
 
 	// Create existing ServiceAccount
 	existingSA := &corev1.ServiceAccount{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testCompName),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		},
+		Name:      generateAgentResourceName(cr.Name, testCompName),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
 	}
 
 	resObjs := []client.Object{cr, existingSA}
@@ -292,11 +283,9 @@ func TestReconcilePrincipalServiceAccount_ServiceAccountExists_AgentNotSet(t *te
 
 	// Create existing ServiceAccount
 	existingSA := &corev1.ServiceAccount{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testCompName),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		},
+		Name:      generateAgentResourceName(cr.Name, testCompName),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
 	}
 
 	resObjs := []client.Object{cr, existingSA}

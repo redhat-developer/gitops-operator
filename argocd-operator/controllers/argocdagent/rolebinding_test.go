@@ -22,7 +22,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	v1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -33,10 +32,8 @@ import (
 
 func makeTestServiceAccount() *corev1.ServiceAccount {
 	return &corev1.ServiceAccount{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      testArgoCDName + "-agent-principal",
-			Namespace: testNamespace,
-		},
+		Name:      testArgoCDName + "-agent-principal",
+		Namespace: testNamespace,
 	}
 }
 
@@ -115,13 +112,11 @@ func TestReconcilePrincipalRoleBinding_RoleBindingExists_PrincipalDisabled(t *te
 
 	// Create existing RoleBinding
 	existingRoleBinding := &v1.RoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testCompName),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		},
-		Subjects: buildSubjects(sa, cr),
-		RoleRef:  buildRoleRef(generateAgentResourceName(cr.Name, testCompName), "Role"),
+		Name:      generateAgentResourceName(cr.Name, testCompName),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		Subjects:  buildSubjects(sa, cr),
+		RoleRef:   buildRoleRef(generateAgentResourceName(cr.Name, testCompName), "Role"),
 	}
 
 	resObjs := []client.Object{cr, sa, existingRoleBinding}
@@ -152,13 +147,11 @@ func TestReconcilePrincipalRoleBinding_RoleBindingExists_PrincipalEnabled_SameCo
 
 	// Create existing RoleBinding with correct configuration
 	existingRoleBinding := &v1.RoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testCompName),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		},
-		Subjects: expectedSubjects,
-		RoleRef:  expectedRoleRef,
+		Name:      generateAgentResourceName(cr.Name, testCompName),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		Subjects:  expectedSubjects,
+		RoleRef:   expectedRoleRef,
 	}
 
 	resObjs := []client.Object{cr, sa, existingRoleBinding}
@@ -197,13 +190,11 @@ func TestReconcilePrincipalRoleBinding_RoleBindingExists_PrincipalEnabled_Differ
 	expectedRoleRef := buildRoleRef(generateAgentResourceName(cr.Name, testCompName), "Role")
 
 	existingRoleBinding := &v1.RoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testCompName),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		},
-		Subjects: oldSubjects,
-		RoleRef:  expectedRoleRef,
+		Name:      generateAgentResourceName(cr.Name, testCompName),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		Subjects:  oldSubjects,
+		RoleRef:   expectedRoleRef,
 	}
 
 	resObjs := []client.Object{cr, sa, existingRoleBinding}
@@ -243,13 +234,11 @@ func TestReconcilePrincipalRoleBinding_RoleBindingExists_PrincipalEnabled_Differ
 	}
 
 	existingRoleBinding := &v1.RoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testCompName),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		},
-		Subjects: expectedSubjects,
-		RoleRef:  oldRoleRef,
+		Name:      generateAgentResourceName(cr.Name, testCompName),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		Subjects:  expectedSubjects,
+		RoleRef:   oldRoleRef,
 	}
 
 	resObjs := []client.Object{cr, sa, existingRoleBinding}
@@ -281,13 +270,11 @@ func TestReconcilePrincipalRoleBinding_RoleBindingExists_PrincipalNotSet(t *test
 
 	// Create existing RoleBinding
 	existingRoleBinding := &v1.RoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testCompName),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		},
-		Subjects: buildSubjects(sa, cr),
-		RoleRef:  buildRoleRef(generateAgentResourceName(cr.Name, testCompName), "Role"),
+		Name:      generateAgentResourceName(cr.Name, testCompName),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		Subjects:  buildSubjects(sa, cr),
+		RoleRef:   buildRoleRef(generateAgentResourceName(cr.Name, testCompName), "Role"),
 	}
 
 	resObjs := []client.Object{cr, sa, existingRoleBinding}
@@ -377,10 +364,8 @@ func TestReconcilePrincipalClusterRoleBinding_ClusterRoleBindingExists_Principal
 
 	// Create existing ClusterRoleBinding
 	existingClusterRoleBinding := &v1.ClusterRoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, testCompName),
-			Labels: buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		},
+		Name:     generateAgentResourceName(cr.Name+"-"+cr.Namespace, testCompName),
+		Labels:   buildLabelsForAgentPrincipal(cr.Name, testCompName),
 		Subjects: buildSubjects(sa, cr),
 		RoleRef:  buildRoleRef(generateAgentResourceName(cr.Name+"-"+cr.Namespace, testCompName), "ClusterRole"),
 	}
@@ -413,10 +398,8 @@ func TestReconcilePrincipalClusterRoleBinding_ClusterRoleBindingExists_Principal
 
 	// Create existing ClusterRoleBinding with correct configuration
 	existingClusterRoleBinding := &v1.ClusterRoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, testCompName),
-			Labels: buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		},
+		Name:     generateAgentResourceName(cr.Name+"-"+cr.Namespace, testCompName),
+		Labels:   buildLabelsForAgentPrincipal(cr.Name, testCompName),
 		Subjects: expectedSubjects,
 		RoleRef:  expectedRoleRef,
 	}
@@ -457,10 +440,8 @@ func TestReconcilePrincipalClusterRoleBinding_ClusterRoleBindingExists_Principal
 	expectedRoleRef := buildRoleRef(generateAgentResourceName(cr.Name+"-"+cr.Namespace, testCompName), "ClusterRole")
 
 	existingClusterRoleBinding := &v1.ClusterRoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, testCompName),
-			Labels: buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		},
+		Name:     generateAgentResourceName(cr.Name+"-"+cr.Namespace, testCompName),
+		Labels:   buildLabelsForAgentPrincipal(cr.Name, testCompName),
 		Subjects: oldSubjects,
 		RoleRef:  expectedRoleRef,
 	}
@@ -502,10 +483,8 @@ func TestReconcilePrincipalClusterRoleBinding_ClusterRoleBindingExists_Principal
 	}
 
 	existingClusterRoleBinding := &v1.ClusterRoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, testCompName),
-			Labels: buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		},
+		Name:     generateAgentResourceName(cr.Name+"-"+cr.Namespace, testCompName),
+		Labels:   buildLabelsForAgentPrincipal(cr.Name, testCompName),
 		Subjects: expectedSubjects,
 		RoleRef:  oldRoleRef,
 	}
@@ -538,10 +517,8 @@ func TestReconcilePrincipalClusterRoleBinding_ClusterRoleBindingExists_Principal
 
 	// Create existing ClusterRoleBinding
 	existingClusterRoleBinding := &v1.ClusterRoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, testCompName),
-			Labels: buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		},
+		Name:     generateAgentResourceName(cr.Name+"-"+cr.Namespace, testCompName),
+		Labels:   buildLabelsForAgentPrincipal(cr.Name, testCompName),
 		Subjects: buildSubjects(sa, cr),
 		RoleRef:  buildRoleRef(generateAgentResourceName(cr.Name+"-"+cr.Namespace, testCompName), "ClusterRole"),
 	}

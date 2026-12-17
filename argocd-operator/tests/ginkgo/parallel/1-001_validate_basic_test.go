@@ -64,8 +64,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("Verify Argocd instance creation fails when sso and oidc config both exists")
 			argocdFailure := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name,
-					Labels: map[string]string{"example": "basic"}},
+				Name: "example-argocd", Namespace: ns.Name,
+				Labels: map[string]string{"example": "basic"},
 				Spec: argov1beta1api.ArgoCDSpec{
 					SSO: &argov1beta1api.ArgoCDSSOSpec{
 						Provider: "dex",
@@ -77,9 +77,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("1) creating simple namespace-scoped Argo CD instance")
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name,
-					Labels: map[string]string{"example": "basic"}},
-				Spec: argov1beta1api.ArgoCDSpec{},
+				Name: "example-argocd", Namespace: ns.Name,
+				Labels: map[string]string{"example": "basic"},
+				Spec:   argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
@@ -98,7 +98,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			for _, deploymentName := range deploymentNameList {
 
-				depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: deploymentName, Namespace: ns.Name}}
+				depl := &appsv1.Deployment{Name: deploymentName, Namespace: ns.Name}
 				Expect(depl).To(k8sFixture.ExistByName())
 
 				Eventually(depl, "2m", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
@@ -106,7 +106,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			}
 
 			By("verifying Argo CD statefulset is ready replicas: 1")
-			ss := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-application-controller", Namespace: argoCD.Namespace}}
+			ss := &appsv1.StatefulSet{Name: "example-argocd-application-controller", Namespace: argoCD.Namespace}
 			Eventually(ss).Should(k8sFixture.ExistByName())
 			Eventually(ss).Should(statefulsetFixture.HaveReplicas(1))
 			Eventually(ss).Should(statefulsetFixture.HaveReadyReplicas(1))
@@ -120,7 +120,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				{"example-argocd-repo-server", false},
 				{"example-argocd-redis", false},
 			} {
-				depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: tc.name, Namespace: ns.Name}}
+				depl := &appsv1.Deployment{Name: tc.name, Namespace: ns.Name}
 				Eventually(depl).Should(deploymentFixture.HaveAutomountServiceAccountToken(tc.expected))
 			}
 			Eventually(ss).Should(statefulsetFixture.HaveAutomountServiceAccountToken(true))
@@ -129,7 +129,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying service accounts exist and have automountServiceAccountToken disabled")
 			for _, serviceAccountShouldExist := range serviceAccountsShouldExist {
-				sa := &corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: serviceAccountShouldExist, Namespace: argoCD.Namespace}}
+				sa := &corev1.ServiceAccount{Name: serviceAccountShouldExist, Namespace: argoCD.Namespace}
 				Eventually(sa).Should(k8sFixture.ExistByName())
 				Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(sa), sa)).To(Succeed())
 				Expect(sa.AutomountServiceAccountToken).ToNot(BeNil())
@@ -140,7 +140,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			roleBindingsShouldExist := []string{"example-argocd-argocd-application-controller", "example-argocd-argocd-server", "example-argocd-argocd-redis-ha"}
 
 			for _, roleBindingShouldExist := range roleBindingsShouldExist {
-				Eventually(&rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: roleBindingShouldExist, Namespace: argoCD.Namespace}}).Should(k8sFixture.ExistByName())
+				Eventually(&rbacv1.RoleBinding{Name: roleBindingShouldExist, Namespace: argoCD.Namespace}).Should(k8sFixture.ExistByName())
 			}
 
 			deleteAndWaitForDeleted := func() {
@@ -150,11 +150,11 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 				By("waiting for Argo CD instance to be deleted and resources to be cleaned")
 				for _, deploymentName := range deploymentNameList {
-					depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: deploymentName, Namespace: ns.Name}}
+					depl := &appsv1.Deployment{Name: deploymentName, Namespace: ns.Name}
 					Eventually(depl, "2m", "5s").Should(k8sFixture.NotExistByName())
 				}
 
-				ss := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-application-controller", Namespace: argoCD.Namespace}}
+				ss := &appsv1.StatefulSet{Name: "example-argocd-application-controller", Namespace: argoCD.Namespace}
 				Eventually(ss).Should(k8sFixture.NotExistByName())
 
 			}
@@ -163,8 +163,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("2) creating simple namespace-scoped Argo CD instance with argo cd server: grpc enabled and ingress enabled")
 			argoCD = &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name,
-					Labels: map[string]string{"example": "ingress"}},
+				Name: "example-argocd", Namespace: ns.Name,
+				Labels: map[string]string{"example": "ingress"},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						GRPC: argov1beta1api.ArgoCDServerGRPCSpec{
@@ -183,28 +183,24 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			// TODO: It seems suspiciously like this should be a check, not a create
 			ingress := &networkingv1.Ingress{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-server",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocd-server",
+				Namespace: ns.Name,
 				Spec: networkingv1.IngressSpec{
 					Rules: []networkingv1.IngressRule{{
 						Host: "argocd",
-						IngressRuleValue: networkingv1.IngressRuleValue{
-							HTTP: &networkingv1.HTTPIngressRuleValue{
-								Paths: []networkingv1.HTTPIngressPath{
-									{
-										Backend: networkingv1.IngressBackend{
-											Service: &networkingv1.IngressServiceBackend{
-												Name: "argocd-server",
-												Port: networkingv1.ServiceBackendPort{
-													Name: "http",
-												},
+						HTTP: &networkingv1.HTTPIngressRuleValue{
+							Paths: []networkingv1.HTTPIngressPath{
+								{
+									Backend: networkingv1.IngressBackend{
+										Service: &networkingv1.IngressServiceBackend{
+											Name: "argocd-server",
+											Port: networkingv1.ServiceBackendPort{
+												Name: "http",
 											},
 										},
-										Path:     "/",
-										PathType: ptr.To(networkingv1.PathTypeImplementationSpecific),
 									},
+									Path:     "/",
+									PathType: ptr.To(networkingv1.PathTypeImplementationSpecific),
 								},
 							},
 						},
@@ -224,10 +220,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying GRPC ingress exists")
 			grpcIngress := &networkingv1.Ingress{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-grpc",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocd-grpc",
+				Namespace: ns.Name,
 			}
 			Eventually(grpcIngress, "1m", "5s").Should(k8sFixture.ExistByName())
 
@@ -235,8 +229,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("3) creating simple namespace-scoped Argo CD instance with 'disableAdmin: true'")
 			argoCD = &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name,
-					Labels: map[string]string{"example": "disable-admin"}},
+				Name: "example-argocd", Namespace: ns.Name,
+				Labels: map[string]string{"example": "disable-admin"},
 				Spec: argov1beta1api.ArgoCDSpec{
 					DisableAdmin: true,
 				},
@@ -247,10 +241,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying ConfigMap argocd-cm exists and has admin.enabled: false")
 			argocdCM := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-cm",
-					Namespace: ns.Name,
-				},
+				Name:      "argocd-cm",
+				Namespace: ns.Name,
 			}
 			Eventually(argocdCM).Should(k8sFixture.ExistByName())
 			Eventually(argocdCM).Should(configmapFixture.HaveStringDataKeyValue("admin.enabled", "false"))
@@ -259,21 +251,19 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("4) creating simple namespace-scoped Argo CD instance")
 			argoCD = &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name,
-					Labels: map[string]string{"example": "export"}},
-				Spec: argov1beta1api.ArgoCDSpec{},
+				Name: "example-argocd", Namespace: ns.Name,
+				Labels: map[string]string{"example": "export"},
+				Spec:   argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("creating ArgoCDExport to export the Argo CD contents")
 			argoCDExport := &argov1alpha1api.ArgoCDExport{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocdexport",
-					Namespace: ns.Name,
-					Labels: map[string]string{
-						"example": "basic",
-					},
+				Name:      "example-argocdexport",
+				Namespace: ns.Name,
+				Labels: map[string]string{
+					"example": "basic",
 				},
 				Spec: argov1alpha1api.ArgoCDExportSpec{
 					Argocd: "example-argocd",
@@ -283,10 +273,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifing the export Job exists and succeeded")
 			exportJob := &batchv1.Job{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocdexport",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocdexport",
+				Namespace: ns.Name,
 			}
 			Eventually(exportJob).Should(k8sFixture.ExistByName())
 			Eventually(func() bool {
@@ -304,7 +292,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("5) By creating Argo CD instance with application set enabled, with an ingress")
 			argoCD = &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
+				Name: "example-argocd", Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					ApplicationSet: &argov1beta1api.ArgoCDApplicationSet{
 						WebhookServer: argov1beta1api.WebhookServerSpec{
@@ -320,30 +308,28 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("verifying applicationset resources all exist")
 
 			appsetDepl := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-applicationset-controller", Namespace: ns.Name},
+				Name: "example-argocd-applicationset-controller", Namespace: ns.Name,
 			}
 			Eventually(appsetDepl, "2m", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
 
 			appsetSA := &corev1.ServiceAccount{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-applicationset-controller", Namespace: ns.Name},
+				Name: "example-argocd-applicationset-controller", Namespace: ns.Name,
 			}
 			Eventually(appsetSA).Should(k8sFixture.ExistByName())
 
 			appsetRB := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-applicationset-controller", Namespace: ns.Name},
+				Name: "example-argocd-applicationset-controller", Namespace: ns.Name,
 			}
 			Eventually(appsetRB).Should(k8sFixture.ExistByName())
 
 			appsetRole := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-applicationset-controller", Namespace: ns.Name},
+				Name: "example-argocd-applicationset-controller", Namespace: ns.Name,
 			}
 			Eventually(appsetRole).Should(k8sFixture.ExistByName())
 
 			ingress = &networkingv1.Ingress{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-applicationset-controller",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocd-applicationset-controller",
+				Namespace: ns.Name,
 			}
 			Eventually(ingress).Should(k8sFixture.ExistByName())
 
@@ -357,21 +343,19 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 				return reflect.DeepEqual(ingress.Spec.Rules, []networkingv1.IngressRule{{
 					Host: "example-argocd",
-					IngressRuleValue: networkingv1.IngressRuleValue{
-						HTTP: &networkingv1.HTTPIngressRuleValue{
-							Paths: []networkingv1.HTTPIngressPath{
-								{
-									Backend: networkingv1.IngressBackend{
-										Service: &networkingv1.IngressServiceBackend{
-											Name: "example-argocd-applicationset-controller",
-											Port: networkingv1.ServiceBackendPort{
-												Name: "webhook",
-											},
+					HTTP: &networkingv1.HTTPIngressRuleValue{
+						Paths: []networkingv1.HTTPIngressPath{
+							{
+								Backend: networkingv1.IngressBackend{
+									Service: &networkingv1.IngressServiceBackend{
+										Name: "example-argocd-applicationset-controller",
+										Port: networkingv1.ServiceBackendPort{
+											Name: "webhook",
 										},
 									},
-									Path:     "/api/webhook",
-									PathType: ptr.To(networkingv1.PathTypeImplementationSpecific),
 								},
+								Path:     "/api/webhook",
+								PathType: ptr.To(networkingv1.PathTypeImplementationSpecific),
 							},
 						},
 					},

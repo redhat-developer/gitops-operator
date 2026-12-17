@@ -36,7 +36,6 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -70,10 +69,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(nsCleanup)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd",
-					Namespace: ns.Name,
-				},
+				Name:      "argocd",
+				Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{
@@ -88,54 +85,54 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("verifying expected secrets, deployments, and statefulset")
 			secretsShouldExist := []string{"argocd-ca", "argocd-cluster", "argocd-default-cluster-config", "argocd-secret", "argocd-tls"}
 			for _, secret := range secretsShouldExist {
-				Eventually(&corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: secret, Namespace: ns.Name}}).Should(k8sFixture.ExistByName())
+				Eventually(&corev1.Secret{Name: secret, Namespace: ns.Name}).Should(k8sFixture.ExistByName())
 			}
 
 			deploymentsShouldExist := []string{"argocd-redis", "argocd-server", "argocd-repo-server"}
 			for _, depl := range deploymentsShouldExist {
-				depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: depl, Namespace: ns.Name}}
+				depl := &appsv1.Deployment{Name: depl, Namespace: ns.Name}
 				Eventually(depl).Should(k8sFixture.ExistByName())
 				Eventually(depl).Should(deplFixture.HaveReplicas(1))
 				Eventually(depl).Should(deplFixture.HaveReadyReplicas(1))
 			}
 
-			statefulSet := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "argocd-application-controller", Namespace: ns.Name}}
+			statefulSet := &appsv1.StatefulSet{Name: "argocd-application-controller", Namespace: ns.Name}
 			Eventually(statefulSet).Should(k8sFixture.ExistByName())
 			Eventually(statefulSet).Should(ssFixture.HaveReplicas(1))
 			Eventually(statefulSet).Should(ssFixture.HaveReadyReplicas(1))
 
 			By("verifying 'argocd-default-cluster-config' cluster secret")
 			clusterSecret := &corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd-default-cluster-config", Namespace: ns.Name},
+				Name: "argocd-default-cluster-config", Namespace: ns.Name,
 			}
 			Eventually(clusterSecret).Should(secretFixture.HaveStringDataKeyValue("namespaces", ns.Name))
 
 			By("verifying expected ConfigMaps exist")
 			configMapsShouldExist := []string{"argocd-cm", "argocd-gpg-keys-cm", "argocd-rbac-cm", "argocd-ssh-known-hosts-cm", "argocd-tls-certs-cm"}
 			for _, cmName := range configMapsShouldExist {
-				Eventually(&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: cmName, Namespace: ns.Name}}).Should(k8sFixture.ExistByName())
+				Eventually(&corev1.ConfigMap{Name: cmName, Namespace: ns.Name}).Should(k8sFixture.ExistByName())
 			}
 
 			By("verifying expected ServiceAccounts, Roles, and RoleBindings exist")
 			rbacNamesShouldExist := []string{"argocd-argocd-application-controller", "argocd-argocd-server"}
 			for _, rbacName := range rbacNamesShouldExist {
-				Eventually(&corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: rbacName, Namespace: ns.Name}}).Should(k8sFixture.ExistByName())
-				Eventually(&rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: rbacName, Namespace: ns.Name}}).Should(k8sFixture.ExistByName())
-				Eventually(&rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: rbacName, Namespace: ns.Name}}).Should(k8sFixture.ExistByName())
+				Eventually(&corev1.ServiceAccount{Name: rbacName, Namespace: ns.Name}).Should(k8sFixture.ExistByName())
+				Eventually(&rbacv1.Role{Name: rbacName, Namespace: ns.Name}).Should(k8sFixture.ExistByName())
+				Eventually(&rbacv1.RoleBinding{Name: rbacName, Namespace: ns.Name}).Should(k8sFixture.ExistByName())
 			}
 
 			By("verifying expected ServiceMonitors exist")
 			serviceMonitorsShouldExist := []string{"argocd", "argocd-repo-server", "argocd-server"}
 			for _, smName := range serviceMonitorsShouldExist {
-				Eventually(&monitoringv1.ServiceMonitor{ObjectMeta: metav1.ObjectMeta{Name: smName, Namespace: ns.Name}}).Should(k8sFixture.ExistByName())
+				Eventually(&monitoringv1.ServiceMonitor{Name: smName, Namespace: ns.Name}).Should(k8sFixture.ExistByName())
 			}
 
 			By("verifying the default AppProject exists")
-			Eventually(&argocdv1alpha1.AppProject{ObjectMeta: metav1.ObjectMeta{Name: "default", Namespace: ns.Name}}).Should(k8sFixture.ExistByName())
+			Eventually(&argocdv1alpha1.AppProject{Name: "default", Namespace: ns.Name}).Should(k8sFixture.ExistByName())
 
 			By("deploying a sample Application into the namespace-scoped Argo CD instance")
 			app := &argocdv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{Name: "nginx", Namespace: ns.Name},
+				Name: "nginx", Namespace: ns.Name,
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Source: &argocdv1alpha1.ApplicationSource{
 						Path:           "test/examples/nginx",

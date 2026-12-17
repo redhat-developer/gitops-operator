@@ -512,10 +512,8 @@ func (r *ReconcileGitopsService) reconcileDefaultArgoCDInstance(instance *pipeli
 		// Fix for v1.2 - https://github.com/redhat-developer/gitops-operator/issues/206
 		resourceQuotaName := argocdNS.Name + "-compute-resources"
 		resourceQuotaObj := &corev1.ResourceQuota{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      resourceQuotaName,
-				Namespace: argocdNS.Name,
-			},
+			Name:      resourceQuotaName,
+			Namespace: argocdNS.Name,
 		}
 		err = r.Client.Get(context.TODO(), types.NamespacedName{Name: resourceQuotaName, Namespace: argocdNS.Name}, resourceQuotaObj)
 		if err != nil {
@@ -970,10 +968,8 @@ func newBackendDeployment(ns types.NamespacedName, crImagePullPolicy corev1.Pull
 		Volumes: []corev1.Volume{
 			{
 				Name: "backend-ssl",
-				VolumeSource: corev1.VolumeSource{
-					Secret: &corev1.SecretVolumeSource{
-						SecretName: ns.Name,
-					},
+				Secret: &corev1.SecretVolumeSource{
+					SecretName: ns.Name,
 				},
 			},
 		},
@@ -981,14 +977,12 @@ func newBackendDeployment(ns types.NamespacedName, crImagePullPolicy corev1.Pull
 	}
 
 	template := corev1.PodTemplateSpec{
-		ObjectMeta: metav1.ObjectMeta{
-			Labels: map[string]string{
-				"app.kubernetes.io/name": ns.Name,
+		Labels: map[string]string{
+			"app.kubernetes.io/name": ns.Name,
 
-				// restricted-v2 pinning is recommended for openshift workloads
-				// This SCC mutates the Pod Spec to pass PSA's restricted policy.
-				"openshift.io/required-scc": "restricted-v2",
-			},
+			// restricted-v2 pinning is recommended for openshift workloads
+			// This SCC mutates the Pod Spec to pass PSA's restricted policy.
+			"openshift.io/required-scc": "restricted-v2",
 		},
 		Spec: podSpec,
 	}
@@ -1064,36 +1058,28 @@ func newRestrictedNamespace(ns string) *corev1.Namespace {
 
 func newGitopsService() *pipelinesv1alpha1.GitopsService {
 	return &pipelinesv1alpha1.GitopsService{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: serviceName,
-		},
+		Name: serviceName,
 		Spec: pipelinesv1alpha1.GitopsServiceSpec{},
 	}
 }
 
 func newServiceAccount(meta types.NamespacedName) *corev1.ServiceAccount {
 	return &corev1.ServiceAccount{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      gitopsServicePrefix + meta.Name,
-			Namespace: meta.Namespace,
-		},
+		Name:      gitopsServicePrefix + meta.Name,
+		Namespace: meta.Namespace,
 	}
 }
 
 func newClusterRole(meta types.NamespacedName) *rbacv1.ClusterRole {
 	return &rbacv1.ClusterRole{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: gitopsServicePrefix + meta.Name,
-		},
+		Name:  gitopsServicePrefix + meta.Name,
 		Rules: policyRuleForBackendServiceClusterRole(),
 	}
 }
 
 func newClusterRoleBinding(meta types.NamespacedName) *rbacv1.ClusterRoleBinding {
 	return &rbacv1.ClusterRoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: gitopsServicePrefix + meta.Name,
-		},
+		Name: gitopsServicePrefix + meta.Name,
 		Subjects: []rbacv1.Subject{
 			{
 				Kind:      rbacv1.ServiceAccountKind,

@@ -30,10 +30,8 @@ type SchemeOpt func(*runtime.Scheme) error
 
 func makeTestNotificationsConfiguration(opts ...notificationsOpts) *v1alpha1.NotificationsConfiguration {
 	a := &v1alpha1.NotificationsConfiguration{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "default-notifications-configuration",
-			Namespace: "default",
-		},
+		Name:      "default-notifications-configuration",
+		Namespace: "default",
 	}
 	for _, o := range opts {
 		o(a)
@@ -224,10 +222,8 @@ func TestReconcileNotifications_DeleteConfigMap(t *testing.T) {
 
 	// Delete the Notifications ConfigMap
 	testCM := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      ArgoCDNotificationsConfigMap,
-			Namespace: a.Namespace,
-		},
+		Name:      ArgoCDNotificationsConfigMap,
+		Namespace: a.Namespace,
 	}
 	assert.NoError(t, r.Delete(
 		context.TODO(), testCM))

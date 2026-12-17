@@ -89,11 +89,9 @@ func ReconcileAgentDeployment(client client.Client, compName, saName string, cr 
 
 func buildDeployment(compName string, cr *argoproj.ArgoCD) *appsv1.Deployment {
 	return &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, compName),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgent(cr.Name, compName),
-		},
+		Name:      generateAgentResourceName(cr.Name, compName),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgent(cr.Name, compName),
 	}
 }
 
@@ -207,17 +205,15 @@ func buildVolumes() []corev1.Volume {
 	return []corev1.Volume{
 		{
 			Name: "userpass-passwd",
-			VolumeSource: corev1.VolumeSource{
-				Secret: &corev1.SecretVolumeSource{
-					SecretName: "argocd-agent-agent-userpass", // #nosec G101 -- this is a Secret resource name, not a credential
-					Items: []corev1.KeyToPath{
-						{
-							Key:  "credentials",
-							Path: "userpass.creds",
-						},
+			Secret: &corev1.SecretVolumeSource{
+				SecretName: "argocd-agent-agent-userpass", // #nosec G101 -- this is a Secret resource name, not a credential
+				Items: []corev1.KeyToPath{
+					{
+						Key:  "credentials",
+						Path: "userpass.creds",
 					},
-					Optional: new(true),
 				},
+				Optional: new(true),
 			},
 		},
 	}
@@ -695,11 +691,9 @@ func buildSpiffeVolume(driverName string) corev1.Volume {
 	readOnly := true
 	return corev1.Volume{
 		Name: agentSpiffeWorkloadAPIVolumeName,
-		VolumeSource: corev1.VolumeSource{
-			CSI: &corev1.CSIVolumeSource{
-				Driver:   driverName,
-				ReadOnly: &readOnly,
-			},
+		CSI: &corev1.CSIVolumeSource{
+			Driver:   driverName,
+			ReadOnly: &readOnly,
 		},
 	}
 }

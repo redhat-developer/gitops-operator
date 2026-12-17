@@ -15,7 +15,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -73,10 +72,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating Argo CD instance in argocd-e2e-cluster-config NS, with 'test' sourceNamespace only")
 			defaultNSArgoCD = &v1beta1.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd",
-					Namespace: argoNamespace.Name,
-				},
+				Name:      "example-argocd",
+				Namespace: argoNamespace.Name,
 				Spec: v1beta1.ArgoCDSpec{
 					SourceNamespaces: []string{
 						"test",
@@ -92,10 +89,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 				By("verifying Role/RoleBinding for " + name + " in " + ns + " namespace")
 				roleTestNamespace := &rbacv1.Role{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      name,
-						Namespace: ns,
-					},
+					Name:      name,
+					Namespace: ns,
 				}
 				Eventually(roleTestNamespace).Should(k8sFixture.ExistByName())
 				Expect(roleTestNamespace.Labels["app.kubernetes.io/managed-by"]).To(Equal("example-argocd"))
@@ -103,10 +98,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				Expect(roleTestNamespace.Labels["app.kubernetes.io/part-of"]).To(Equal("argocd"))
 
 				rbTestNamespace := &rbacv1.RoleBinding{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      name,
-						Namespace: ns,
-					},
+					Name:      name,
+					Namespace: ns,
 				}
 				Eventually(rbTestNamespace).Should(k8sFixture.ExistByName())
 
@@ -153,16 +146,12 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			expectRoleAndRoleBindingValues("example-argocd_test-1", "test-1")
 
 			devRole := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd_dev",
-					Namespace: devNS.Name,
-				},
+				Name:      "example-argocd_dev",
+				Namespace: devNS.Name,
 			}
 			devRoleBinding := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd_dev",
-					Namespace: devNS.Name,
-				},
+				Name:      "example-argocd_dev",
+				Namespace: devNS.Name,
 			}
 			Consistently(devRole).Should(k8sFixture.NotExistByName())
 			Consistently(devRoleBinding).Should(k8sFixture.NotExistByName())
@@ -231,16 +220,12 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			expectRoleAndRoleBindingValues("example-argocd_dev-ns-1", "dev-ns-1")
 
 			otherNSRole := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd_other-ns",
-					Namespace: other_NS.Name,
-				},
+				Name:      "example-argocd_other-ns",
+				Namespace: other_NS.Name,
 			}
 			otherNSRoleBinding := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd_other-ns",
-					Namespace: other_NS.Name,
-				},
+				Name:      "example-argocd_other-ns",
+				Namespace: other_NS.Name,
 			}
 			Consistently(otherNSRole).Should(k8sFixture.NotExistByName())
 			Consistently(otherNSRoleBinding).Should(k8sFixture.NotExistByName())
@@ -256,16 +241,12 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Consistently(dev_ns_1NS).ShouldNot(namespaceFixture.HaveLabel("argocd.argoproj.io/managed-by-cluster-argocd", argoNamespace.Name))
 
 			devns1Role := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd_dev-ns-1",
-					Namespace: dev_ns_1NS.Name,
-				},
+				Name:      "example-argocd_dev-ns-1",
+				Namespace: dev_ns_1NS.Name,
 			}
 			devns1RoleBinding := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd_dev-ns-1",
-					Namespace: dev_ns_1NS.Name,
-				},
+				Name:      "example-argocd_dev-ns-1",
+				Namespace: dev_ns_1NS.Name,
 			}
 			Consistently(devns1Role).Should(k8sFixture.NotExistByName())
 			Consistently(devns1RoleBinding).Should(k8sFixture.NotExistByName())

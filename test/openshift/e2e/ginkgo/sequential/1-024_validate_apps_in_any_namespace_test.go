@@ -32,7 +32,6 @@ import (
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 
 	rbacv1 "k8s.io/api/rbac/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
@@ -73,7 +72,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("creating argocd instance in central-argocd, with the other namespaces as source namespaces")
 
 			centralArgoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: centralArgoCDNS.Name},
+				Name: "example-argocd", Namespace: centralArgoCDNS.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					SourceNamespaces: []string{
 						"test-1-24-custom",
@@ -88,18 +87,14 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Eventually(test_1_24_customNS).Should(namespaceFixture.HaveLabel("argocd.argoproj.io/managed-by-cluster-argocd", centralArgoCDNS.Name))
 
 			example_argocd_test_1_24_custom_Role := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd_test-1-24-custom",
-					Namespace: test_1_24_customNS.Name,
-				},
+				Name:      "example-argocd_test-1-24-custom",
+				Namespace: test_1_24_customNS.Name,
 			}
 			Eventually(example_argocd_test_1_24_custom_Role).Should(k8sFixture.ExistByName())
 
 			example_argocd_test_1_24_custom_RoleBinding := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd_test-1-24-custom",
-					Namespace: test_1_24_customNS.Name,
-				},
+				Name:      "example-argocd_test-1-24-custom",
+				Namespace: test_1_24_customNS.Name,
 			}
 			Eventually(example_argocd_test_1_24_custom_RoleBinding).Should(k8sFixture.ExistByName())
 			Eventually(example_argocd_test_1_24_custom_RoleBinding).Should(rolebinding.HaveRoleRef(rbacv1.RoleRef{
@@ -121,18 +116,14 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Eventually(test_2_24_customNS).Should(namespaceFixture.HaveLabel("argocd.argoproj.io/managed-by-cluster-argocd", centralArgoCDNS.Name))
 
 			example_argocd_test_2_24_custom_Role := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd_test-2-24-custom",
-					Namespace: test_2_24_customNS.Name,
-				},
+				Name:      "example-argocd_test-2-24-custom",
+				Namespace: test_2_24_customNS.Name,
 			}
 			Eventually(example_argocd_test_2_24_custom_Role).Should(k8sFixture.ExistByName())
 
 			example_argocd_test_2_24_custom_RoleBinding := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd_test-2-24-custom",
-					Namespace: test_2_24_customNS.Name,
-				},
+				Name:      "example-argocd_test-2-24-custom",
+				Namespace: test_2_24_customNS.Name,
 			}
 			Eventually(example_argocd_test_2_24_custom_RoleBinding).Should(k8sFixture.ExistByName())
 			Eventually(example_argocd_test_2_24_custom_RoleBinding).Should(rolebinding.HaveRoleRef(rbacv1.RoleRef{
@@ -154,10 +145,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("verifying RoleBindings are created for long namespace")
 
 			longNSRoleBinding := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd_longns-abcdefghijklmnopqrstuvwxyz-123456-9a19a95",
-					Namespace: longnsNS.Name,
-				},
+				Name:      "example-argocd_longns-abcdefghijklmnopqrstuvwxyz-123456-9a19a95",
+				Namespace: longnsNS.Name,
 			}
 			Eventually(longNSRoleBinding).Should(k8sFixture.ExistByName())
 

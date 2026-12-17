@@ -75,9 +75,9 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCDInstance := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name,
-					Labels: map[string]string{"example": "basic"}},
-				Spec: argov1beta1api.ArgoCDSpec{},
+				Name: "example-argocd", Namespace: ns.Name,
+				Labels: map[string]string{"example": "basic"},
+				Spec:   argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCDInstance)).To(Succeed())
 
@@ -85,21 +85,21 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Eventually(argoCDInstance).Should(argocdFixture.HaveRedisStatus("Running"))
 
 			By("verifying various expected resources exist in namespace")
-			Eventually(&corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: argoCDInstance.Name + "-redis", Namespace: ns.Name}}).Should(k8sFixture.ExistByName())
+			Eventually(&corev1.Service{Name: argoCDInstance.Name + "-redis", Namespace: ns.Name}).Should(k8sFixture.ExistByName())
 
-			depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: argoCDInstance.Name + "-redis", Namespace: ns.Name}}
+			depl := &appsv1.Deployment{Name: argoCDInstance.Name + "-redis", Namespace: ns.Name}
 			Eventually(depl).Should(k8sFixture.ExistByName())
 			Eventually(depl).Should(deploymentFixture.HaveReadyReplicas(1))
 
 			By("verifies Redis HA resources should not exist since we are in non-HA mode")
 
-			Consistently(&corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: argoCDInstance.Name + "-redis-ha", Namespace: ns.Name}}).Should(k8sFixture.NotExistByName())
+			Consistently(&corev1.Service{Name: argoCDInstance.Name + "-redis-ha", Namespace: ns.Name}).Should(k8sFixture.NotExistByName())
 
-			Consistently(&corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: argoCDInstance.Name + "-redis-ha-haproxy", Namespace: ns.Name}}).Should(k8sFixture.NotExistByName())
+			Consistently(&corev1.Service{Name: argoCDInstance.Name + "-redis-ha-haproxy", Namespace: ns.Name}).Should(k8sFixture.NotExistByName())
 
-			Consistently(&appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: argoCDInstance.Name + "-redis-ha-haproxy", Namespace: ns.Name}}).Should(k8sFixture.NotExistByName())
+			Consistently(&appsv1.Deployment{Name: argoCDInstance.Name + "-redis-ha-haproxy", Namespace: ns.Name}).Should(k8sFixture.NotExistByName())
 
-			Consistently(&appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: argoCDInstance.Name + "-redis-ha-server", Namespace: ns.Name}}).Should(k8sFixture.NotExistByName())
+			Consistently(&appsv1.StatefulSet{Name: argoCDInstance.Name + "-redis-ha-server", Namespace: ns.Name}).Should(k8sFixture.NotExistByName())
 
 			By("enabling HA on Argo CD instance")
 			argocdFixture.Update(argoCDInstance, func(argocd *argov1beta1api.ArgoCD) {
@@ -108,14 +108,14 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying expected HA resources are eventually created after we enabled HA")
 
-			Eventually(&corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: argoCDInstance.Name + "-redis-ha", Namespace: ns.Name}}).Should(k8sFixture.ExistByName())
+			Eventually(&corev1.Service{Name: argoCDInstance.Name + "-redis-ha", Namespace: ns.Name}).Should(k8sFixture.ExistByName())
 
-			Eventually(&corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: argoCDInstance.Name + "-redis-ha-haproxy", Namespace: ns.Name}}).Should(k8sFixture.ExistByName())
+			Eventually(&corev1.Service{Name: argoCDInstance.Name + "-redis-ha-haproxy", Namespace: ns.Name}).Should(k8sFixture.ExistByName())
 
 			Eventually(argoCDInstance, "4m", "5s").Should(argocdFixture.HavePhase("Available"))
 			Eventually(argoCDInstance).Should(argocdFixture.HaveRedisStatus("Running"))
 
-			statefulSet := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: argoCDInstance.Name + "-redis-ha-server", Namespace: ns.Name}}
+			statefulSet := &appsv1.StatefulSet{Name: argoCDInstance.Name + "-redis-ha-server", Namespace: ns.Name}
 			Eventually(statefulSet).Should(statefulsetFixture.HaveReadyReplicas(3))
 			Expect(statefulSet.Spec.Template.Spec.Affinity).To(Equal(
 				&corev1.Affinity{
@@ -133,13 +133,13 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 					},
 				}))
 
-			Eventually(&appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: argoCDInstance.Name + "-redis-ha-haproxy", Namespace: ns.Name}}, "60s", "5s").Should(deploymentFixture.HaveReadyReplicas(3))
+			Eventually(&appsv1.Deployment{Name: argoCDInstance.Name + "-redis-ha-haproxy", Namespace: ns.Name}, "60s", "5s").Should(deploymentFixture.HaveReadyReplicas(3))
 
 			By("verifying non-HA resources no longer exist, since HA is enabled")
 
-			Expect(&corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: argoCDInstance.Name + "-redis", Namespace: ns.Name}}).To(k8sFixture.NotExistByName())
+			Expect(&corev1.Service{Name: argoCDInstance.Name + "-redis", Namespace: ns.Name}).To(k8sFixture.NotExistByName())
 
-			Expect(&appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: argoCDInstance.Name + "-redis", Namespace: ns.Name}}).To(k8sFixture.NotExistByName())
+			Expect(&appsv1.Deployment{Name: argoCDInstance.Name + "-redis", Namespace: ns.Name}).To(k8sFixture.NotExistByName())
 
 			By("updating ArgoCD CR to add cpu and memory resource request and limits to HA workloads")
 
@@ -163,7 +163,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying Deployment and StatefulSet have expected resources that we set in previous step")
 
-			depl = &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: argoCDInstance.Name + "-redis-ha-haproxy", Namespace: ns.Name}}
+			depl = &appsv1.Deployment{Name: argoCDInstance.Name + "-redis-ha-haproxy", Namespace: ns.Name}
 			Eventually(depl, "2m", "5s").Should(deploymentFixture.HaveReadyReplicas(3))
 			Expect(depl.Spec.Strategy.RollingUpdate.MaxSurge).To(Equal(&intstr.IntOrString{IntVal: 0}))
 
@@ -182,7 +182,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Expect(configInitContainer.Resources.Requests.Cpu().AsDec().String()).To(Equal("0.200"))
 			Expect(configInitContainer.Resources.Requests.Memory().AsDec().String()).To(Equal("134217728"))
 
-			ss := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: argoCDInstance.Name + "-redis-ha-server", Namespace: ns.Name}}
+			ss := &appsv1.StatefulSet{Name: argoCDInstance.Name + "-redis-ha-server", Namespace: ns.Name}
 			Eventually(ss, "4m", "5s").Should(statefulsetFixture.HaveReadyReplicas(3))
 
 			redisContainer := statefulsetFixture.GetTemplateSpecContainerByName("redis", *ss)
@@ -217,13 +217,13 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Eventually(argoCDInstance, "60s", "5s").Should(argocdFixture.HaveRedisStatus("Running"))
 
 			By("verifying expected non-HA resources exist again and HA resources no longer exist")
-			depl = &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: argoCDInstance.Name + "-redis", Namespace: ns.Name}}
+			depl = &appsv1.Deployment{Name: argoCDInstance.Name + "-redis", Namespace: ns.Name}
 			Eventually(depl).Should(k8sFixture.ExistByName())
 			Eventually(depl).Should(deploymentFixture.HaveReadyReplicas(1))
 
-			Consistently(&appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: argoCDInstance.Name + "-redis-ha-haproxy", Namespace: ns.Name}}).Should(k8sFixture.NotExistByName())
+			Consistently(&appsv1.Deployment{Name: argoCDInstance.Name + "-redis-ha-haproxy", Namespace: ns.Name}).Should(k8sFixture.NotExistByName())
 
-			Consistently(&appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: argoCDInstance.Name + "-redis-ha-server", Namespace: ns.Name}}).Should(k8sFixture.NotExistByName())
+			Consistently(&appsv1.StatefulSet{Name: argoCDInstance.Name + "-redis-ha-server", Namespace: ns.Name}).Should(k8sFixture.NotExistByName())
 
 		})
 	})

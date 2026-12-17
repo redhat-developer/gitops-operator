@@ -11,7 +11,6 @@ import (
 	aiconfig "github.com/redhat-developer/gitops-operator/argocd-operator/pkg/ai"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/util/workqueue"
@@ -27,7 +26,7 @@ func TestAIEnrollmentPreservesInstancesAndRevokesMatchingUID(t *testing.T) {
 	t.Setenv("ARGOCD_OPERATOR_NAMESPACE", "operator")
 	ctx := context.Background()
 	key := client.ObjectKey{Name: aiconfig.EnrollmentConfigMapName, Namespace: "operator"}
-	second := &argoproj.ArgoCD{ObjectMeta: metav1.ObjectMeta{Name: "second", Namespace: "team-b", UID: "second-uid"}}
+	second := &argoproj.ArgoCD{Name: "second", Namespace: "team-b", UID: "second-uid"}
 	if err := r.Create(ctx, aiNotificationsServiceAccount(second)); err != nil {
 		t.Fatal(err)
 	}
@@ -128,8 +127,8 @@ func TestAIEnrollmentPreservesUnownedRegistry(t *testing.T) {
 				t.Fatal(err)
 			}
 			registry := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{Name: aiconfig.EnrollmentConfigMapName, Namespace: cr.Namespace},
-				Data:       map[string]string{cr.Namespace: string(value)},
+				Name: aiconfig.EnrollmentConfigMapName, Namespace: cr.Namespace,
+				Data: map[string]string{cr.Namespace: string(value)},
 			}
 			if owner != "" {
 				registry.Labels = map[string]string{aiconfig.EnrollmentManagedByLabel: owner}
@@ -170,11 +169,9 @@ func TestAIEnrollmentRetriesConcurrentRegistryChanges(t *testing.T) {
 			r, cr := aiNotificationsFixture(t, false)
 			ctx := context.Background()
 			registry := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: aiconfig.EnrollmentConfigMapName, Namespace: cr.Namespace,
-					Labels: map[string]string{aiconfig.EnrollmentManagedByLabel: aiconfig.EnrollmentManager},
-				},
-				Data: map[string]string{"other-namespace": "other-enrollment"},
+				Name: aiconfig.EnrollmentConfigMapName, Namespace: cr.Namespace,
+				Labels: map[string]string{aiconfig.EnrollmentManagedByLabel: aiconfig.EnrollmentManager},
+				Data:   map[string]string{"other-namespace": "other-enrollment"},
 			}
 			if operation == "patch" {
 				if err := r.Create(ctx, registry); err != nil {
@@ -241,8 +238,8 @@ func TestAIEnrollmentDeletionEnqueuesManagedEnabledInstances(t *testing.T) {
 		{namespace: "terminating", enabled: true, selected: true, deleting: true},
 	} {
 		cr := &argoproj.ArgoCD{
-			ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: fixture.namespace},
-			Spec:       argoproj.ArgoCDSpec{AI: &argoproj.ArgoCDAISpec{Troubleshooting: fixture.enabled}},
+			Name: "argocd", Namespace: fixture.namespace,
+			Spec: argoproj.ArgoCDSpec{AI: &argoproj.ArgoCDAISpec{Troubleshooting: fixture.enabled}},
 		}
 		if fixture.selected {
 			cr.Labels = map[string]string{"ai-scope": "managed"}
@@ -268,25 +265,25 @@ func TestAIEnrollmentDeletionEnqueuesManagedEnabledInstances(t *testing.T) {
 	}{
 		{
 			name:   "deleted operator registry",
-			object: &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: aiconfig.EnrollmentConfigMapName, Namespace: "operator"}},
+			object: &corev1.ConfigMap{Name: aiconfig.EnrollmentConfigMapName, Namespace: "operator"},
 			want:   true,
 		},
 		{
 			name:   "same name in tenant namespace",
-			object: &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: aiconfig.EnrollmentConfigMapName, Namespace: first.Namespace}},
+			object: &corev1.ConfigMap{Name: aiconfig.EnrollmentConfigMapName, Namespace: first.Namespace},
 		},
 		{
 			name:   "unrelated operator ConfigMap",
-			object: &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "unrelated", Namespace: "operator"}},
+			object: &corev1.ConfigMap{Name: "unrelated", Namespace: "operator"},
 		},
 		{
 			name:      "operator AI disabled",
-			object:    &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: aiconfig.EnrollmentConfigMapName, Namespace: "operator"}},
+			object:    &corev1.ConfigMap{Name: aiconfig.EnrollmentConfigMapName, Namespace: "operator"},
 			disableAI: true,
 		},
 		{
 			name:     "invalid operator selector",
-			object:   &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: aiconfig.EnrollmentConfigMapName, Namespace: "operator"}},
+			object:   &corev1.ConfigMap{Name: aiconfig.EnrollmentConfigMapName, Namespace: "operator"},
 			selector: "invalid in (",
 		},
 	} {

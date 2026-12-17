@@ -27,18 +27,14 @@ var DefaultImage = "quay.io/redhat-developer/gitops-ai-controller:v" + version.V
 
 func NewServiceAccount(namespace string) *corev1.ServiceAccount {
 	return &corev1.ServiceAccount{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      ServiceName,
-			Namespace: namespace,
-		},
+		Name:      ServiceName,
+		Namespace: namespace,
 	}
 }
 
 func NewClusterRole() *rbacv1.ClusterRole {
 	return &rbacv1.ClusterRole{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: ServiceName,
-		},
+		Name: ServiceName,
 		Rules: []rbacv1.PolicyRule{
 			{
 				APIGroups: []string{"argoproj.io"},
@@ -64,9 +60,7 @@ func NewClusterRole() *rbacv1.ClusterRole {
 
 func NewClusterRoleBinding(namespace string) *rbacv1.ClusterRoleBinding {
 	return &rbacv1.ClusterRoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: ServiceName,
-		},
+		Name: ServiceName,
 		Subjects: []rbacv1.Subject{
 			{
 				Kind:      rbacv1.ServiceAccountKind,
@@ -84,10 +78,8 @@ func NewClusterRoleBinding(namespace string) *rbacv1.ClusterRoleBinding {
 
 func NewRole(namespace string) *rbacv1.Role {
 	return &rbacv1.Role{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      ServiceName,
-			Namespace: namespace,
-		},
+		Name:      ServiceName,
+		Namespace: namespace,
 		Rules: []rbacv1.PolicyRule{
 			{
 				APIGroups: []string{"agentic.openshift.io"},
@@ -105,10 +97,8 @@ func NewRole(namespace string) *rbacv1.Role {
 
 func NewRoleBinding(namespace, saNamespace string) *rbacv1.RoleBinding {
 	return &rbacv1.RoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      ServiceName,
-			Namespace: namespace,
-		},
+		Name:      ServiceName,
+		Namespace: namespace,
 		Subjects: []rbacv1.Subject{
 			{
 				Kind:      rbacv1.ServiceAccountKind,
@@ -129,10 +119,8 @@ func NewRoleBinding(namespace, saNamespace string) *rbacv1.RoleBinding {
 // AgenticRuns share the operator namespace.
 func NewEnrollmentRole(namespace string) *rbacv1.Role {
 	return &rbacv1.Role{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      aiconfig.EnrollmentConfigMapName,
-			Namespace: namespace,
-		},
+		Name:      aiconfig.EnrollmentConfigMapName,
+		Namespace: namespace,
 		Rules: []rbacv1.PolicyRule{{
 			APIGroups:     []string{""},
 			Resources:     []string{"configmaps"},
@@ -144,10 +132,8 @@ func NewEnrollmentRole(namespace string) *rbacv1.Role {
 
 func NewEnrollmentRoleBinding(namespace string) *rbacv1.RoleBinding {
 	return &rbacv1.RoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      aiconfig.EnrollmentConfigMapName,
-			Namespace: namespace,
-		},
+		Name:      aiconfig.EnrollmentConfigMapName,
+		Namespace: namespace,
 		Subjects: []rbacv1.Subject{{
 			Kind:      rbacv1.ServiceAccountKind,
 			Name:      ServiceName,
@@ -195,11 +181,9 @@ func NewDeployment(namespace string, tlsEnabled bool) *appsv1.Deployment {
 		volumes = []corev1.Volume{
 			{
 				Name: "tls",
-				VolumeSource: corev1.VolumeSource{
-					Secret: &corev1.SecretVolumeSource{
-						SecretName:  ServiceName + "-tls",
-						DefaultMode: &mode,
-					},
+				Secret: &corev1.SecretVolumeSource{
+					SecretName:  ServiceName + "-tls",
+					DefaultMode: &mode,
 				},
 			},
 		}
@@ -210,10 +194,8 @@ func NewDeployment(namespace string, tlsEnabled bool) *appsv1.Deployment {
 	}
 
 	return &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      ServiceName,
-			Namespace: namespace,
-		},
+		Name:      ServiceName,
+		Namespace: namespace,
 		Spec: appsv1.DeploymentSpec{
 			Replicas: &replicas,
 			Selector: &metav1.LabelSelector{
@@ -283,11 +265,9 @@ func NewService(namespace string, tlsEnabled bool) *corev1.Service {
 	}
 
 	return &corev1.Service{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:        ServiceName,
-			Namespace:   namespace,
-			Annotations: annotations,
-		},
+		Name:        ServiceName,
+		Namespace:   namespace,
+		Annotations: annotations,
 		Spec: corev1.ServiceSpec{
 			Selector: map[string]string{
 				"app.kubernetes.io/name": ServiceName,

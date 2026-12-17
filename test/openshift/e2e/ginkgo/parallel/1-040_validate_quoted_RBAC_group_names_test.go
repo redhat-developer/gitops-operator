@@ -10,7 +10,6 @@ import (
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
 	argocdFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/argocd"
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -44,7 +43,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			namespace, cleanup := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
 			DeferCleanup(cleanup)
 			argocd := &v1beta1.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: namespace.Name},
+				Name: "argocd", Namespace: namespace.Name,
 			}
 			Expect(k8sClient.Create(ctx, argocd)).To(Succeed())
 

@@ -24,8 +24,6 @@ import (
 	. "github.com/onsi/gomega"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
@@ -56,7 +54,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			defer cleanupFunc()
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Name: "argocd", Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						EnableRolloutsUI: true,
@@ -67,10 +65,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying argocd-server exists")
 			argoCDServer := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-server",
-					Namespace: ns.Name,
-				},
+				Name:      "argocd-server",
+				Namespace: ns.Name,
 			}
 			Eventually(argoCDServer, "2m", "5s").Should(k8sFixture.ExistByName())
 
@@ -103,7 +99,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 					},
 				},
 				ReadOnlyRootFilesystem: new(true),
-				RunAsUser:              ptr.To(int64(1000)),
+				RunAsUser:              new(int64(1000)),
 				RunAsNonRoot:           new(true),
 				// RunAsUser:              ptr.To(int64(999)),
 				SeccompProfile: &corev1.SeccompProfile{
@@ -113,10 +109,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying argo cd server has expected extensions volume")
 			Expect(argoCDServer).Should(deploymentFixture.HaveSpecTemplateSpecVolume(corev1.Volume{
-				Name: "argo-cd-operator-ui-extensions",
-				VolumeSource: corev1.VolumeSource{
-					EmptyDir: &corev1.EmptyDirVolumeSource{},
-				},
+				Name:     "argo-cd-operator-ui-extensions",
+				EmptyDir: &corev1.EmptyDirVolumeSource{},
 			}))
 
 			By("verifying argocd-server container has volume mount to extensions")

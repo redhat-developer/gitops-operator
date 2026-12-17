@@ -31,7 +31,6 @@ import (
 	argocdFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/argocd"
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	rbacv1 "k8s.io/api/rbac/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -58,7 +57,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating simple namespace-scoped ArgoCD instance with route enabled")
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: sourceNS.Name},
+				Name: "argocd", Namespace: sourceNS.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{
@@ -76,33 +75,33 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("ensuring default AppProject exists in source-ns")
 			appProject := &argocdv1alpha1.AppProject{
-				ObjectMeta: metav1.ObjectMeta{Name: "default", Namespace: sourceNS.Name},
+				Name: "default", Namespace: sourceNS.Name,
 			}
 			Eventually(appProject, "1m", "5s").Should(k8sFixture.ExistByName())
 
 			By("ensuring Roles are created in target-ns, which indicates that it is successfully managed")
 			role := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-application-controller", Namespace: targetNS.Name},
+				Name: "argocd-argocd-application-controller", Namespace: targetNS.Name,
 			}
 			Eventually(role, "1m", "5s").Should(k8sFixture.ExistByName())
 			role = &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-server", Namespace: targetNS.Name},
+				Name: "argocd-argocd-server", Namespace: targetNS.Name,
 			}
 			Eventually(role, "1m", "5s").Should(k8sFixture.ExistByName())
 
 			roleBinding := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-application-controller", Namespace: targetNS.Name},
+				Name: "argocd-argocd-application-controller", Namespace: targetNS.Name,
 			}
 			Eventually(roleBinding, "1m", "5s").Should(k8sFixture.ExistByName())
 
 			roleBinding = &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-server", Namespace: targetNS.Name},
+				Name: "argocd-argocd-server", Namespace: targetNS.Name,
 			}
 			Eventually(roleBinding, "1m", "5s").Should(k8sFixture.ExistByName())
 
 			By("creating unrestricted role/rolebinding in source-ns NS for source-ns application-controller ServiceAccount")
 			sourceNSRoleCreate := rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{Name: "source-ns-openshift-gitops-argocd-application-controller", Namespace: sourceNS.Name},
+				Name: "source-ns-openshift-gitops-argocd-application-controller", Namespace: sourceNS.Name,
 				Rules: []rbacv1.PolicyRule{{
 					APIGroups: []string{"*"},
 					Resources: []string{"*"},
@@ -112,7 +111,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, &sourceNSRoleCreate)).To(Succeed())
 
 			sourceNSRoleBindingCreate := rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{Name: "source-ns-openshift-gitops-argocd-application-controller", Namespace: sourceNS.Name},
+				Name: "source-ns-openshift-gitops-argocd-application-controller", Namespace: sourceNS.Name,
 				RoleRef: rbacv1.RoleRef{
 					APIGroup: "rbac.authorization.k8s.io",
 					Kind:     "Role",
@@ -124,7 +123,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying the role and rolebinding that we created exist") // Not entirely sure why we do this, but I ported it over from the old kuttl test
 			sourceNSRole := rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{Name: "source-ns-openshift-gitops-argocd-application-controller", Namespace: sourceNS.Name},
+				Name: "source-ns-openshift-gitops-argocd-application-controller", Namespace: sourceNS.Name,
 			}
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(&sourceNSRole), &sourceNSRole)).To(Succeed())
 			Expect(sourceNSRole.Rules).To(Equal(
@@ -136,7 +135,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			))
 
 			sourceNSRoleBinding := rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{Name: "source-ns-openshift-gitops-argocd-application-controller", Namespace: sourceNS.Name},
+				Name: "source-ns-openshift-gitops-argocd-application-controller", Namespace: sourceNS.Name,
 			}
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(&sourceNSRoleBinding), &sourceNSRoleBinding)).To(Succeed())
 			Expect(sourceNSRoleBinding.RoleRef).To(Equal(rbacv1.RoleRef{
@@ -149,7 +148,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating Argo CD Application which tries to deploy from source-ns instance to target-ns NS")
 			app := &argocdv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{Name: "nginx", Namespace: sourceNS.Name},
+				Name: "nginx", Namespace: sourceNS.Name,
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Source: &argocdv1alpha1.ApplicationSource{
 						Path:           "test/examples/nginx",

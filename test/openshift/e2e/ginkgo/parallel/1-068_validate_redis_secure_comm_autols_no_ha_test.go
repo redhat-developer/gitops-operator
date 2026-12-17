@@ -14,7 +14,6 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -41,18 +40,18 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			expectComponentsAreRunning := func() {
 				deploymentsShouldExist := []string{"argocd-redis", "argocd-server", "argocd-repo-server"}
 				for _, deplName := range deploymentsShouldExist {
-					depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: deplName, Namespace: ns.Name}}
+					depl := &appsv1.Deployment{Name: deplName, Namespace: ns.Name}
 					Eventually(depl).Should(k8sFixture.ExistByName())
 					Eventually(depl).Should(deplFixture.HaveReadyReplicas(1))
 				}
 
-				statefulSet := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "argocd-application-controller", Namespace: ns.Name}}
+				statefulSet := &appsv1.StatefulSet{Name: "argocd-application-controller", Namespace: ns.Name}
 				Eventually(statefulSet).Should(k8sFixture.ExistByName())
 				Eventually(statefulSet).Should(statefulsetFixture.HaveReadyReplicas(1))
 			}
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Name: "argocd", Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					HA: argov1beta1api.ArgoCDHASpec{
 						Enabled: false,
@@ -75,7 +74,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			expectComponentsAreRunning()
 
 			By("verifying the Redis TLS secret exists and contains the correct data")
-			redisTLSSecret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "argocd-operator-redis-tls", Namespace: ns.Name}}
+			redisTLSSecret := &corev1.Secret{Name: "argocd-operator-redis-tls", Namespace: ns.Name}
 			Eventually(redisTLSSecret).Should(k8sFixture.ExistByName())
 
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(redisTLSSecret), redisTLSSecret)).To(Succeed())
@@ -83,7 +82,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(redisTLSSecret.Data).To(HaveLen(2), "Secret should contain exactly 2 data items (tls.key and tls.crt)")
 
 			By("verifying the redis-server deployment has the expected TLS flags")
-			redisDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-redis", Namespace: ns.Name}}
+			redisDepl := &appsv1.Deployment{Name: "argocd-redis", Namespace: ns.Name}
 
 			redisTlsFlags := []string{
 				"--tls-protocols TLSv1.2",
@@ -101,19 +100,19 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			}
 
 			By("verifying the repo-server deployment is configured to use TLS")
-			repoServerDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-repo-server", Namespace: ns.Name}}
+			repoServerDepl := &appsv1.Deployment{Name: "argocd-repo-server", Namespace: ns.Name}
 
 			Eventually(repoServerDepl).Should(deplFixture.HaveContainerCommandSubstring("--redis-use-tls", 0))
 			Eventually(repoServerDepl).Should(deplFixture.HaveContainerCommandSubstring("--redis-ca-certificate /app/config/reposerver/tls/redis/tls.crt", 0))
 
 			By("verifying the argocd-server deployment is configured to use TLS")
-			argocdServerDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-server", Namespace: ns.Name}}
+			argocdServerDepl := &appsv1.Deployment{Name: "argocd-server", Namespace: ns.Name}
 
 			Eventually(argocdServerDepl).Should(deplFixture.HaveContainerCommandSubstring("--redis-use-tls", 0))
 			Eventually(argocdServerDepl).Should(deplFixture.HaveContainerCommandSubstring("--redis-ca-certificate /app/config/server/tls/redis/tls.crt", 0))
 
 			By("verifying the application-controller statefulset is configured to use TLS")
-			applicationControllerSS := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "argocd-application-controller", Namespace: ns.Name}}
+			applicationControllerSS := &appsv1.StatefulSet{Name: "argocd-application-controller", Namespace: ns.Name}
 
 			Eventually(applicationControllerSS).Should(statefulsetFixture.HaveContainerCommandSubstring("--redis-use-tls", 0))
 			Eventually(applicationControllerSS).Should(statefulsetFixture.HaveContainerCommandSubstring("--redis-ca-certificate /app/config/controller/tls/redis/tls.crt", 0))

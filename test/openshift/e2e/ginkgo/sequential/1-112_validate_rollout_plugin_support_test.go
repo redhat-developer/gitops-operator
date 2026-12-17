@@ -15,7 +15,6 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -43,10 +42,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating a new Argo Rollouts instance in openshift-gitops namespace, containing a custom traffic management plugin and a custom metrics plugin")
 			rm := &rolloutmanagerv1alpha1.RolloutManager{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-rollout-manager",
-					Namespace: namespace.Name,
-				},
+				Name:      "example-rollout-manager",
+				Namespace: namespace.Name,
 				Spec: rolloutmanagerv1alpha1.RolloutManagerSpec{
 					Plugins: rolloutmanagerv1alpha1.Plugins{
 						TrafficManagement: []rolloutmanagerv1alpha1.Plugin{
@@ -73,10 +70,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying Argo Rollouts resources are successfully created in the namespace")
 			rolloutsServiceAcct := &corev1.ServiceAccount{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argo-rollouts",
-					Namespace: namespace.Name,
-				},
+				Name:      "argo-rollouts",
+				Namespace: namespace.Name,
 			}
 			Eventually(rolloutsServiceAcct).Should(k8sFixture.ExistByName())
 
@@ -89,51 +84,39 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			for _, clusterRoleToCheck := range clusterRolesToCheck {
 				clusterRole := &rbacv1.ClusterRole{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: clusterRoleToCheck,
-					},
+					Name: clusterRoleToCheck,
 				}
 				Eventually(clusterRole).Should(k8sFixture.ExistByName())
 			}
 
 			clusterRoleBinding := &rbacv1.ClusterRoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "argo-rollouts",
-				},
+				Name: "argo-rollouts",
 			}
 			Eventually(clusterRoleBinding).Should(k8sFixture.ExistByName())
 
 			secret := &corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argo-rollouts-notification-secret",
-					Namespace: namespace.Name,
-				},
+				Name:      "argo-rollouts-notification-secret",
+				Namespace: namespace.Name,
 			}
 			Eventually(secret).Should(k8sFixture.ExistByName())
 
 			depl := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argo-rollouts",
-					Namespace: namespace.Name,
-				},
+				Name:      "argo-rollouts",
+				Namespace: namespace.Name,
 			}
 			Eventually(depl).Should(k8sFixture.ExistByName())
 			Eventually(depl, "3m", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
 
 			metricsService := &corev1.Service{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argo-rollouts-metrics",
-					Namespace: namespace.Name,
-				},
+				Name:      "argo-rollouts-metrics",
+				Namespace: namespace.Name,
 			}
 			Eventually(metricsService).Should(k8sFixture.ExistByName())
 
 			By("verifying argo-rollouts-config ConfigMap contains the plugin values we specified above")
 			rolloutsConfigMap := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argo-rollouts-config",
-					Namespace: namespace.Name,
-				},
+				Name:      "argo-rollouts-config",
+				Namespace: namespace.Name,
 			}
 			Eventually(rolloutsConfigMap).Should(k8sFixture.ExistByName())
 			Eventually(rolloutsConfigMap).Should(configmapFixture.HaveStringDataKeyValue("metricProviderPlugins", `

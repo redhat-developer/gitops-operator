@@ -12,12 +12,10 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	resourcev1 "k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	testclient "k8s.io/client-go/kubernetes/fake"
-	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
@@ -268,10 +266,8 @@ func TestReconcileArgoCD_reconcileRepoDeployment_volumes(t *testing.T) {
 
 	t.Run("create extra volumes", func(t *testing.T) {
 		customVolume := corev1.Volume{
-			Name: "custom-volume",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "custom-volume",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		}
 
 		logf.SetLogger(ZapLogger(true))
@@ -607,10 +603,8 @@ func TestReconcileArgoCD_reconcileRepoDeployment_missingInitContainers(t *testin
 	logf.SetLogger(ZapLogger(true))
 	a := makeTestArgoCD()
 	d := &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "argocd-repo-server",
-			Namespace: testNamespace,
-		},
+		Name:      "argocd-repo-server",
+		Namespace: testNamespace,
 		Spec: appsv1.DeploymentSpec{
 			Template: corev1.PodTemplateSpec{
 				Spec: corev1.PodSpec{
@@ -649,10 +643,8 @@ func TestReconcileArgoCD_reconcileRepoDeployment_unexpectedInitContainer(t *test
 	logf.SetLogger(ZapLogger(true))
 	a := makeTestArgoCD()
 	d := &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "argocd-repo-server",
-			Namespace: testNamespace,
-		},
+		Name:      "argocd-repo-server",
+		Namespace: testNamespace,
 		Spec: appsv1.DeploymentSpec{
 			Template: corev1.PodTemplateSpec{
 				Spec: corev1.PodSpec{
@@ -979,10 +971,8 @@ func TestReconcileArgoCD_reconcileRedisHAProxyDeployment_ModifyContainerSpec(t *
 
 	// Modify the deployment volumes
 	deployment.Spec.Template.Spec.Volumes = append(deployment.Spec.Template.Spec.Volumes, corev1.Volume{
-		Name: "test-volume",
-		VolumeSource: corev1.VolumeSource{
-			EmptyDir: &corev1.EmptyDirVolumeSource{},
-		},
+		Name:     "test-volume",
+		EmptyDir: &corev1.EmptyDirVolumeSource{},
 	})
 	deployment.Spec.Template.Spec.Containers[0].VolumeMounts = append(deployment.Spec.Template.Spec.Containers[0].VolumeMounts, corev1.VolumeMount{
 		Name:      "test-volume",
@@ -1004,10 +994,8 @@ func TestReconcileArgoCD_reconcileRedisHAProxyDeployment_ModifyContainerSpec(t *
 		deployment))
 
 	assert.NotContains(t, deployment.Spec.Template.Spec.Volumes, corev1.Volume{
-		Name: "test-volume",
-		VolumeSource: corev1.VolumeSource{
-			EmptyDir: &corev1.EmptyDirVolumeSource{},
-		},
+		Name:     "test-volume",
+		EmptyDir: &corev1.EmptyDirVolumeSource{},
 	})
 	assert.NotContains(t, deployment.Spec.Template.Spec.Containers[0].VolumeMounts, corev1.VolumeMount{
 		Name:      "test-volume",
@@ -1062,15 +1050,13 @@ func TestReconcileArgoCD_reconcileRedisHAProxyDeployment_replicas(t *testing.T) 
 
 			// Create an existing deployment with the initial replica count
 			existingDeployment := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      a.Name + "-redis-ha-haproxy",
-					Namespace: a.Namespace,
-					Labels: map[string]string{
-						common.ArgoCDKeyName:      a.Name + "-redis-ha-haproxy",
-						common.ArgoCDKeyComponent: "redis",
-						common.ArgoCDKeyPartOf:    common.ArgoCDAppName,
-						common.ArgoCDKeyManagedBy: a.Namespace,
-					},
+				Name:      a.Name + "-redis-ha-haproxy",
+				Namespace: a.Namespace,
+				Labels: map[string]string{
+					common.ArgoCDKeyName:      a.Name + "-redis-ha-haproxy",
+					common.ArgoCDKeyComponent: "redis",
+					common.ArgoCDKeyPartOf:    common.ArgoCDAppName,
+					common.ArgoCDKeyManagedBy: a.Namespace,
 				},
 				Spec: appsv1.DeploymentSpec{
 					Replicas: test.initialReplicas,
@@ -1121,10 +1107,8 @@ func TestReconcileArgoCD_reconcileRepoDeployment_updatesVolumeMounts(t *testing.
 	logf.SetLogger(ZapLogger(true))
 	a := makeTestArgoCD()
 	d := &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "argocd-repo-server",
-			Namespace: testNamespace,
-		},
+		Name:      "argocd-repo-server",
+		Namespace: testNamespace,
 		Spec: appsv1.DeploymentSpec{
 			Template: corev1.PodTemplateSpec{
 				Spec: corev1.PodSpec{
@@ -1390,21 +1374,17 @@ func TestReconcileArgoCD_reconcileServerDeployment(t *testing.T) {
 					{ContainerPort: 8083},
 				},
 				LivenessProbe: &corev1.Probe{
-					ProbeHandler: corev1.ProbeHandler{
-						HTTPGet: &corev1.HTTPGetAction{
-							Path: "/healthz",
-							Port: intstr.FromInt(8080),
-						},
+					HTTPGet: &corev1.HTTPGetAction{
+						Path: "/healthz",
+						Port: intstr.FromInt(8080),
 					},
 					InitialDelaySeconds: 3,
 					PeriodSeconds:       30,
 				},
 				ReadinessProbe: &corev1.Probe{
-					ProbeHandler: corev1.ProbeHandler{
-						HTTPGet: &corev1.HTTPGetAction{
-							Path: "/healthz",
-							Port: intstr.FromInt(8080),
-						},
+					HTTPGet: &corev1.HTTPGetAction{
+						Path: "/healthz",
+						Port: intstr.FromInt(8080),
 					},
 					InitialDelaySeconds: 3,
 					PeriodSeconds:       30,
@@ -1882,21 +1862,17 @@ func TestReconcileArgoCD_reconcileServerDeploymentWithInsecure(t *testing.T) {
 					{ContainerPort: 8083},
 				},
 				LivenessProbe: &corev1.Probe{
-					ProbeHandler: corev1.ProbeHandler{
-						HTTPGet: &corev1.HTTPGetAction{
-							Path: "/healthz",
-							Port: intstr.FromInt(8080),
-						},
+					HTTPGet: &corev1.HTTPGetAction{
+						Path: "/healthz",
+						Port: intstr.FromInt(8080),
 					},
 					InitialDelaySeconds: 3,
 					PeriodSeconds:       30,
 				},
 				ReadinessProbe: &corev1.Probe{
-					ProbeHandler: corev1.ProbeHandler{
-						HTTPGet: &corev1.HTTPGetAction{
-							Path: "/healthz",
-							Port: intstr.FromInt(8080),
-						},
+					HTTPGet: &corev1.HTTPGetAction{
+						Path: "/healthz",
+						Port: intstr.FromInt(8080),
 					},
 					InitialDelaySeconds: 3,
 					PeriodSeconds:       30,
@@ -1968,21 +1944,17 @@ func TestReconcileArgoCD_reconcileServerDeploymentChangedToInsecure(t *testing.T
 					{ContainerPort: 8083},
 				},
 				LivenessProbe: &corev1.Probe{
-					ProbeHandler: corev1.ProbeHandler{
-						HTTPGet: &corev1.HTTPGetAction{
-							Path: "/healthz",
-							Port: intstr.FromInt(8080),
-						},
+					HTTPGet: &corev1.HTTPGetAction{
+						Path: "/healthz",
+						Port: intstr.FromInt(8080),
 					},
 					InitialDelaySeconds: 3,
 					PeriodSeconds:       30,
 				},
 				ReadinessProbe: &corev1.Probe{
-					ProbeHandler: corev1.ProbeHandler{
-						HTTPGet: &corev1.HTTPGetAction{
-							Path: "/healthz",
-							Port: intstr.FromInt(8080),
-						},
+					HTTPGet: &corev1.HTTPGetAction{
+						Path: "/healthz",
+						Port: intstr.FromInt(8080),
 					},
 					InitialDelaySeconds: 3,
 					PeriodSeconds:       30,
@@ -2220,10 +2192,8 @@ func operationProcessors(n int32) argoCDOpt {
 
 func Test_UpdateNodePlacement(t *testing.T) {
 	deployment := &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "argocd-sample-server",
-			Namespace: testNamespace,
-		},
+		Name:      "argocd-sample-server",
+		Namespace: testNamespace,
 		Spec: appsv1.DeploymentSpec{
 			Template: corev1.PodTemplateSpec{
 				Spec: corev1.PodSpec{
@@ -2243,10 +2213,8 @@ func Test_UpdateNodePlacement(t *testing.T) {
 		},
 	}
 	deployment2 := &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "argocd-sample-server",
-			Namespace: testNamespace,
-		},
+		Name:      "argocd-sample-server",
+		Namespace: testNamespace,
 		Spec: appsv1.DeploymentSpec{
 			Template: corev1.PodTemplateSpec{
 				Spec: corev1.PodSpec{
@@ -2338,87 +2306,61 @@ func repoServerDefaultVolumes() []corev1.Volume {
 	volumes := []corev1.Volume{
 		{
 			Name: "ssh-known-hosts",
-			VolumeSource: corev1.VolumeSource{
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: common.ArgoCDKnownHostsConfigMapName,
-					},
-				},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name: common.ArgoCDKnownHostsConfigMapName,
 			},
 		},
 		{
 			Name: "tls-certs",
-			VolumeSource: corev1.VolumeSource{
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: common.ArgoCDTLSCertsConfigMapName,
-					},
-				},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name: common.ArgoCDTLSCertsConfigMapName,
 			},
 		},
 		{
 			Name: "gpg-keys",
-			VolumeSource: corev1.VolumeSource{
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: common.ArgoCDGPGKeysConfigMapName,
-					},
-				},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name: common.ArgoCDGPGKeysConfigMapName,
 			},
 		},
 		{
-			Name: "gpg-keyring",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "gpg-keyring",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 		{
 			Name: "argocd-repo-server-tls",
-			VolumeSource: corev1.VolumeSource{
-				Secret: &corev1.SecretVolumeSource{
-					SecretName: common.ArgoCDRepoServerTLSSecretName,
-					Optional:   new(true),
-				},
+			Secret: &corev1.SecretVolumeSource{
+				SecretName: common.ArgoCDRepoServerTLSSecretName,
+				Optional:   new(true),
 			},
 		},
 		{
 			Name: common.ArgoCDRedisServerTLSSecretName,
-			VolumeSource: corev1.VolumeSource{
-				Secret: &corev1.SecretVolumeSource{
-					SecretName: common.ArgoCDRedisServerTLSSecretName,
-					Optional:   new(true),
-				},
+			Secret: &corev1.SecretVolumeSource{
+				SecretName: common.ArgoCDRedisServerTLSSecretName,
+				Optional:   new(true),
 			},
 		},
 		{
-			Name: "var-files",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "var-files",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 		{
-			Name: "plugins",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "plugins",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 		{
 			Name: "redis-initial-pass",
-			VolumeSource: corev1.VolumeSource{
-				Secret: &corev1.SecretVolumeSource{
-					SecretName: "argocd-redis-initial-password",
-					Items: []corev1.KeyToPath{
-						{Key: "auth", Path: "auth"},
-						{Key: "auth_username", Path: "auth_username"},
-					},
+			Secret: &corev1.SecretVolumeSource{
+				SecretName: "argocd-redis-initial-password",
+				Items: []corev1.KeyToPath{
+					{Key: "auth", Path: "auth"},
+					{Key: "auth_username", Path: "auth_username"},
 				},
 			},
 		},
 		{
-			Name: "tmp",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "tmp",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 	}
 	return volumes
@@ -2444,80 +2386,58 @@ func serverDefaultVolumes() []corev1.Volume {
 	volumes := []corev1.Volume{
 		{
 			Name: "ssh-known-hosts",
-			VolumeSource: corev1.VolumeSource{
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: common.ArgoCDKnownHostsConfigMapName,
-					},
-				},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name: common.ArgoCDKnownHostsConfigMapName,
 			},
 		},
 		{
 			Name: "tls-certs",
-			VolumeSource: corev1.VolumeSource{
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: common.ArgoCDTLSCertsConfigMapName,
-					},
-				},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name: common.ArgoCDTLSCertsConfigMapName,
 			},
 		},
 		{
 			Name: "argocd-repo-server-tls",
-			VolumeSource: corev1.VolumeSource{
-				Secret: &corev1.SecretVolumeSource{
-					SecretName: common.ArgoCDRepoServerTLSSecretName,
-					Optional:   new(true),
-				},
+			Secret: &corev1.SecretVolumeSource{
+				SecretName: common.ArgoCDRepoServerTLSSecretName,
+				Optional:   new(true),
 			},
 		},
 		{
 			Name: common.ArgoCDRedisServerTLSSecretName,
-			VolumeSource: corev1.VolumeSource{
-				Secret: &corev1.SecretVolumeSource{
-					SecretName: common.ArgoCDRedisServerTLSSecretName,
-					Optional:   new(true),
-				},
+			Secret: &corev1.SecretVolumeSource{
+				SecretName: common.ArgoCDRedisServerTLSSecretName,
+				Optional:   new(true),
 			},
 		},
 		{
-			Name: "plugins-home",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "plugins-home",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 		{
 			Name: "argocd-cmd-params-cm",
-			VolumeSource: corev1.VolumeSource{
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: "argocd-cmd-params-cm",
-					},
-					Optional: new(true),
-					Items: []corev1.KeyToPath{
-						{
-							Key:  "server.profile.enabled",
-							Path: "profiler.enabled",
-						},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name:     "argocd-cmd-params-cm",
+				Optional: new(true),
+				Items: []corev1.KeyToPath{
+					{
+						Key:  "server.profile.enabled",
+						Path: "profiler.enabled",
 					},
 				},
 			},
 		},
 		{
-			Name: "tmp",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "tmp",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 		{
 			Name: argoutil.RedisAuthVolumeName,
-			VolumeSource: corev1.VolumeSource{
-				Secret: &corev1.SecretVolumeSource{
-					SecretName: "argocd-redis-initial-password",
-					Items: []corev1.KeyToPath{
-						{Key: "auth", Path: "auth"},
-						{Key: "auth_username", Path: "auth_username"},
-					},
+			Secret: &corev1.SecretVolumeSource{
+				SecretName: "argocd-redis-initial-password",
+				Items: []corev1.KeyToPath{
+					{Key: "auth", Path: "auth"},
+					{Key: "auth_username", Path: "auth_username"},
 				},
 			},
 		},
@@ -2598,11 +2518,9 @@ func TestReconcileArgoCD_reconcile_RepoServerChanges(t *testing.T) {
 			r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
 			sa := &corev1.ServiceAccount{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      test.serviceAccount,
-					Namespace: a.Namespace,
-					Labels:    argoutil.LabelsForCluster(a),
-				},
+				Name:      test.serviceAccount,
+				Namespace: a.Namespace,
+				Labels:    argoutil.LabelsForCluster(a),
 			}
 			err := r.Create(context.TODO(), sa)
 			assert.NoError(t, err)
@@ -3687,7 +3605,7 @@ func TestArgoCDServerAndRepoServerDeploymentArgs(t *testing.T) {
 func TestReconcileServer_PromoterUIExtension(t *testing.T) {
 	a := makeTestArgoCD(func(a *argoproj.ArgoCD) {
 		a.Spec.Promoter = &argoproj.PromoterSpec{}
-		a.Spec.Promoter.Enabled = ptr.To(true)
+		a.Spec.Promoter.Enabled = new(true)
 		a.Spec.Promoter.ArgoCDUIExtensionEnabled = true
 	})
 

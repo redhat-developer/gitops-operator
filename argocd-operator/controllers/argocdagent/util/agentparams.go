@@ -94,12 +94,10 @@ func ReconcileAgentParamsConfigMap(c client.Client, log logr.Logger, cr *argopro
 
 	if !exists {
 		cm := &corev1.ConfigMap{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      name,
-				Namespace: cr.Namespace,
-				Labels:    opts.Labels,
-			},
-			Data: opts.Desired,
+			Name:      name,
+			Namespace: cr.Namespace,
+			Labels:    opts.Labels,
+			Data:      opts.Desired,
 		}
 		if err := controllerutil.SetControllerReference(cr, cm, scheme); err != nil {
 			return fmt.Errorf("failed to set ArgoCD CR %s as owner for configmap %s: %w", cr.Name, name, err)
@@ -190,9 +188,7 @@ func AgentPProfEnabledParam(enabled *bool) string {
 func AgentParamsEnvVarSource(key string) *corev1.EnvVarSource {
 	return &corev1.EnvVarSource{
 		ConfigMapKeyRef: &corev1.ConfigMapKeySelector{
-			LocalObjectReference: corev1.LocalObjectReference{
-				Name: common.ArgoCDAgentParamsConfigMapName,
-			},
+			Name:     common.ArgoCDAgentParamsConfigMapName,
 			Key:      key,
 			Optional: new(true),
 		},
