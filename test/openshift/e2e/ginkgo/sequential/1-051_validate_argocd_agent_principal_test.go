@@ -87,10 +87,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			// Define ArgoCD CR with principal enabled
 			argoCD = &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argoCDName,
-					Namespace: ns.Name,
-				},
+				Name:      argoCDName,
+				Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Controller: argov1beta1api.ArgoCDApplicationControllerSpec{
 						Enabled: new(false),
@@ -126,36 +124,26 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			// Define required resources for principal pod
 			serviceAccount = &corev1.ServiceAccount{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argoCDAgentPrincipalName,
-					Namespace: ns.Name,
-				},
+				Name:      argoCDAgentPrincipalName,
+				Namespace: ns.Name,
 			}
 
 			role = &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argoCDAgentPrincipalName,
-					Namespace: ns.Name,
-				},
+				Name:      argoCDAgentPrincipalName,
+				Namespace: ns.Name,
 			}
 
 			roleBinding = &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argoCDAgentPrincipalName,
-					Namespace: ns.Name,
-				},
+				Name:      argoCDAgentPrincipalName,
+				Namespace: ns.Name,
 			}
 
 			clusterRole = &rbacv1.ClusterRole{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: fmt.Sprintf("%s-%s-agent-principal", argoCDName, ns.Name),
-				},
+				Name: fmt.Sprintf("%s-%s-agent-principal", argoCDName, ns.Name),
 			}
 
 			clusterRoleBinding = &rbacv1.ClusterRoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: fmt.Sprintf("%s-%s-agent-principal", argoCDName, ns.Name),
-				},
+				Name: fmt.Sprintf("%s-%s-agent-principal", argoCDName, ns.Name),
 			}
 
 			// List required secrets for principal pod
@@ -181,24 +169,18 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			deploymentNames = []string{fmt.Sprintf("%s-redis", argoCDName), fmt.Sprintf("%s-repo-server", argoCDName), fmt.Sprintf("%s-server", argoCDName)}
 
 			principalDeployment = &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argoCDAgentPrincipalName,
-					Namespace: ns.Name,
-				},
+				Name:      argoCDAgentPrincipalName,
+				Namespace: ns.Name,
 			}
 
 			principalRoute = &routev1.Route{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      fmt.Sprintf("%s-agent-principal", argoCDName),
-					Namespace: ns.Name,
-				},
+				Name:      fmt.Sprintf("%s-agent-principal", argoCDName),
+				Namespace: ns.Name,
 			}
 
 			principalNetworkPolicy = &networkingv1.NetworkPolicy{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      fmt.Sprintf("%s-agent-principal-network-policy", argoCDName),
-					Namespace: ns.Name,
-				},
+				Name:      fmt.Sprintf("%s-agent-principal-network-policy", argoCDName),
+				Namespace: ns.Name,
 			}
 
 			// List environment variables with expected values for the principal deployment
@@ -659,10 +641,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				fmt.Sprintf(principalHealthzServiceFmt, argoCDName),
 			} {
 				service := &corev1.Service{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      serviceName,
-						Namespace: ns.Name,
-					},
+					Name:      serviceName,
+					Namespace: ns.Name,
 				}
 				Eventually(service, "30s", "2s").Should(k8sFixture.ExistByName(), "Service '%s' should exist in namespace '%s'", serviceName, ns.Name)
 			}
@@ -697,10 +677,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("Verify principal service has ClusterIP type")
 
 			principalService := &corev1.Service{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argoCDAgentPrincipalName,
-					Namespace: ns.Name,
-				},
+				Name:      argoCDAgentPrincipalName,
+				Namespace: ns.Name,
 			}
 			Eventually(principalService).Should(k8sFixture.ExistByName())
 			Expect(principalService.Spec.Type).To(Equal(corev1.ServiceTypeClusterIP))
@@ -725,10 +703,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("Verify principal service has LoadBalancer type")
 
 			principalService := &corev1.Service{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argoCDAgentPrincipalName,
-					Namespace: ns.Name,
-				},
+				Name:      argoCDAgentPrincipalName,
+				Namespace: ns.Name,
 			}
 			Eventually(principalService).Should(k8sFixture.ExistByName())
 			Eventually(principalService.Spec.Type).Should(Equal(corev1.ServiceTypeLoadBalancer))
@@ -752,10 +728,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("Verify principal service has updated annotations")
 
 			principalService = &corev1.Service{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argoCDAgentPrincipalName,
-					Namespace: ns.Name,
-				},
+				Name:      argoCDAgentPrincipalName,
+				Namespace: ns.Name,
 			}
 			Eventually(principalService).Should(k8sFixture.ExistByName())
 			Eventually(func() map[string]string {
@@ -778,10 +752,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("Verify principal service annotation is removed")
 
 			principalService = &corev1.Service{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argoCDAgentPrincipalName,
-					Namespace: ns.Name,
-				},
+				Name:      argoCDAgentPrincipalName,
+				Namespace: ns.Name,
 			}
 
 			Eventually(principalService).Should(k8sFixture.ExistByName())
@@ -807,10 +779,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("Verify principal service has ClusterIP type initially")
 
 			principalService := &corev1.Service{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argoCDAgentPrincipalName,
-					Namespace: ns.Name,
-				},
+				Name:      argoCDAgentPrincipalName,
+				Namespace: ns.Name,
 			}
 			Eventually(principalService).Should(k8sFixture.ExistByName())
 			Expect(principalService.Spec.Type).To(Equal(corev1.ServiceTypeClusterIP))
@@ -863,10 +833,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Eventually(principalDeployment, "30s", "2s").Should(k8sFixture.ExistByName())
 			for _, serviceName := range serviceNames {
 				service := &corev1.Service{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      serviceName,
-						Namespace: nsScoped.Name,
-					},
+					Name:      serviceName,
+					Namespace: nsScoped.Name,
 				}
 				Eventually(service, "30s", "2s").Should(k8sFixture.ExistByName(),
 					"Service '%s' should exist in namespace '%s'", serviceName, nsScoped.Name)
@@ -909,21 +877,17 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("Pre-create ClusterRole and ClusterRoleBinding before ArgoCD instance")
 
 			preExistingClusterRole := &rbacv1.ClusterRole{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: clusterRole.Name,
-					Labels: map[string]string{
-						"app.kubernetes.io/name": "test",
-					},
+				Name: clusterRole.Name,
+				Labels: map[string]string{
+					"app.kubernetes.io/name": "test",
 				},
 			}
 			Expect(k8sClient.Create(ctx, preExistingClusterRole)).To(Succeed())
 
 			preExistingClusterRoleBinding := &rbacv1.ClusterRoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: clusterRoleBinding.Name,
-					Labels: map[string]string{
-						"app.kubernetes.io/name": "test",
-					},
+				Name: clusterRoleBinding.Name,
+				Labels: map[string]string{
+					"app.kubernetes.io/name": "test",
 				},
 				Subjects: []rbacv1.Subject{
 					{
@@ -1044,10 +1008,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("Verify principal ServiceMonitor is created")
 
 			principalServiceMonitor := &monitoringv1.ServiceMonitor{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      fmt.Sprintf("%s-agent-principal-metrics", argoCDName),
-					Namespace: ns.Name,
-				},
+				Name:      fmt.Sprintf("%s-agent-principal-metrics", argoCDName),
+				Namespace: ns.Name,
 			}
 			Eventually(principalServiceMonitor, "2m", "2s").Should(k8sFixture.ExistByName())
 

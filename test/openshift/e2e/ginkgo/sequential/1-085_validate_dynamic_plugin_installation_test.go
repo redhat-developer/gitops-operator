@@ -15,7 +15,6 @@ import (
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -97,21 +96,21 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying the plugin's Deployment, ConfigMap, Secret, Service, and other resources have expected values")
 
-			depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "gitops-plugin", Namespace: "openshift-gitops-operator"}}
+			depl := &appsv1.Deployment{Name: "gitops-plugin", Namespace: "openshift-gitops-operator"}
 			Eventually(depl, "3m", "5s").Should(k8sFixture.ExistByName())
 			Eventually(depl, "60s", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
 
-			configMap := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "httpd-cfg", Namespace: "openshift-gitops-operator"}}
+			configMap := &corev1.ConfigMap{Name: "httpd-cfg", Namespace: "openshift-gitops-operator"}
 			Eventually(configMap).Should(k8sFixture.ExistByName())
 
 			Expect(configMap).To(
 				And(k8sFixture.HaveLabelWithValue("app", "gitops-plugin"),
 					k8sFixture.HaveLabelWithValue("app.kubernetes.io/part-of", "gitops-plugin")))
 
-			secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "console-serving-cert", Namespace: "openshift-gitops-operator"}}
+			secret := &corev1.Secret{Name: "console-serving-cert", Namespace: "openshift-gitops-operator"}
 			Eventually(secret).Should(k8sFixture.ExistByName())
 
-			service := &corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: "gitops-plugin", Namespace: "openshift-gitops-operator"}}
+			service := &corev1.Service{Name: "gitops-plugin", Namespace: "openshift-gitops-operator"}
 			Eventually(service).Should(k8sFixture.ExistByName())
 
 			match := false

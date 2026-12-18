@@ -36,7 +36,6 @@ import (
 	"golang.org/x/mod/semver"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -78,9 +77,7 @@ func GetClusterVersion(client client.Client) (string, error) {
 // NewClusterVersion returns a cluster version object
 func NewClusterVersion(version string) *configv1.ClusterVersion {
 	return &configv1.ClusterVersion{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: clusterVersionName,
-		},
+		Name: clusterVersionName,
 		Spec: configv1.ClusterVersionSpec{
 			Channel: "stable",
 		},

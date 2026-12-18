@@ -21,7 +21,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -105,12 +104,10 @@ func TestReconcileAgentMetricsService_ServiceExists_AgentDisabled(t *testing.T) 
 	expectedSvc := buildService(generateAgentResourceName(cr.Name, testAgentCompName)+"-metrics", testAgentCompName, cr)
 	expectedSvc.Spec = buildAgentMetricsServiceSpec(testAgentCompName, cr)
 	existingSvc := &corev1.Service{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testAgentCompName+"-metrics"),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
-		},
-		Spec: expectedSvc.Spec,
+		Name:      generateAgentResourceName(cr.Name, testAgentCompName+"-metrics"),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
+		Spec:      expectedSvc.Spec,
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -138,12 +135,10 @@ func TestReconcileAgentMetricsService_ServiceExists_AgentEnabled_SameSpec(t *tes
 	expectedSvc := buildService(generateAgentResourceName(cr.Name, testAgentCompName)+"-metrics", testAgentCompName, cr)
 	expectedSvc.Spec = buildAgentMetricsServiceSpec(testAgentCompName, cr)
 	existingSvc := &corev1.Service{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testAgentCompName+"-metrics"),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
-		},
-		Spec: expectedSvc.Spec,
+		Name:      generateAgentResourceName(cr.Name, testAgentCompName+"-metrics"),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
+		Spec:      expectedSvc.Spec,
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -188,12 +183,10 @@ func TestReconcileAgentMetricsService_ServiceExists_AgentEnabled_DifferentSpec(t
 	}
 
 	existingSvc := &corev1.Service{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testAgentCompName+"-metrics"),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
-		},
-		Spec: differentSpec,
+		Name:      generateAgentResourceName(cr.Name, testAgentCompName+"-metrics"),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
+		Spec:      differentSpec,
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -228,12 +221,10 @@ func TestReconcileAgentMetricsService_ServiceExists_AgentNotSet(t *testing.T) {
 	expectedSvc := buildService(generateAgentResourceName(cr.Name, testAgentCompName)+"-metrics", testAgentCompName, cr)
 	expectedSvc.Spec = buildAgentMetricsServiceSpec(testAgentCompName, cr)
 	existingSvc := &corev1.Service{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testAgentCompName+"-metrics"),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
-		},
-		Spec: expectedSvc.Spec,
+		Name:      generateAgentResourceName(cr.Name, testAgentCompName+"-metrics"),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
+		Spec:      expectedSvc.Spec,
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -352,12 +343,10 @@ func TestReconcileAgentHealthzService_ServiceExists_AgentDisabled(t *testing.T) 
 	expectedSvc := buildService(generateAgentResourceName(cr.Name, testAgentCompName)+"-healthz", testAgentCompName, cr)
 	expectedSvc.Spec = buildAgentHealthzServiceSpec(testAgentCompName, cr)
 	existingSvc := &corev1.Service{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testAgentCompName+"-healthz"),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
-		},
-		Spec: expectedSvc.Spec,
+		Name:      generateAgentResourceName(cr.Name, testAgentCompName+"-healthz"),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
+		Spec:      expectedSvc.Spec,
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -385,12 +374,10 @@ func TestReconcileAgentHealthzService_ServiceExists_AgentEnabled_SameSpec(t *tes
 	expectedSvc := buildService(generateAgentResourceName(cr.Name, testAgentCompName)+"-healthz", testAgentCompName, cr)
 	expectedSvc.Spec = buildAgentHealthzServiceSpec(testAgentCompName, cr)
 	existingSvc := &corev1.Service{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testAgentCompName+"-healthz"),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
-		},
-		Spec: expectedSvc.Spec,
+		Name:      generateAgentResourceName(cr.Name, testAgentCompName+"-healthz"),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
+		Spec:      expectedSvc.Spec,
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -435,12 +422,10 @@ func TestReconcileAgentHealthzService_ServiceExists_AgentEnabled_DifferentSpec(t
 	}
 
 	existingSvc := &corev1.Service{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testAgentCompName+"-healthz"),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
-		},
-		Spec: differentSpec,
+		Name:      generateAgentResourceName(cr.Name, testAgentCompName+"-healthz"),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
+		Spec:      differentSpec,
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -475,12 +460,10 @@ func TestReconcileAgentHealthzService_ServiceExists_AgentNotSet(t *testing.T) {
 	expectedSvc := buildService(generateAgentResourceName(cr.Name, testAgentCompName)+"-healthz", testAgentCompName, cr)
 	expectedSvc.Spec = buildAgentHealthzServiceSpec(testAgentCompName, cr)
 	existingSvc := &corev1.Service{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testAgentCompName+"-healthz"),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
-		},
-		Spec: expectedSvc.Spec,
+		Name:      generateAgentResourceName(cr.Name, testAgentCompName+"-healthz"),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
+		Spec:      expectedSvc.Spec,
 	}
 
 	resObjs := []client.Object{cr, existingSvc}

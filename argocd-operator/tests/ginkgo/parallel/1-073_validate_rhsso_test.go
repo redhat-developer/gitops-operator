@@ -69,8 +69,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating simple namespace-scoped Argo CD instance where keycloak is enabled with a fake root cert")
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-keycloak", Namespace: ns.Name,
-					Labels: map[string]string{"example": "keycloak"}},
+				Name: "example-argocd-keycloak", Namespace: ns.Name,
+				Labels: map[string]string{"example": "keycloak"},
 				Spec: argov1beta1api.ArgoCDSpec{
 					SSO: &argov1beta1api.ArgoCDSSOSpec{
 						Provider: argov1beta1api.SSOProviderTypeKeycloak,
@@ -93,7 +93,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("verifying DeploymentConfig created by operator has expected values")
 
 			dc := &openshiftappsv1.DeploymentConfig{
-				ObjectMeta: metav1.ObjectMeta{Name: "keycloak", Namespace: ns.Name},
+				Name: "keycloak", Namespace: ns.Name,
 			}
 			Eventually(dc).Should(k8sFixture.ExistByName())
 
@@ -146,28 +146,23 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			Expect(dc.Spec.Template.Spec.Volumes).Should(Equal([]corev1.Volume{
 				{
-					Name: "sso-x509-https-volume", VolumeSource: corev1.VolumeSource{
-						Secret: &corev1.SecretVolumeSource{
-							DefaultMode: new(int32(420)),
-							SecretName:  "sso-x509-https-secret",
-						},
+					Name: "sso-x509-https-volume",
+					Secret: &corev1.SecretVolumeSource{
+						DefaultMode: new(int32(420)),
+						SecretName:  "sso-x509-https-secret",
 					},
 				},
 				{
-					Name: "service-ca", VolumeSource: corev1.VolumeSource{
-						ConfigMap: &corev1.ConfigMapVolumeSource{
-							DefaultMode: new(int32(420)),
-							LocalObjectReference: corev1.LocalObjectReference{
-								Name: "keycloak-service-ca",
-							},
-						},
+					Name: "service-ca",
+					ConfigMap: &corev1.ConfigMapVolumeSource{
+						DefaultMode: new(int32(420)),
+						Name:        "keycloak-service-ca",
 					},
 				},
 				{
-					Name: "sso-probe-netrc-volume", VolumeSource: corev1.VolumeSource{
-						EmptyDir: &corev1.EmptyDirVolumeSource{
-							Medium: corev1.StorageMediumMemory,
-						},
+					Name: "sso-probe-netrc-volume",
+					EmptyDir: &corev1.EmptyDirVolumeSource{
+						Medium: corev1.StorageMediumMemory,
 					},
 				},
 			}))
@@ -177,10 +172,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying Service, Route, and Secret exist and/or contain the expected values")
 
-			keycloakService := &corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: "keycloak", Namespace: ns.Name}}
+			keycloakService := &corev1.Service{Name: "keycloak", Namespace: ns.Name}
 			Eventually(keycloakService).Should(k8sFixture.ExistByName())
 
-			keycloakRoute := &routev1.Route{ObjectMeta: metav1.ObjectMeta{Name: "keycloak", Namespace: ns.Name}}
+			keycloakRoute := &routev1.Route{Name: "keycloak", Namespace: ns.Name}
 			Eventually(keycloakRoute).Should(k8sFixture.ExistByName())
 			Expect(keycloakRoute.Spec.TLS.Termination).Should(Equal(routev1.TLSTerminationReencrypt))
 			Expect(keycloakRoute.Spec.To).Should(Equal(routev1.RouteTargetReference{
@@ -190,12 +185,12 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			}))
 			Expect(keycloakRoute.Spec.WildcardPolicy).Should(Equal(routev1.WildcardPolicyNone))
 
-			keycloakSecret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "keycloak-secret", Namespace: ns.Name}}
+			keycloakSecret := &corev1.Secret{Name: "keycloak-secret", Namespace: ns.Name}
 			Eventually(keycloakSecret).Should(k8sFixture.ExistByName())
 			Expect(keycloakSecret.Type).Should(Equal(corev1.SecretTypeOpaque))
 
 			By("wait for argocd-cm ConfigMap to be configured for keycloak")
-			argocdCM := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "argocd-cm", Namespace: ns.Name}}
+			argocdCM := &corev1.ConfigMap{Name: "argocd-cm", Namespace: ns.Name}
 			Expect(argocdCM).Should(k8sFixture.ExistByName())
 
 			Eventually(argocdCM, "4m", "5s").Should(configmapFixture.HaveNonEmptyDataKey("oidc.config"))

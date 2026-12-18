@@ -33,7 +33,6 @@ import (
 	osFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/os"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/wait"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -114,7 +113,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			redis_pod, err := getPodName("openshift-gitops-redis")
 			Expect(err).ToNot(HaveOccurred())
 
-			serverRoute := &routev1.Route{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-server", Namespace: "openshift-gitops"}}
+			serverRoute := &routev1.Route{Name: "openshift-gitops-server", Namespace: "openshift-gitops"}
 			Eventually(serverRoute).Should(k8sFixture.ExistByName())
 
 			By("extracting the kustomize version from container")

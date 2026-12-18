@@ -31,7 +31,6 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -58,10 +57,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argocd := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocd",
+				Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{
@@ -94,18 +91,14 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying that all expect notification controller k8s resources exist")
 			notifMetricsService := &corev1.Service{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-notifications-controller-metrics",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocd-notifications-controller-metrics",
+				Namespace: ns.Name,
 			}
 			Eventually(notifMetricsService).Should(k8sFixture.ExistByName())
 
 			notifDepl := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-notifications-controller",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocd-notifications-controller",
+				Namespace: ns.Name,
 			}
 			Eventually(notifDepl).Should(k8sFixture.ExistByName())
 
@@ -113,42 +106,32 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(notifDepl).Should(deploymentFixture.HaveConditionTypeStatus(appsv1.DeploymentProgressing, corev1.ConditionTrue))
 
 			notifSecret := &corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-notifications-secret",
-					Namespace: ns.Name,
-				},
+				Name:      "argocd-notifications-secret",
+				Namespace: ns.Name,
 			}
 			Eventually(notifSecret).Should(k8sFixture.ExistByName())
 
 			notifCM := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-notifications-cm",
-					Namespace: ns.Name,
-				},
+				Name:      "argocd-notifications-cm",
+				Namespace: ns.Name,
 			}
 			Eventually(notifCM).Should(k8sFixture.ExistByName())
 
 			notifSA := &corev1.ServiceAccount{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-argocd-notifications-controller",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocd-argocd-notifications-controller",
+				Namespace: ns.Name,
 			}
 			Eventually(notifSA).Should(k8sFixture.ExistByName())
 
 			notifRole := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-argocd-notifications-controller",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocd-argocd-notifications-controller",
+				Namespace: ns.Name,
 			}
 			Eventually(notifRole).Should(k8sFixture.ExistByName())
 
 			notifRoleBinding := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-argocd-notifications-controller",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocd-argocd-notifications-controller",
+				Namespace: ns.Name,
 			}
 			Eventually(notifRoleBinding).Should(k8sFixture.ExistByName())
 
@@ -183,10 +166,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argocd := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocd",
+				Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Notifications: argov1beta1api.ArgoCDNotifications{
 						Enabled:          true,
@@ -202,10 +183,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying that sourceNamespace cmd args don't exist")
 			depl := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-notifications-controller",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocd-notifications-controller",
+				Namespace: ns.Name,
 			}
 			Eventually(depl).Should(k8sFixture.ExistByName())
 			Eventually(func() bool {
@@ -223,28 +202,20 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying sourceNamespace rbac resources are not created")
 			clusterRole := &rbacv1.ClusterRole{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-1-055-src-ns-test-argocd-notifications-controller",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocd-1-055-src-ns-test-argocd-notifications-controller",
+				Namespace: ns.Name,
 			}
 			clusterRoleBinding := &rbacv1.ClusterRoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-1-055-src-ns-test-argocd-notifications-controller",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocd-1-055-src-ns-test-argocd-notifications-controller",
+				Namespace: ns.Name,
 			}
 			role := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-1-055-src-ns-test-notifications",
-					Namespace: fooNs.Name,
-				},
+				Name:      "example-argocd-1-055-src-ns-test-notifications",
+				Namespace: fooNs.Name,
 			}
 			roleBinding := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-1-055-src-ns-test-notifications",
-					Namespace: fooNs.Name,
-				},
+				Name:      "example-argocd-1-055-src-ns-test-notifications",
+				Namespace: fooNs.Name,
 			}
 
 			Eventually(role).Should(k8sFixture.NotExistByName())

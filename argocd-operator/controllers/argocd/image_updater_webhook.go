@@ -175,9 +175,9 @@ func imageUpdaterWebhookEnv(cr *argoproj.ArgoCD, env []corev1.EnvVar) []corev1.E
 				Name: reg.envName,
 				ValueFrom: &corev1.EnvVarSource{
 					SecretKeyRef: &corev1.SecretKeySelector{
-						LocalObjectReference: corev1.LocalObjectReference{Name: ref.Name},
-						Key:                  ref.Key,
-						Optional:             new(true),
+						Name:     ref.Name,
+						Key:      ref.Key,
+						Optional: new(true),
 					},
 				},
 			})
@@ -190,9 +190,9 @@ func imageUpdaterWebhookEnv(cr *argoproj.ArgoCD, env []corev1.EnvVar) []corev1.E
 			Name: reg.envName,
 			ValueFrom: &corev1.EnvVarSource{
 				SecretKeyRef: &corev1.SecretKeySelector{
-					LocalObjectReference: corev1.LocalObjectReference{Name: ArgocdImageUpdaterSecret},
-					Key:                  reg.fallbackKey,
-					Optional:             new(true),
+					Name:     ArgocdImageUpdaterSecret,
+					Key:      reg.fallbackKey,
+					Optional: new(true),
 				},
 			},
 		})
@@ -245,11 +245,9 @@ func imageUpdaterWebhookIngressServedByOpenShiftRouter(cr *argoproj.ArgoCD) bool
 func imageUpdaterWebhookTLSVolume(cr *argoproj.ArgoCD) corev1.Volume {
 	return corev1.Volume{
 		Name: imageUpdaterWebhookTLSVolumeName,
-		VolumeSource: corev1.VolumeSource{
-			Secret: &corev1.SecretVolumeSource{
-				SecretName: imageUpdaterWebhookTLSSecretName(cr),
-				Optional:   new(true),
-			},
+		Secret: &corev1.SecretVolumeSource{
+			SecretName: imageUpdaterWebhookTLSSecretName(cr),
+			Optional:   new(true),
 		},
 	}
 }
@@ -630,18 +628,16 @@ func (r *ReconcileArgoCD) reconcileImageUpdaterWebhookIngress(cr *argoproj.ArgoC
 	ingress.Spec.Rules = []networkingv1.IngressRule{
 		{
 			Host: host,
-			IngressRuleValue: networkingv1.IngressRuleValue{
-				HTTP: &networkingv1.HTTPIngressRuleValue{
-					Paths: []networkingv1.HTTPIngressPath{
-						{
-							Path:     path,
-							PathType: &pathType,
-							Backend: networkingv1.IngressBackend{
-								Service: &networkingv1.IngressServiceBackend{
-									Name: imageUpdaterWebhookServiceName(cr),
-									Port: networkingv1.ServiceBackendPort{
-										Name: imageUpdaterWebhookPortName,
-									},
+			HTTP: &networkingv1.HTTPIngressRuleValue{
+				Paths: []networkingv1.HTTPIngressPath{
+					{
+						Path:     path,
+						PathType: &pathType,
+						Backend: networkingv1.IngressBackend{
+							Service: &networkingv1.IngressServiceBackend{
+								Name: imageUpdaterWebhookServiceName(cr),
+								Port: networkingv1.ServiceBackendPort{
+									Name: imageUpdaterWebhookPortName,
 								},
 							},
 						},

@@ -26,7 +26,6 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
@@ -90,10 +89,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating first Argo CD instance, with installationID 'instance-1', and annotation+label tracking")
 			argocd_1 := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-1",
-					Namespace: test_1_046_argocd_1_NS.Name,
-				},
+				Name:      "argocd-1",
+				Namespace: test_1_046_argocd_1_NS.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					InstallationID:         "instance-1",
 					ResourceTrackingMethod: "annotation+label",
@@ -103,10 +100,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating second Argo CD instance, with instance-2 ID, and annotation+label tracking")
 			argocd_2 := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-2",
-					Namespace: test_1_046_argocd_2_NS.Name,
-				},
+				Name:      "argocd-2",
+				Namespace: test_1_046_argocd_2_NS.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					InstallationID:         "instance-2",
 					ResourceTrackingMethod: "annotation+label",
@@ -115,10 +110,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, argocd_2)).Should(Succeed())
 			By("creating second Argo CD instance, with instance-3 ID, and annotation tracking (by default it is annotation")
 			argocd_3 := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-3",
-					Namespace: test_1_046_argocd_3_NS.Name,
-				},
+				Name:      "argocd-3",
+				Namespace: test_1_046_argocd_3_NS.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					InstallationID: "instance-3",
 				},
@@ -131,20 +124,16 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying argocd-cm for Argo CD instances contain the values defined in ArgoCD CR .spec field")
 			configMap_test_1_046_argocd_1 := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-cm",
-					Namespace: "test-1-046-argocd-1",
-				},
+				Name:      "argocd-cm",
+				Namespace: "test-1-046-argocd-1",
 			}
 			Eventually(configMap_test_1_046_argocd_1).Should(k8sFixture.ExistByName())
 			Expect(configMap_test_1_046_argocd_1).Should(configmapFixture.HaveStringDataKeyValue("installationID", "instance-1"))
 			Expect(configMap_test_1_046_argocd_1).Should(configmapFixture.HaveStringDataKeyValue("application.resourceTrackingMethod", "annotation+label"))
 
 			configMap_test_1_046_argocd_2 := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-cm",
-					Namespace: "test-1-046-argocd-2",
-				},
+				Name:      "argocd-cm",
+				Namespace: "test-1-046-argocd-2",
 			}
 
 			Eventually(configMap_test_1_046_argocd_2).Should(k8sFixture.ExistByName())
@@ -152,10 +141,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(configMap_test_1_046_argocd_2).Should(configmapFixture.HaveStringDataKeyValue("application.resourceTrackingMethod", "annotation+label"))
 
 			configMap_test_1_046_argocd_3 := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-cm",
-					Namespace: "test-1-046-argocd-3",
-				},
+				Name:      "argocd-cm",
+				Namespace: "test-1-046-argocd-3",
 			}
 
 			Eventually(configMap_test_1_046_argocd_2).Should(k8sFixture.ExistByName())
@@ -187,35 +174,27 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying role is created in the correct source-ns-(1/3) namespaces, for instances")
 			role_appController_source_ns_1 := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-1-argocd-application-controller",
-					Namespace: "source-ns-1",
-				},
+				Name:      "argocd-1-argocd-application-controller",
+				Namespace: "source-ns-1",
 			}
 			Eventually(role_appController_source_ns_1).Should(k8sFixture.ExistByName())
 
 			role_appController_source_ns_2 := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-2-argocd-application-controller",
-					Namespace: "source-ns-2",
-				},
+				Name:      "argocd-2-argocd-application-controller",
+				Namespace: "source-ns-2",
 			}
 			Eventually(role_appController_source_ns_2).Should(k8sFixture.ExistByName())
 
 			role_appController_source_ns_3 := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-3-argocd-application-controller",
-					Namespace: "source-ns-3",
-				},
+				Name:      "argocd-3-argocd-application-controller",
+				Namespace: "source-ns-3",
 			}
 			Eventually(role_appController_source_ns_3).Should(k8sFixture.ExistByName())
 
 			By("by defining a simple Argo CD Application for both Argo CD instances, to deploy to source namespaces 1/2 respectively")
 			application_test_1_046_argocd_1 := &argocdv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-app",
-					Namespace: "test-1-046-argocd-1",
-				},
+				Name:      "test-app",
+				Namespace: "test-1-046-argocd-1",
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Project: "default",
 					Source: &argocdv1alpha1.ApplicationSource{
@@ -235,10 +214,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, application_test_1_046_argocd_1)).To(Succeed())
 
 			application_test_1_046_argocd_2 := &argocdv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-app",
-					Namespace: "test-1-046-argocd-2",
-				},
+				Name:      "test-app",
+				Namespace: "test-1-046-argocd-2",
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Project: "default",
 					Source: &argocdv1alpha1.ApplicationSource{
@@ -257,10 +234,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			}
 			Expect(k8sClient.Create(ctx, application_test_1_046_argocd_2)).To(Succeed())
 			application_test_1_046_argocd_3 := &argocdv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-app",
-					Namespace: "test-1-046-argocd-3",
-				},
+				Name:      "test-app",
+				Namespace: "test-1-046-argocd-3",
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Project: "default",
 					Source: &argocdv1alpha1.ApplicationSource{
@@ -291,10 +266,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(application_test_1_046_argocd_3, "4m", "5s").Should(applicationFixture.HaveSyncStatusCode(argocdv1alpha1.SyncStatusCodeSynced))
 
 			deployment_source_ns_1 := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "nginx-deployment",
-					Namespace: "source-ns-1",
-				},
+				Name:      "nginx-deployment",
+				Namespace: "source-ns-1",
 			}
 			Eventually(deployment_source_ns_1).Should(k8sFixture.ExistByName())
 			Eventually(deployment_source_ns_1).Should(k8sFixture.HaveAnnotationWithValue("argocd.argoproj.io/installation-id", "instance-1"))
@@ -303,10 +276,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(deployment_source_ns_1).Should(k8sFixture.HaveLabelWithValue("app.kubernetes.io/instance", "test-app"))
 
 			deployment_source_ns_2 := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "nginx-deployment",
-					Namespace: "source-ns-2",
-				},
+				Name:      "nginx-deployment",
+				Namespace: "source-ns-2",
 			}
 			Eventually(deployment_source_ns_2).Should(k8sFixture.ExistByName())
 			Eventually(deployment_source_ns_2).Should(k8sFixture.HaveAnnotationWithValue("argocd.argoproj.io/installation-id", "instance-2"))
@@ -315,10 +286,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(deployment_source_ns_2).Should(k8sFixture.HaveLabelWithValue("app.kubernetes.io/instance", "test-app"))
 
 			deployment_source_ns_3 := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "nginx-deployment",
-					Namespace: "source-ns-3",
-				},
+				Name:      "nginx-deployment",
+				Namespace: "source-ns-3",
 			}
 			Eventually(deployment_source_ns_3).Should(k8sFixture.ExistByName())
 			Eventually(deployment_source_ns_3).Should(k8sFixture.HaveAnnotationWithValue("argocd.argoproj.io/installation-id", "instance-3"))

@@ -27,7 +27,6 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -63,11 +62,11 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			// The first part of this test is exactly the same as 1-019, so I have only ported the second part.
 
 			argoCDRandomNS := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: randomNS.Name},
+				Name: "argocd", Namespace: randomNS.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					ApplicationSet: &argov1beta1api.ArgoCDApplicationSet{
 						Volumes: []corev1.Volume{
-							{Name: "empty-dir-volume", VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}},
+							{Name: "empty-dir-volume", EmptyDir: &corev1.EmptyDirVolumeSource{}},
 						},
 						VolumeMounts: []corev1.VolumeMount{
 							{Name: "empty-dir-volume", MountPath: "/etc/test"},
@@ -81,7 +80,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCDRandomNS, "5m", "5s").Should(And(argocdFixture.BeAvailable(), argocdFixture.HaveApplicationSetControllerStatus("Running")))
 
 			By("verifying appset controller Deployment has the expected volume and volumemount values")
-			appsetControllerDepl := appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-applicationset-controller", Namespace: randomNS.Name}}
+			appsetControllerDepl := appsv1.Deployment{Name: "argocd-applicationset-controller", Namespace: randomNS.Name}
 
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(&appsetControllerDepl), &appsetControllerDepl)).To(Succeed())
 
@@ -96,43 +95,35 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			Expect(appsetControllerDepl.Spec.Template.Spec.Volumes).To(Equal([]corev1.Volume{
 				{
-					Name: "ssh-known-hosts", VolumeSource: corev1.VolumeSource{
-						ConfigMap: &corev1.ConfigMapVolumeSource{
-							DefaultMode:          new(int32(420)),
-							LocalObjectReference: corev1.LocalObjectReference{Name: "argocd-ssh-known-hosts-cm"}},
+					Name: "ssh-known-hosts",
+					ConfigMap: &corev1.ConfigMapVolumeSource{
+						DefaultMode: new(int32(420)),
+						Name:        "argocd-ssh-known-hosts-cm"},
+				},
+				{
+					Name: "tls-certs",
+					ConfigMap: &corev1.ConfigMapVolumeSource{
+						DefaultMode: new(int32(420)),
+						Name:        "argocd-tls-certs-cm"},
+				},
+				{
+					Name: "gpg-keys",
+					ConfigMap: &corev1.ConfigMapVolumeSource{
+						DefaultMode: new(int32(420)),
+						Name:        "argocd-gpg-keys-cm",
 					},
 				},
 				{
-					Name: "tls-certs", VolumeSource: corev1.VolumeSource{
-						ConfigMap: &corev1.ConfigMapVolumeSource{
-							DefaultMode:          new(int32(420)),
-							LocalObjectReference: corev1.LocalObjectReference{Name: "argocd-tls-certs-cm"}},
-					},
+					Name:     "gpg-keyring",
+					EmptyDir: &corev1.EmptyDirVolumeSource{},
 				},
 				{
-					Name: "gpg-keys", VolumeSource: corev1.VolumeSource{
-						ConfigMap: &corev1.ConfigMapVolumeSource{
-							DefaultMode: new(int32(420)),
-							LocalObjectReference: corev1.LocalObjectReference{
-								Name: "argocd-gpg-keys-cm",
-							},
-						},
-					},
+					Name:     "tmp",
+					EmptyDir: &corev1.EmptyDirVolumeSource{},
 				},
 				{
-					Name: "gpg-keyring", VolumeSource: corev1.VolumeSource{
-						EmptyDir: &corev1.EmptyDirVolumeSource{},
-					},
-				},
-				{
-					Name: "tmp", VolumeSource: corev1.VolumeSource{
-						EmptyDir: &corev1.EmptyDirVolumeSource{},
-					},
-				},
-				{
-					Name: "empty-dir-volume", VolumeSource: corev1.VolumeSource{
-						EmptyDir: &corev1.EmptyDirVolumeSource{},
-					},
+					Name:     "empty-dir-volume",
+					EmptyDir: &corev1.EmptyDirVolumeSource{},
 				},
 			}))
 
@@ -146,7 +137,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCDRandomNS := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: randomNS.Name},
+				Name: "argocd", Namespace: randomNS.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					SSO: &argov1beta1api.ArgoCDSSOSpec{
 						Provider: argov1beta1api.SSOProviderTypeDex,
@@ -161,7 +152,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
       orgs:
         - name: first-class`,
 							Volumes: []corev1.Volume{
-								{Name: "custom-dex-volume", VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}},
+								{Name: "custom-dex-volume", EmptyDir: &corev1.EmptyDirVolumeSource{}},
 							},
 							VolumeMounts: []corev1.VolumeMount{
 								{Name: "custom-dex-volume", MountPath: "/custom/dex"},
@@ -176,7 +167,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCDRandomNS, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("verifying dex server Deployment has the expected volume and volumemount values")
-			dexServerDepl := appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-dex-server", Namespace: randomNS.Name}}
+			dexServerDepl := appsv1.Deployment{Name: "argocd-dex-server", Namespace: randomNS.Name}
 
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(&dexServerDepl), &dexServerDepl)).To(Succeed())
 
@@ -190,22 +181,16 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			// Verify that the deployment has the expected volumes (including custom ones)
 			Expect(dexServerDepl.Spec.Template.Spec.Volumes).To(Equal([]corev1.Volume{
 				{
-					Name: "static-files",
-					VolumeSource: corev1.VolumeSource{
-						EmptyDir: &corev1.EmptyDirVolumeSource{},
-					},
+					Name:     "static-files",
+					EmptyDir: &corev1.EmptyDirVolumeSource{},
 				},
 				{
-					Name: "dexconfig",
-					VolumeSource: corev1.VolumeSource{
-						EmptyDir: &corev1.EmptyDirVolumeSource{},
-					},
+					Name:     "dexconfig",
+					EmptyDir: &corev1.EmptyDirVolumeSource{},
 				},
 				{
-					Name: "custom-dex-volume",
-					VolumeSource: corev1.VolumeSource{
-						EmptyDir: &corev1.EmptyDirVolumeSource{},
-					},
+					Name:     "custom-dex-volume",
+					EmptyDir: &corev1.EmptyDirVolumeSource{},
 				},
 			}))
 		})

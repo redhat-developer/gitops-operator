@@ -46,7 +46,7 @@ type gogsPushWebhookRepository struct {
 // NotifyArgoCDWebhook posts a push webhook to Argo CD for the current HEAD commit.
 func (r *Repo) NotifyArgoCDWebhook(argoCD *argov1beta1api.ArgoCD, commit Commit) error {
 	Expect(argoCD).NotTo(BeNil())
-	host := strings.Split(argoCD.Status.Host, ", ")[0]
+	host, _, _ := strings.Cut(argoCD.Status.Host, ", ")
 	Expect(host).NotTo(BeEmpty())
 
 	branch := commit.Branch

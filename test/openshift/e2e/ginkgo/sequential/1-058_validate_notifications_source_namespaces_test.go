@@ -24,7 +24,6 @@ import (
 	. "github.com/onsi/gomega"
 	appsv1 "k8s.io/api/apps/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	argov1alpha1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1alpha1"
 	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
@@ -73,10 +72,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating Argo CD instance with notifications enabled and sourceNamespaces configured")
 			argocd := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd",
-					Namespace: argocdNS.Name,
-				},
+				Name:      "example-argocd",
+				Namespace: argocdNS.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					SourceNamespaces: []string{sourceNS1.Name, sourceNS2.Name},
 					Notifications: argov1beta1api.ArgoCDNotifications{
@@ -95,38 +92,30 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying NotificationsConfiguration CR is created in source namespace 1")
 			notifCfg1 := &argov1alpha1api.NotificationsConfiguration{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "default-notifications-configuration",
-					Namespace: sourceNS1.Name,
-				},
+				Name:      "default-notifications-configuration",
+				Namespace: sourceNS1.Name,
 			}
 			Eventually(notifCfg1).Should(k8sFixture.ExistByName())
 
 			By("verifying NotificationsConfiguration CR is created in source namespace 2")
 			notifCfg2 := &argov1alpha1api.NotificationsConfiguration{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "default-notifications-configuration",
-					Namespace: sourceNS2.Name,
-				},
+				Name:      "default-notifications-configuration",
+				Namespace: sourceNS2.Name,
 			}
 			Eventually(notifCfg2).Should(k8sFixture.ExistByName())
 
 			By("verifying Role is created in source namespace 1")
 			roleName1 := "example-argocd-" + argocdNS.Name + "-notifications"
 			role1 := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      roleName1,
-					Namespace: sourceNS1.Name,
-				},
+				Name:      roleName1,
+				Namespace: sourceNS1.Name,
 			}
 			Eventually(role1).Should(k8sFixture.ExistByName())
 
 			By("verifying RoleBinding is created in source namespace 1")
 			roleBinding1 := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      roleName1,
-					Namespace: sourceNS1.Name,
-				},
+				Name:      roleName1,
+				Namespace: sourceNS1.Name,
 			}
 			Eventually(roleBinding1).Should(k8sFixture.ExistByName())
 
@@ -138,10 +127,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying notifications controller deployment has --application-namespaces and --self-service-notification-enabled flags")
 			notifDepl := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-notifications-controller",
-					Namespace: argocdNS.Name,
-				},
+				Name:      "example-argocd-notifications-controller",
+				Namespace: argocdNS.Name,
 			}
 			Eventually(func() bool {
 				err := k8sClient.Get(ctx, client.ObjectKeyFromObject(notifDepl), notifDepl)
@@ -161,17 +148,13 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying ClusterRole is created for notifications controller")
 			notifClusterRole := &rbacv1.ClusterRole{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "example-argocd-" + argocdNS.Name + "-argocd-notifications-controller",
-				},
+				Name: "example-argocd-" + argocdNS.Name + "-argocd-notifications-controller",
 			}
 			Eventually(notifClusterRole).Should(k8sFixture.ExistByName())
 
 			By("verifying ClusterRoleBinding is created for notifications controller")
 			notifClusterRoleBinding := &rbacv1.ClusterRoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "example-argocd-" + argocdNS.Name + "-argocd-notifications-controller",
-				},
+				Name: "example-argocd-" + argocdNS.Name + "-argocd-notifications-controller",
 			}
 			Eventually(notifClusterRoleBinding).Should(k8sFixture.ExistByName())
 
@@ -213,10 +196,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating Argo CD instance with notifications enabled but only sourceNS1 in both SourceNamespaces and Notifications.SourceNamespaces")
 			argocd := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd",
-					Namespace: argocdNS.Name,
-				},
+				Name:      "example-argocd",
+				Namespace: argocdNS.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					SourceNamespaces: []string{sourceNS1.Name},
 					Notifications: argov1beta1api.ArgoCDNotifications{
@@ -234,29 +215,23 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying NotificationsConfiguration CR is created in sourceNS1")
 			notifCfg1 := &argov1alpha1api.NotificationsConfiguration{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "default-notifications-configuration",
-					Namespace: sourceNS1.Name,
-				},
+				Name:      "default-notifications-configuration",
+				Namespace: sourceNS1.Name,
 			}
 			Eventually(notifCfg1).Should(k8sFixture.ExistByName())
 
 			By("verifying NotificationsConfiguration CR is NOT created in unmanagedNS")
 			notifCfgUnmanaged := &argov1alpha1api.NotificationsConfiguration{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "default-notifications-configuration",
-					Namespace: unmanagedNS.Name,
-				},
+				Name:      "default-notifications-configuration",
+				Namespace: unmanagedNS.Name,
 			}
 			Consistently(notifCfgUnmanaged).Should(k8sFixture.NotExistByName())
 
 			By("verifying Role is NOT created in unmanagedNS")
 			roleName := "example-argocd-" + argocdNS.Name + "-notifications"
 			roleUnmanaged := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      roleName,
-					Namespace: unmanagedNS.Name,
-				},
+				Name:      roleName,
+				Namespace: unmanagedNS.Name,
 			}
 			Consistently(roleUnmanaged).Should(k8sFixture.NotExistByName())
 
@@ -265,10 +240,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying notifications controller deployment command only includes sourceNS1")
 			notifDepl := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-notifications-controller",
-					Namespace: argocdNS.Name,
-				},
+				Name:      "example-argocd-notifications-controller",
+				Namespace: argocdNS.Name,
 			}
 			Eventually(func() bool {
 				err := k8sClient.Get(ctx, client.ObjectKeyFromObject(notifDepl), notifDepl)
@@ -302,10 +275,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating Argo CD instance with notifications enabled and both namespaces configured")
 			argocd := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd",
-					Namespace: argocdNS.Name,
-				},
+				Name:      "example-argocd",
+				Namespace: argocdNS.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					SourceNamespaces: []string{sourceNS1.Name, sourceNS2.Name},
 					Notifications: argov1beta1api.ArgoCDNotifications{
@@ -322,34 +293,26 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("verifying resources are created in both namespaces")
 			roleName := "example-argocd-" + argocdNS.Name + "-notifications"
 			notifCfg1 := &argov1alpha1api.NotificationsConfiguration{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "default-notifications-configuration",
-					Namespace: sourceNS1.Name,
-				},
+				Name:      "default-notifications-configuration",
+				Namespace: sourceNS1.Name,
 			}
 			Eventually(notifCfg1).Should(k8sFixture.ExistByName())
 
 			notifCfg2 := &argov1alpha1api.NotificationsConfiguration{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "default-notifications-configuration",
-					Namespace: sourceNS2.Name,
-				},
+				Name:      "default-notifications-configuration",
+				Namespace: sourceNS2.Name,
 			}
 			Eventually(notifCfg2).Should(k8sFixture.ExistByName())
 
 			role1 := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      roleName,
-					Namespace: sourceNS1.Name,
-				},
+				Name:      roleName,
+				Namespace: sourceNS1.Name,
 			}
 			Eventually(role1).Should(k8sFixture.ExistByName())
 
 			role2 := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      roleName,
-					Namespace: sourceNS2.Name,
-				},
+				Name:      roleName,
+				Namespace: sourceNS2.Name,
 			}
 			Eventually(role2).Should(k8sFixture.ExistByName())
 
@@ -366,10 +329,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Eventually(role1, "3m", "5s").Should(k8sFixture.NotExistByName())
 
 			roleBinding1 := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      roleName,
-					Namespace: sourceNS1.Name,
-				},
+				Name:      roleName,
+				Namespace: sourceNS1.Name,
 			}
 			Eventually(roleBinding1, "3m", "5s").Should(k8sFixture.NotExistByName())
 
@@ -381,10 +342,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Consistently(role2).Should(k8sFixture.ExistByName())
 
 			roleBinding2 := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      roleName,
-					Namespace: sourceNS2.Name,
-				},
+				Name:      roleName,
+				Namespace: sourceNS2.Name,
 			}
 			Consistently(roleBinding2).Should(k8sFixture.ExistByName())
 
@@ -405,10 +364,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating Argo CD instance with notifications disabled but sourceNamespaces configured")
 			argocd := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd",
-					Namespace: argocdNS.Name,
-				},
+				Name:      "example-argocd",
+				Namespace: argocdNS.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					SourceNamespaces: []string{sourceNS1.Name},
 					Notifications: argov1beta1api.ArgoCDNotifications{
@@ -424,36 +381,28 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying NotificationsConfiguration CR is NOT created in source namespace")
 			notifCfg := &argov1alpha1api.NotificationsConfiguration{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "default-notifications-configuration",
-					Namespace: sourceNS1.Name,
-				},
+				Name:      "default-notifications-configuration",
+				Namespace: sourceNS1.Name,
 			}
 			Consistently(notifCfg).Should(k8sFixture.NotExistByName())
 
 			By("verifying Role is NOT created in source namespace")
 			roleName := "example-argocd-" + argocdNS.Name + "-notifications"
 			role := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      roleName,
-					Namespace: sourceNS1.Name,
-				},
+				Name:      roleName,
+				Namespace: sourceNS1.Name,
 			}
 			Consistently(role).Should(k8sFixture.NotExistByName())
 
 			By("verifying ClusterRole is NOT created for notifications controller")
 			notifClusterRole := &rbacv1.ClusterRole{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "example-argocd-" + argocdNS.Name + "-argocd-notifications-controller",
-				},
+				Name: "example-argocd-" + argocdNS.Name + "-argocd-notifications-controller",
 			}
 			Consistently(notifClusterRole).Should(k8sFixture.NotExistByName())
 
 			By("verifying ClusterRoleBinding is NOT created for notifications controller")
 			notifClusterRoleBinding := &rbacv1.ClusterRoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "example-argocd-" + argocdNS.Name + "-argocd-notifications-controller",
-				},
+				Name: "example-argocd-" + argocdNS.Name + "-argocd-notifications-controller",
 			}
 			Consistently(notifClusterRoleBinding).Should(k8sFixture.NotExistByName())
 
@@ -477,10 +426,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating Argo CD instance with notifications enabled and only sourceNS1 configured")
 			argocd := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd",
-					Namespace: argocdNS.Name,
-				},
+				Name:      "example-argocd",
+				Namespace: argocdNS.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					SourceNamespaces: []string{sourceNS1.Name, sourceNS2.Name},
 					Notifications: argov1beta1api.ArgoCDNotifications{
@@ -496,10 +443,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying notifications controller deployment command includes only sourceNS1")
 			notifDepl := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-notifications-controller",
-					Namespace: argocdNS.Name,
-				},
+				Name:      "example-argocd-notifications-controller",
+				Namespace: argocdNS.Name,
 			}
 			Eventually(func() bool {
 				err := k8sClient.Get(ctx, client.ObjectKeyFromObject(notifDepl), notifDepl)
@@ -555,10 +500,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating Argo CD instance with notifications disabled")
 			argocd := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd",
-					Namespace: argocdNS.Name,
-				},
+				Name:      "example-argocd",
+				Namespace: argocdNS.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					SourceNamespaces: []string{sourceNS1.Name},
 					Notifications: argov1beta1api.ArgoCDNotifications{
@@ -574,10 +517,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying resources are NOT created")
 			notifCfg := &argov1alpha1api.NotificationsConfiguration{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "default-notifications-configuration",
-					Namespace: sourceNS1.Name,
-				},
+				Name:      "default-notifications-configuration",
+				Namespace: sourceNS1.Name,
 			}
 			Consistently(notifCfg).Should(k8sFixture.NotExistByName())
 
@@ -595,18 +536,14 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			roleName := "example-argocd-" + argocdNS.Name + "-notifications"
 			role := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      roleName,
-					Namespace: sourceNS1.Name,
-				},
+				Name:      roleName,
+				Namespace: sourceNS1.Name,
 			}
 			Eventually(role, "3m", "5s").Should(k8sFixture.ExistByName())
 
 			roleBinding := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      roleName,
-					Namespace: sourceNS1.Name,
-				},
+				Name:      roleName,
+				Namespace: sourceNS1.Name,
 			}
 			Eventually(roleBinding, "3m", "5s").Should(k8sFixture.ExistByName())
 
@@ -615,17 +552,13 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying ClusterRole is created for notifications controller")
 			notifClusterRole := &rbacv1.ClusterRole{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "example-argocd-" + argocdNS.Name + "-argocd-notifications-controller",
-				},
+				Name: "example-argocd-" + argocdNS.Name + "-argocd-notifications-controller",
 			}
 			Eventually(notifClusterRole, "3m", "5s").Should(k8sFixture.ExistByName())
 
 			By("verifying ClusterRoleBinding is created for notifications controller")
 			notifClusterRoleBinding := &rbacv1.ClusterRoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "example-argocd-" + argocdNS.Name + "-argocd-notifications-controller",
-				},
+				Name: "example-argocd-" + argocdNS.Name + "-argocd-notifications-controller",
 			}
 			Eventually(notifClusterRoleBinding, "3m", "5s").Should(k8sFixture.ExistByName())
 

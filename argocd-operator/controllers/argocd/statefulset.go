@@ -39,11 +39,9 @@ import (
 // newStatefulSet returns a new StatefulSet instance for the given ArgoCD instance.
 func newStatefulSet(cr *argoproj.ArgoCD) *appsv1.StatefulSet {
 	return &appsv1.StatefulSet{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      cr.Name,
-			Namespace: cr.Namespace,
-			Labels:    argoutil.LabelsForCluster(cr),
-		},
+		Name:      cr.Name,
+		Namespace: cr.Namespace,
+		Labels:    argoutil.LabelsForCluster(cr),
 	}
 }
 
@@ -100,7 +98,7 @@ func (r *ReconcileArgoCD) reconcileRedisStatefulSet(cr *argoproj.ArgoCD) error {
 
 	ss.Spec.PodManagementPolicy = appsv1.OrderedReadyPodManagement
 	if isIdled(cr) {
-		ss.Spec.Replicas = ptr.To(int32(0))
+		ss.Spec.Replicas = new(int32(0))
 	} else {
 		ss.Spec.Replicas = argoutil.GetRedisHAReplicas()
 	}
@@ -160,13 +158,11 @@ func (r *ReconcileArgoCD) reconcileRedisStatefulSet(cr *argoproj.ArgoCD) error {
 			Image:           argoutil.GetRedisHAContainerImage(cr),
 			ImagePullPolicy: argoutil.GetImagePullPolicy(cr.Spec.ImagePullPolicy),
 			LivenessProbe: &corev1.Probe{
-				ProbeHandler: corev1.ProbeHandler{
-					Exec: &corev1.ExecAction{
-						Command: []string{
-							"sh",
-							"-c",
-							"/health/redis_liveness.sh",
-						},
+				Exec: &corev1.ExecAction{
+					Command: []string{
+						"sh",
+						"-c",
+						"/health/redis_liveness.sh",
 					},
 				},
 				FailureThreshold:    int32(5),
@@ -181,13 +177,11 @@ func (r *ReconcileArgoCD) reconcileRedisStatefulSet(cr *argoproj.ArgoCD) error {
 				Name:          "redis",
 			}},
 			ReadinessProbe: &corev1.Probe{
-				ProbeHandler: corev1.ProbeHandler{
-					Exec: &corev1.ExecAction{
-						Command: []string{
-							"sh",
-							"-c",
-							"/health/redis_readiness.sh",
-						},
+				Exec: &corev1.ExecAction{
+					Command: []string{
+						"sh",
+						"-c",
+						"/health/redis_readiness.sh",
 					},
 				},
 				FailureThreshold:    int32(5),
@@ -225,13 +219,11 @@ func (r *ReconcileArgoCD) reconcileRedisStatefulSet(cr *argoproj.ArgoCD) error {
 			Image:           argoutil.GetRedisHAContainerImage(cr),
 			ImagePullPolicy: argoutil.GetImagePullPolicy(cr.Spec.ImagePullPolicy),
 			LivenessProbe: &corev1.Probe{
-				ProbeHandler: corev1.ProbeHandler{
-					Exec: &corev1.ExecAction{
-						Command: []string{
-							"sh",
-							"-c",
-							"/health/sentinel_liveness.sh",
-						},
+				Exec: &corev1.ExecAction{
+					Command: []string{
+						"sh",
+						"-c",
+						"/health/sentinel_liveness.sh",
 					},
 				},
 				FailureThreshold:    int32(5),
@@ -246,13 +238,11 @@ func (r *ReconcileArgoCD) reconcileRedisStatefulSet(cr *argoproj.ArgoCD) error {
 				Name:          "sentinel",
 			}},
 			ReadinessProbe: &corev1.Probe{
-				ProbeHandler: corev1.ProbeHandler{
-					Exec: &corev1.ExecAction{
-						Command: []string{
-							"sh",
-							"-c",
-							"/health/sentinel_liveness.sh",
-						},
+				Exec: &corev1.ExecAction{
+					Command: []string{
+						"sh",
+						"-c",
+						"/health/sentinel_liveness.sh",
 					},
 				},
 				FailureThreshold:    int32(5),
@@ -375,38 +365,26 @@ func (r *ReconcileArgoCD) reconcileRedisStatefulSet(cr *argoproj.ArgoCD) error {
 	ss.Spec.Template.Spec.Volumes = []corev1.Volume{
 		{
 			Name: "config",
-			VolumeSource: corev1.VolumeSource{
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: common.ArgoCDRedisHAConfigMapName,
-					},
-				},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name: common.ArgoCDRedisHAConfigMapName,
 			},
 		},
 		{
 			Name: "health",
-			VolumeSource: corev1.VolumeSource{
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					DefaultMode: &defaultMode,
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: common.ArgoCDRedisHAHealthConfigMapName,
-					},
-				},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				DefaultMode: &defaultMode,
+				Name:        common.ArgoCDRedisHAHealthConfigMapName,
 			},
 		},
 		{
-			Name: "data",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "data",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 		{
 			Name: common.ArgoCDRedisServerTLSSecretName,
-			VolumeSource: corev1.VolumeSource{
-				Secret: &corev1.SecretVolumeSource{
-					SecretName: common.ArgoCDRedisServerTLSSecretName,
-					Optional:   new(true),
-				},
+			Secret: &corev1.SecretVolumeSource{
+				SecretName: common.ArgoCDRedisServerTLSSecretName,
+				Optional:   new(true),
 			},
 		},
 		redisAuthVolume,
@@ -431,10 +409,8 @@ func (r *ReconcileArgoCD) reconcileRedisStatefulSet(cr *argoproj.ArgoCD) error {
 	oldStatefulSetName := nameWithSuffix("redis-ha-server", cr)
 	if oldStatefulSetName != existing.Name {
 		oldSS := &appsv1.StatefulSet{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      oldStatefulSetName,
-				Namespace: cr.Namespace,
-			},
+			Name:      oldStatefulSetName,
+			Namespace: cr.Namespace,
 		}
 		oldExists, err := argoutil.IsObjectFound(r.Client, cr.Namespace, oldStatefulSetName, oldSS)
 		if err != nil {
@@ -610,9 +586,7 @@ func getArgoControllerContainerEnv(cr *argoproj.ArgoCD, replicas int32) []corev1
 			Name: "ARGOCD_RECONCILIATION_TIMEOUT",
 			ValueFrom: &corev1.EnvVarSource{
 				ConfigMapKeyRef: &corev1.ConfigMapKeySelector{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: common.ArgoCDConfigMapName,
-					},
+					Name:     common.ArgoCDConfigMapName,
 					Key:      common.ArgoCDKeyTimeout,
 					Optional: new(true),
 				},
@@ -624,10 +598,8 @@ func getArgoControllerContainerEnv(cr *argoproj.ArgoCD, replicas int32) []corev1
 		Name: "ARGOCD_APPLICATION_CONTROLLER_PERSIST_RESOURCE_HEALTH",
 		ValueFrom: &corev1.EnvVarSource{
 			ConfigMapKeyRef: &corev1.ConfigMapKeySelector{
-				LocalObjectReference: corev1.LocalObjectReference{
-					Name: common.ArgoCDCmdParamsConfigMapName,
-				},
-				Key: "controller.resource.health.persist",
+				Name: common.ArgoCDCmdParamsConfigMapName,
+				Key:  "controller.resource.health.persist",
 			},
 		},
 	},
@@ -754,11 +726,9 @@ func (r *ReconcileArgoCD) reconcileApplicationControllerStatefulSet(cr *argoproj
 			},
 		},
 		ReadinessProbe: &corev1.Probe{
-			ProbeHandler: corev1.ProbeHandler{
-				HTTPGet: &corev1.HTTPGetAction{
-					Path: "/healthz",
-					Port: intstr.FromInt(8082),
-				},
+			HTTPGet: &corev1.HTTPGetAction{
+				Path: "/healthz",
+				Port: intstr.FromInt(8082),
 			},
 			InitialDelaySeconds: 5,
 			PeriodSeconds:       10,
@@ -778,54 +748,42 @@ func (r *ReconcileArgoCD) reconcileApplicationControllerStatefulSet(cr *argoproj
 	controllerVolumes := []corev1.Volume{
 		{
 			Name: "argocd-repo-server-tls",
-			VolumeSource: corev1.VolumeSource{
-				Secret: &corev1.SecretVolumeSource{
-					SecretName: common.ArgoCDRepoServerTLSSecretName,
-					Optional:   new(true),
-				},
+			Secret: &corev1.SecretVolumeSource{
+				SecretName: common.ArgoCDRepoServerTLSSecretName,
+				Optional:   new(true),
 			},
 		},
 		{
 			Name: common.ArgoCDRedisServerTLSSecretName,
-			VolumeSource: corev1.VolumeSource{
-				Secret: &corev1.SecretVolumeSource{
-					SecretName: common.ArgoCDRedisServerTLSSecretName,
-					Optional:   new(true),
-				},
+			Secret: &corev1.SecretVolumeSource{
+				SecretName: common.ArgoCDRedisServerTLSSecretName,
+				Optional:   new(true),
 			},
 		},
 		{
-			Name: "argocd-home",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "argocd-home",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 		{
 			Name: "argocd-cmd-params-cm",
-			VolumeSource: corev1.VolumeSource{
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: "argocd-cmd-params-cm",
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name:     "argocd-cmd-params-cm",
+				Optional: new(true),
+				Items: []corev1.KeyToPath{
+					{
+						Key:  "controller.profile.enabled",
+						Path: "profiler.enabled",
 					},
-					Optional: new(true),
-					Items: []corev1.KeyToPath{
-						{
-							Key:  "controller.profile.enabled",
-							Path: "profiler.enabled",
-						},
-						{
-							Key:  "controller.resource.health.persist",
-							Path: "controller.resource.health.persist",
-						},
+					{
+						Key:  "controller.resource.health.persist",
+						Path: "controller.resource.health.persist",
 					},
 				},
 			},
 		},
 		{
-			Name: "argocd-application-controller-tmp",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "argocd-application-controller-tmp",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 		redisAuthVolume,
 	}
@@ -924,10 +882,8 @@ func (r *ReconcileArgoCD) reconcileApplicationControllerStatefulSet(cr *argoproj
 	oldStatefulSetName := nameWithSuffix("application-controller", cr)
 	if oldStatefulSetName != existing.Name {
 		oldSS := &appsv1.StatefulSet{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      oldStatefulSetName,
-				Namespace: cr.Namespace,
-			},
+			Name:      oldStatefulSetName,
+			Namespace: cr.Namespace,
 		}
 		oldExists, err := argoutil.IsObjectFound(r.Client, cr.Namespace, oldStatefulSetName, oldSS)
 		if err != nil {

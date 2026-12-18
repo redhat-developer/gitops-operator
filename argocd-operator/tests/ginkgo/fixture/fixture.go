@@ -27,7 +27,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	apierr "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
 	osFixture "github.com/redhat-developer/gitops-operator/argocd-operator/tests/ginkgo/fixture/os"
@@ -149,14 +148,12 @@ func EnsureSequentialCleanSlateWithError() error {
 	}
 
 	// Clean up old cluster-scoped role from 1-034
-	_ = k8sClient.Delete(ctx, &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: "custom-argocd-role"}})
+	_ = k8sClient.Delete(ctx, &rbacv1.ClusterRole{Name: "custom-argocd-role"})
 
 	if RunningOnOpenShift() {
 		// Delete 'restricted-dropcaps' which is created by at least one test
 		scc := &securityv1.SecurityContextConstraints{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: "restricted-dropcaps",
-			},
+			Name: "restricted-dropcaps",
 		}
 		if err := k8sClient.Delete(ctx, scc); err != nil {
 			if !apierr.IsNotFound(err) {
@@ -192,17 +189,16 @@ func CreateNamespace(name string) *corev1.Namespace {
 
 	k8sClient, _ := utils.GetE2ETestKubeClient()
 
-	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: name}}
+	ns := &corev1.Namespace{Name: name}
 	// If the Namespace already exists, delete it first
 	if err := k8sClient.Get(context.Background(), client.ObjectKeyFromObject(ns), ns); err == nil {
 		// Namespace exists, so delete it first
 		Expect(deleteNamespaceAndVerify(context.Background(), ns.Name, k8sClient)).To(Succeed())
 	}
 
-	ns = &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{
+	ns = &corev1.Namespace{
 		Name:   name,
-		Labels: NamespaceLabels,
-	}}
+		Labels: NamespaceLabels}
 
 	By("creating namespace '" + ns.Name + "'")
 
@@ -222,7 +218,7 @@ func CreateNamespaceWithCleanupFunc(name string) (*corev1.Namespace, func()) {
 func CreateManagedNamespace(name string, managedByNamespace string) *corev1.Namespace {
 	k8sClient, _ := utils.GetE2ETestKubeClient()
 
-	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: name}}
+	ns := &corev1.Namespace{Name: name}
 
 	// If the Namespace already exists, delete it first
 	if err := k8sClient.Get(context.Background(), client.ObjectKeyFromObject(ns), ns); err == nil {
@@ -230,13 +226,12 @@ func CreateManagedNamespace(name string, managedByNamespace string) *corev1.Name
 		Expect(deleteNamespaceAndVerify(context.Background(), ns.Name, k8sClient)).To(Succeed())
 	}
 
-	ns = &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{
+	ns = &corev1.Namespace{
 		Name: name,
 		Labels: map[string]string{
 			E2ETestLabelsKey:                E2ETestLabelsValue,
 			"argocd.argoproj.io/managed-by": managedByNamespace,
-		},
-	}}
+		}}
 
 	Expect(k8sClient.Create(context.Background(), ns)).To(Succeed())
 
@@ -253,7 +248,7 @@ func CreateManagedNamespaceWithCleanupFunc(name string, managedByNamespace strin
 func CreateClusterScopedManagedNamespace(name string, managedByArgoCDInstance string) *corev1.Namespace {
 	k8sClient, _ := utils.GetE2ETestKubeClient()
 
-	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: name}}
+	ns := &corev1.Namespace{Name: name}
 
 	// If the Namespace already exists, delete it first
 	if err := k8sClient.Get(context.Background(), client.ObjectKeyFromObject(ns), ns); err == nil {
@@ -261,13 +256,12 @@ func CreateClusterScopedManagedNamespace(name string, managedByArgoCDInstance st
 		Expect(deleteNamespaceAndVerify(context.Background(), ns.Name, k8sClient)).To(Succeed())
 	}
 
-	ns = &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{
+	ns = &corev1.Namespace{
 		Name: name,
 		Labels: map[string]string{
 			E2ETestLabelsKey: E2ETestLabelsValue,
 			"argocd.argoproj.io/managed-by-cluster-argocd": managedByArgoCDInstance,
-		},
-	}}
+		}}
 
 	Expect(k8sClient.Create(context.Background(), ns)).To(Succeed())
 
@@ -480,9 +474,7 @@ func deleteNamespaceAndVerify(ctx context.Context, namespaceParam string, k8sCli
 	if err := wait.PollUntilContextTimeout(ctx, time.Second*5, time.Minute*6, true, func(ctx context.Context) (done bool, err error) {
 		// Delete the namespace, if it exists
 		namespace := corev1.Namespace{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: namespaceParam,
-			},
+			Name: namespaceParam,
 		}
 		if err := k8sClient.Delete(ctx, &namespace); err != nil {
 			if !apierr.IsNotFound(err) {

@@ -27,7 +27,6 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
@@ -75,10 +74,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			// Define ArgoCD CR with agent enabled
 			argoCD = &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argoCDName,
-					Namespace: ns.Name,
-				},
+				Name:      argoCDName,
+				Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Controller: argov1beta1api.ArgoCDApplicationControllerSpec{
 						Enabled: new(false),
@@ -116,36 +113,26 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			// Define required resources for agent pod
 			serviceAccount = &corev1.ServiceAccount{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argoCDAgentAgentName,
-					Namespace: ns.Name,
-				},
+				Name:      argoCDAgentAgentName,
+				Namespace: ns.Name,
 			}
 
 			role = &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argoCDAgentAgentName,
-					Namespace: ns.Name,
-				},
+				Name:      argoCDAgentAgentName,
+				Namespace: ns.Name,
 			}
 
 			roleBinding = &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argoCDAgentAgentName,
-					Namespace: ns.Name,
-				},
+				Name:      argoCDAgentAgentName,
+				Namespace: ns.Name,
 			}
 
 			clusterRole = &rbacv1.ClusterRole{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: fmt.Sprintf("%s-%s-agent-agent", argoCDName, ns.Name),
-				},
+				Name: fmt.Sprintf("%s-%s-agent-agent", argoCDName, ns.Name),
 			}
 
 			clusterRoleBinding = &rbacv1.ClusterRoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: fmt.Sprintf("%s-%s-agent-agent", argoCDName, ns.Name),
-				},
+				Name: fmt.Sprintf("%s-%s-agent-agent", argoCDName, ns.Name),
 			}
 
 			// List required secrets for agent pod
@@ -163,10 +150,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			deploymentNames = []string{fmt.Sprintf("%s-redis", argoCDName)}
 
 			agentDeployment = &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argoCDAgentAgentName,
-					Namespace: ns.Name,
-				},
+				Name:      argoCDAgentAgentName,
+				Namespace: ns.Name,
 			}
 
 			// List environment variables with expected values for the agent deployment.
@@ -209,9 +194,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 		verifyExpectedResourcesExist := func(ns *corev1.Namespace) {
 			By("verifying expected resources exist")
 			Eventually(&corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: secretNames[2], Namespace: ns.Name,
-				},
+				Name: secretNames[2], Namespace: ns.Name,
 			}, "60s", "2s").Should(k8sFixture.ExistByName())
 			Eventually(serviceAccount).Should(k8sFixture.ExistByName())
 			Eventually(role).Should(k8sFixture.ExistByName())
@@ -231,10 +214,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				By("verifying Service '" + serviceName + "' exists and is a LoadBalancer or ClusterIP depending on which service")
 
 				service := &corev1.Service{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      serviceName,
-						Namespace: ns.Name,
-					},
+					Name:      serviceName,
+					Namespace: ns.Name,
 				}
 				Eventually(service).Should(k8sFixture.ExistByName())
 				Expect(string(service.Spec.Type)).To(Equal("ClusterIP"))
@@ -245,10 +226,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				By("verifying Deployment '" + deploymentName + "' exists and is ready")
 
 				depl := &appsv1.Deployment{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      deploymentName,
-						Namespace: ns.Name,
-					},
+					Name:      deploymentName,
+					Namespace: ns.Name,
 				}
 				Eventually(depl).Should(k8sFixture.ExistByName())
 			}
@@ -275,10 +254,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			for _, serviceName := range []string{fmt.Sprintf("%s-agent-agent-metrics", argoCDName), fmt.Sprintf("%s-agent-agent-healthz", argoCDName)} {
 				service := &corev1.Service{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      serviceName,
-						Namespace: ns.Name,
-					},
+					Name:      serviceName,
+					Namespace: ns.Name,
 				}
 				Eventually(service).Should(k8sFixture.NotExistByName())
 			}
@@ -497,10 +474,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Eventually(agentDeployment, "30s", "2s").Should(k8sFixture.ExistByName())
 			for _, serviceName := range serviceNames {
 				service := &corev1.Service{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      serviceName,
-						Namespace: nsScoped.Name,
-					},
+					Name:      serviceName,
+					Namespace: nsScoped.Name,
 				}
 				Eventually(service, "30s", "2s").Should(k8sFixture.ExistByName(),
 					"Service '%s' should exist in namespace '%s'", serviceName, nsScoped.Name)
@@ -543,21 +518,17 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("Pre-create ClusterRole and ClusterRoleBinding before ArgoCD instance")
 
 			preExistingClusterRole := &rbacv1.ClusterRole{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: clusterRole.Name,
-					Labels: map[string]string{
-						"app.kubernetes.io/name": "test",
-					},
+				Name: clusterRole.Name,
+				Labels: map[string]string{
+					"app.kubernetes.io/name": "test",
 				},
 			}
 			Expect(k8sClient.Create(ctx, preExistingClusterRole)).To(Succeed())
 
 			preExistingClusterRoleBinding := &rbacv1.ClusterRoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: clusterRoleBinding.Name,
-					Labels: map[string]string{
-						"app.kubernetes.io/name": "test",
-					},
+				Name: clusterRoleBinding.Name,
+				Labels: map[string]string{
+					"app.kubernetes.io/name": "test",
 				},
 				Subjects: []rbacv1.Subject{
 					{
@@ -615,10 +586,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("Verify agent ServiceMonitor is created")
 
 			agentServiceMonitor := &monitoringv1.ServiceMonitor{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      fmt.Sprintf("%s-agent-agent-metrics", argoCDName),
-					Namespace: ns.Name,
-				},
+				Name:      fmt.Sprintf("%s-agent-agent-metrics", argoCDName),
+				Namespace: ns.Name,
 			}
 			Eventually(agentServiceMonitor, "2m", "2s").Should(k8sFixture.ExistByName())
 

@@ -32,11 +32,9 @@ import (
 // newServiceAccount returns a new ServiceAccount instance.
 func newServiceAccount(cr *argoproj.ArgoCD) *corev1.ServiceAccount {
 	return &corev1.ServiceAccount{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      cr.Name,
-			Namespace: cr.Namespace,
-			Labels:    argoutil.LabelsForCluster(cr),
-		},
+		Name:                         cr.Name,
+		Namespace:                    cr.Namespace,
+		Labels:                       argoutil.LabelsForCluster(cr),
 		AutomountServiceAccountToken: new(false),
 	}
 }

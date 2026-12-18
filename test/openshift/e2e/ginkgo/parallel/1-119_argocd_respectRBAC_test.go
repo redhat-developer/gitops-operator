@@ -28,7 +28,6 @@ import (
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -59,7 +58,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("creating basic Argo CD instance with respect RBAC set to normal")
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Name: "argocd", Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Controller: argov1beta1api.ArgoCDApplicationControllerSpec{
 						RespectRBAC: "normal",
@@ -71,10 +70,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying strict respectRBAC is set in argocd-cm ConfigMap")
 			argocdCMConfigMap := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-cm",
-					Namespace: ns.Name,
-				},
+				Name:      "argocd-cm",
+				Namespace: ns.Name,
 			}
 			Eventually(argocdCMConfigMap).Should(k8sFixture.ExistByName())
 

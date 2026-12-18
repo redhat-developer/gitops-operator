@@ -11,7 +11,6 @@ import (
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	rbacv1 "k8s.io/api/rbac/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -52,9 +51,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating a sample cluster role for application-controller and server")
 			clusterRole := &rbacv1.ClusterRole{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "custom-argocd-role",
-				},
+				Name: "custom-argocd-role",
 				Rules: []rbacv1.PolicyRule{
 					{
 						Verbs:     []string{"list", "watch", "get"},
@@ -71,7 +68,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating an Argo CD instance in the new namespace")
 			argoCDInTest1NS := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: test1NS.Name},
+				Name: "argocd", Namespace: test1NS.Name,
 			}
 			Expect(k8sClient.Create(ctx, argoCDInTest1NS)).To(Succeed())
 			defer func() {
@@ -82,11 +79,11 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("checking the default managed-by roles are created in the managed namespace")
 
-			Eventually(&rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-server", Namespace: customRoleNS.Name}}).Should(k8sFixture.ExistByName())
+			Eventually(&rbacv1.Role{Name: "argocd-argocd-server", Namespace: customRoleNS.Name}).Should(k8sFixture.ExistByName())
 
-			Eventually(&rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-application-controller", Namespace: customRoleNS.Name}}).Should(k8sFixture.ExistByName())
+			Eventually(&rbacv1.Role{Name: "argocd-argocd-application-controller", Namespace: customRoleNS.Name}).Should(k8sFixture.ExistByName())
 
-			rb := &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-server", Namespace: customRoleNS.Name}}
+			rb := &rbacv1.RoleBinding{Name: "argocd-argocd-server", Namespace: customRoleNS.Name}
 			Eventually(rb).Should(k8sFixture.ExistByName())
 			Expect(rb.RoleRef).To(Equal(rbacv1.RoleRef{
 				APIGroup: "rbac.authorization.k8s.io",
@@ -99,7 +96,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				Namespace: test1NS.Name,
 			}}))
 
-			rb = &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-application-controller", Namespace: customRoleNS.Name}}
+			rb = &rbacv1.RoleBinding{Name: "argocd-argocd-application-controller", Namespace: customRoleNS.Name}
 			Eventually(rb).Should(k8sFixture.ExistByName())
 			Expect(rb.RoleRef).To(Equal(rbacv1.RoleRef{
 				APIGroup: "rbac.authorization.k8s.io",
@@ -124,21 +121,21 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("checking if the default roles are removed from the namespace")
 
-			Eventually(&rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-server", Namespace: customRoleNS.Name}}, "120s", "1s").Should(k8sFixture.NotExistByName())
-			Consistently(&rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-server", Namespace: customRoleNS.Name}}).Should(k8sFixture.NotExistByName())
+			Eventually(&rbacv1.Role{Name: "argocd-argocd-server", Namespace: customRoleNS.Name}, "120s", "1s").Should(k8sFixture.NotExistByName())
+			Consistently(&rbacv1.Role{Name: "argocd-argocd-server", Namespace: customRoleNS.Name}).Should(k8sFixture.NotExistByName())
 
-			Eventually(&rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-application-controller", Namespace: customRoleNS.Name}}).Should(k8sFixture.NotExistByName())
-			Consistently(&rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-application-controller", Namespace: customRoleNS.Name}}).Should(k8sFixture.NotExistByName())
+			Eventually(&rbacv1.Role{Name: "argocd-argocd-application-controller", Namespace: customRoleNS.Name}).Should(k8sFixture.NotExistByName())
+			Consistently(&rbacv1.Role{Name: "argocd-argocd-application-controller", Namespace: customRoleNS.Name}).Should(k8sFixture.NotExistByName())
 
-			Eventually(&rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-server", Namespace: test1NS.Name}}).Should(k8sFixture.NotExistByName())
-			Consistently(&rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-server", Namespace: test1NS.Name}}).Should(k8sFixture.NotExistByName())
+			Eventually(&rbacv1.Role{Name: "argocd-argocd-server", Namespace: test1NS.Name}).Should(k8sFixture.NotExistByName())
+			Consistently(&rbacv1.Role{Name: "argocd-argocd-server", Namespace: test1NS.Name}).Should(k8sFixture.NotExistByName())
 
-			Eventually(&rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-application-controller", Namespace: test1NS.Name}}).Should(k8sFixture.NotExistByName())
-			Consistently(&rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-application-controller", Namespace: test1NS.Name}}).Should(k8sFixture.NotExistByName())
+			Eventually(&rbacv1.Role{Name: "argocd-argocd-application-controller", Namespace: test1NS.Name}).Should(k8sFixture.NotExistByName())
+			Consistently(&rbacv1.Role{Name: "argocd-argocd-application-controller", Namespace: test1NS.Name}).Should(k8sFixture.NotExistByName())
 
 			By("checking if the Rolebindings are updated in all the namespaces")
 
-			rb = &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-server", Namespace: customRoleNS.Name}}
+			rb = &rbacv1.RoleBinding{Name: "argocd-argocd-server", Namespace: customRoleNS.Name}
 			Eventually(rb).Should(k8sFixture.ExistByName())
 			Expect(rb.RoleRef).To(Equal(rbacv1.RoleRef{
 				APIGroup: "rbac.authorization.k8s.io",
@@ -151,7 +148,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				Namespace: test1NS.Name,
 			}}))
 
-			rb = &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-application-controller", Namespace: customRoleNS.Name}}
+			rb = &rbacv1.RoleBinding{Name: "argocd-argocd-application-controller", Namespace: customRoleNS.Name}
 			Eventually(rb).Should(k8sFixture.ExistByName())
 			Expect(rb.RoleRef).To(Equal(rbacv1.RoleRef{
 				APIGroup: "rbac.authorization.k8s.io",
@@ -164,7 +161,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				Namespace: test1NS.Name,
 			}}))
 
-			rb = &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-server", Namespace: test1NS.Name}}
+			rb = &rbacv1.RoleBinding{Name: "argocd-argocd-server", Namespace: test1NS.Name}
 			Eventually(rb).Should(k8sFixture.ExistByName())
 			Expect(rb.RoleRef).To(Equal(rbacv1.RoleRef{
 				APIGroup: "rbac.authorization.k8s.io",
@@ -177,7 +174,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				Namespace: test1NS.Name,
 			}}))
 
-			rb = &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-application-controller", Namespace: test1NS.Name}}
+			rb = &rbacv1.RoleBinding{Name: "argocd-argocd-application-controller", Namespace: test1NS.Name}
 			Eventually(rb).Should(k8sFixture.ExistByName())
 			Expect(rb.RoleRef).To(Equal(rbacv1.RoleRef{
 				APIGroup: "rbac.authorization.k8s.io",

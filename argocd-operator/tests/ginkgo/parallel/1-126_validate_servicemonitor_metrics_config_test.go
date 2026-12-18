@@ -21,7 +21,6 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
@@ -62,10 +61,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating ArgoCD instance with metrics config on all components")
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocd",
+				Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Prometheus: argov1beta1api.ArgoCDPrometheusSpec{
 						Enabled: true,
@@ -104,7 +101,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying controller ServiceMonitor")
 			controllerSM := &monitoringv1.ServiceMonitor{
-				ObjectMeta: metav1.ObjectMeta{Name: controllerSMName, Namespace: ns.Name},
+				Name: controllerSMName, Namespace: ns.Name,
 			}
 			Eventually(controllerSM, "2m", "5s").Should(k8sFixture.ExistByName())
 			Expect(controllerSM.Spec.Endpoints).To(HaveLen(1))
@@ -113,7 +110,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying repo-server ServiceMonitor")
 			repoSM := &monitoringv1.ServiceMonitor{
-				ObjectMeta: metav1.ObjectMeta{Name: repoSMName, Namespace: ns.Name},
+				Name: repoSMName, Namespace: ns.Name,
 			}
 			Eventually(repoSM, "2m", "5s").Should(k8sFixture.ExistByName())
 			Expect(repoSM.Spec.Endpoints).To(HaveLen(1))
@@ -122,7 +119,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying server ServiceMonitor")
 			serverSM := &monitoringv1.ServiceMonitor{
-				ObjectMeta: metav1.ObjectMeta{Name: serverSMName, Namespace: ns.Name},
+				Name: serverSMName, Namespace: ns.Name,
 			}
 			Eventually(serverSM, "2m", "5s").Should(k8sFixture.ExistByName())
 			Expect(serverSM.Spec.Endpoints).To(HaveLen(1))
@@ -131,7 +128,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying notifications ServiceMonitor")
 			notifSM := &monitoringv1.ServiceMonitor{
-				ObjectMeta: metav1.ObjectMeta{Name: notifSMName, Namespace: ns.Name},
+				Name: notifSMName, Namespace: ns.Name,
 			}
 			Eventually(notifSM, "2m", "5s").Should(k8sFixture.ExistByName())
 			Expect(notifSM.Spec.Endpoints).To(HaveLen(1))
@@ -272,10 +269,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			principalSMName := argoCDName + "-agent-principal-metrics"
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argoCDName,
-					Namespace: ns.Name,
-				},
+				Name:      argoCDName,
+				Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Prometheus: argov1beta1api.ArgoCDPrometheusSpec{Enabled: true},
 					Controller: argov1beta1api.ArgoCDApplicationControllerSpec{Enabled: new(false)},
@@ -293,7 +288,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
 			principalSM := &monitoringv1.ServiceMonitor{
-				ObjectMeta: metav1.ObjectMeta{Name: principalSMName, Namespace: ns.Name},
+				Name: principalSMName, Namespace: ns.Name,
 			}
 			Eventually(principalSM, "2m", "5s").Should(k8sFixture.ExistByName())
 			Expect(principalSM.Spec.Endpoints).To(HaveLen(1))
@@ -344,10 +339,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			agentSMName := argoCDName + "-agent-agent-metrics"
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argoCDName,
-					Namespace: ns.Name,
-				},
+				Name:      argoCDName,
+				Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Prometheus: argov1beta1api.ArgoCDPrometheusSpec{Enabled: true},
 					Controller: argov1beta1api.ArgoCDApplicationControllerSpec{Enabled: new(false)},
@@ -366,7 +359,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
 			agentSM := &monitoringv1.ServiceMonitor{
-				ObjectMeta: metav1.ObjectMeta{Name: agentSMName, Namespace: ns.Name},
+				Name: agentSMName, Namespace: ns.Name,
 			}
 			Eventually(agentSM, "2m", "5s").Should(k8sFixture.ExistByName())
 			Expect(agentSM.Spec.Endpoints).To(HaveLen(1))

@@ -216,45 +216,29 @@ func (r *ReconcileArgoCD) reconcileApplicationSetDeployment(cr *argoproj.ArgoCD,
 	serverVolumes := []corev1.Volume{
 		{
 			Name: "ssh-known-hosts",
-			VolumeSource: corev1.VolumeSource{
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: common.ArgoCDKnownHostsConfigMapName,
-					},
-				},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name: common.ArgoCDKnownHostsConfigMapName,
 			},
 		},
 		{
 			Name: "tls-certs",
-			VolumeSource: corev1.VolumeSource{
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: common.ArgoCDTLSCertsConfigMapName,
-					},
-				},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name: common.ArgoCDTLSCertsConfigMapName,
 			},
 		},
 		{
 			Name: "gpg-keys",
-			VolumeSource: corev1.VolumeSource{
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: common.ArgoCDGPGKeysConfigMapName,
-					},
-				},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name: common.ArgoCDGPGKeysConfigMapName,
 			},
 		},
 		{
-			Name: "gpg-keyring",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "gpg-keyring",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 		{
-			Name: "tmp",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "tmp",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 	}
 	if cr.Spec.ApplicationSet.Volumes != nil {
@@ -274,12 +258,8 @@ func (r *ReconcileArgoCD) reconcileApplicationSetDeployment(cr *argoproj.ArgoCD,
 			addSCMGitlabVolumeMount = true
 			podSpec.Volumes = append(podSpec.Volumes, corev1.Volume{
 				Name: "appset-gitlab-scm-tls-cert",
-				VolumeSource: corev1.VolumeSource{
-					ConfigMap: &corev1.ConfigMapVolumeSource{
-						LocalObjectReference: corev1.LocalObjectReference{
-							Name: common.ArgoCDAppSetGitlabSCMTLSCertsConfigMapName,
-						},
-					},
+				ConfigMap: &corev1.ConfigMapVolumeSource{
+					Name: common.ArgoCDAppSetGitlabSCMTLSCertsConfigMapName,
 				},
 			})
 		}
@@ -425,9 +405,7 @@ func (r *ReconcileArgoCD) applicationSetContainer(cr *argoproj.ArgoCD, addSCMGit
 			Name: common.ArgoCDApplicationSetControllerTokenRefStrictModeEnvName,
 			ValueFrom: &corev1.EnvVarSource{
 				ConfigMapKeyRef: &corev1.ConfigMapKeySelector{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: common.ArgoCDCmdParamsConfigMapName,
-					},
+					Name:     common.ArgoCDCmdParamsConfigMapName,
 					Key:      common.ArgoCDApplicationSetControllerTokenRefStrictModeCmdParamKey,
 					Optional: new(true),
 				},
@@ -877,12 +855,10 @@ func (r *ReconcileArgoCD) reconcileApplicationSetSourceNamespacesResources(cr *a
 
 		// role & rolebinding for applicationset controller in source namespace
 		role := v1.Role{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      getResourceNameForApplicationSetSourceNamespaces(cr),
-				Namespace: sourceNamespace,
-				Labels:    argoutil.LabelsForCluster(cr),
-			},
-			Rules: policyRuleForApplicationSetController(),
+			Name:      getResourceNameForApplicationSetSourceNamespaces(cr),
+			Namespace: sourceNamespace,
+			Labels:    argoutil.LabelsForCluster(cr),
+			Rules:     policyRuleForApplicationSetController(),
 		}
 		err = r.reconcileSourceNamespaceRole(role, cr)
 		if err != nil {
@@ -890,12 +866,10 @@ func (r *ReconcileArgoCD) reconcileApplicationSetSourceNamespacesResources(cr *a
 		}
 
 		roleBinding := v1.RoleBinding{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:        getResourceNameForApplicationSetSourceNamespaces(cr),
-				Labels:      argoutil.LabelsForCluster(cr),
-				Annotations: argoutil.AnnotationsForCluster(cr),
-				Namespace:   sourceNamespace,
-			},
+			Name:        getResourceNameForApplicationSetSourceNamespaces(cr),
+			Labels:      argoutil.LabelsForCluster(cr),
+			Annotations: argoutil.AnnotationsForCluster(cr),
+			Namespace:   sourceNamespace,
 			RoleRef: v1.RoleRef{
 				APIGroup: v1.GroupName,
 				Kind:     "Role",
@@ -1122,7 +1096,7 @@ func (r *ReconcileArgoCD) removeUnmanagedApplicationSetSourceNamespaceResources(
 
 		// Retrieve the namespace object in the 'managed application source namespaces' list
 		ns := &corev1.Namespace{
-			ObjectMeta: metav1.ObjectMeta{Name: appsetsInAnyNamespaceLabelledNS},
+			Name: appsetsInAnyNamespaceLabelledNS,
 		}
 		if err := r.Get(context.Background(), client.ObjectKeyFromObject(ns), ns); err != nil {
 			if apierrors.IsNotFound(err) {

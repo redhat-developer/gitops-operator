@@ -25,7 +25,6 @@ import (
 	"gopkg.in/yaml.v2"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
@@ -292,11 +291,9 @@ func getInitialTLSCerts(cr *argoproj.ArgoCD) map[string]string {
 // newConfigMap returns a new ConfigMap instance for the given ArgoCD.
 func newConfigMap(cr *argoproj.ArgoCD) *corev1.ConfigMap {
 	cm := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      cr.Name,
-			Namespace: cr.Namespace,
-			Labels:    argoutil.LabelsForCluster(cr),
-		},
+		Name:      cr.Name,
+		Namespace: cr.Namespace,
+		Labels:    argoutil.LabelsForCluster(cr),
 	}
 	argoutil.AddTrackedByOperatorLabel(&cm.ObjectMeta)
 	return cm
@@ -640,10 +637,8 @@ func (r *ReconcileArgoCD) reconcileArgoConfigMap(cr *argoproj.ArgoCD) error {
 			if webTerminalFlagChanged {
 				log.Info("Web terminal enabled setting changed, triggering ArgoCD server rollout")
 				apiDepl := &appsv1.Deployment{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      nameWithSuffix("server", cr),
-						Namespace: cr.Namespace,
-					},
+					Name:      nameWithSuffix("server", cr),
+					Namespace: cr.Namespace,
 				}
 				if err := r.triggerRollout(apiDepl, "webTerminalEnabled.changed"); err != nil {
 					return err

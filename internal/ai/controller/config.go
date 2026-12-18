@@ -31,7 +31,7 @@ func LoadServiceConfig() (ServiceConfig, error) {
 		skillsImage = "ghcr.io/redhat-developer/agentic-skills:latest"
 	}
 	var skillsPaths []string
-	for _, entry := range strings.Split(os.Getenv(utils.SkillsPathsEnvName), ",") {
+	for entry := range strings.SplitSeq(os.Getenv(utils.SkillsPathsEnvName), ",") {
 		if path := strings.TrimSpace(entry); path != "" {
 			skillsPaths = append(skillsPaths, path)
 		}

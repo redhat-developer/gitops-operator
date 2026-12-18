@@ -23,7 +23,6 @@ import (
 	. "github.com/onsi/gomega"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
@@ -58,8 +57,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			defer cleanupFunc()
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
-				Spec:       argov1beta1api.ArgoCDSpec{},
+				Name: "example-argocd", Namespace: ns.Name,
+				Spec: argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
@@ -70,7 +69,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 				By("verifying Argo CD statefulset is ready replicas: 1")
-				ss := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-application-controller", Namespace: argoCD.Namespace}}
+				ss := &appsv1.StatefulSet{Name: "example-argocd-application-controller", Namespace: argoCD.Namespace}
 				Eventually(ss).Should(k8sFixture.ExistByName())
 				Eventually(ss).Should(statefulsetFixture.HaveReplicas(1))
 				Eventually(ss).Should(statefulsetFixture.HaveReadyReplicas(1))
@@ -80,7 +79,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 				for _, deploymentName := range deploymentNameList {
 
-					depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: deploymentName, Namespace: ns.Name}}
+					depl := &appsv1.Deployment{Name: deploymentName, Namespace: ns.Name}
 					Expect(depl).To(k8sFixture.ExistByName())
 
 					Eventually(depl).Should(deploymentFixture.HaveReadyReplicas(1))
@@ -91,10 +90,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 				for _, serviceName := range serviceNameList {
 
-					service := &corev1.Service{ObjectMeta: metav1.ObjectMeta{
+					service := &corev1.Service{
 						Name:      serviceName,
-						Namespace: ns.Name,
-					}}
+						Namespace: ns.Name}
 					Eventually(service).Should(k8sFixture.ExistByName())
 				}
 			}
@@ -117,19 +115,15 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("verifying redis and repo server are no longer running")
 
 			redisDepl := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-redis",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocd-redis",
+				Namespace: ns.Name,
 			}
 			Eventually(redisDepl).ShouldNot(k8sFixture.ExistByName())
 			Consistently(redisDepl).ShouldNot(k8sFixture.ExistByName())
 
 			repoServerDepl := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-repo-server",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocd-repo-server",
+				Namespace: ns.Name,
 			}
 			Eventually(repoServerDepl).ShouldNot(k8sFixture.ExistByName())
 			Consistently(repoServerDepl).ShouldNot(k8sFixture.ExistByName())
@@ -137,10 +131,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			deletedServices := []string{"example-argocd-repo-server", "example-argocd-redis"}
 
 			for _, deletedService := range deletedServices {
-				service := &corev1.Service{ObjectMeta: metav1.ObjectMeta{
+				service := &corev1.Service{
 					Name:      deletedService,
-					Namespace: ns.Name,
-				}}
+					Namespace: ns.Name}
 				Eventually(service).ShouldNot(k8sFixture.ExistByName())
 				Consistently(service).ShouldNot(k8sFixture.ExistByName())
 			}

@@ -60,10 +60,8 @@ func TestClientWrapper_Get_Secret_Stripped_ShouldLiveRefreshAndLabel(t *testing.
 
 	// 1) Cached client has a *stripped* Secret (no data, no labels)
 	cachedSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "my-secret",
-			Namespace: "default",
-		},
+		Name:      "my-secret",
+		Namespace: "default",
 	}
 
 	cachedClient := fake.NewClientBuilder().
@@ -73,10 +71,8 @@ func TestClientWrapper_Get_Secret_Stripped_ShouldLiveRefreshAndLabel(t *testing.
 
 	// 2) Live client has the *real* Secret, with data
 	liveSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "my-secret",
-			Namespace: "default",
-		},
+		Name:      "my-secret",
+		Namespace: "default",
 		Data: map[string][]byte{
 			"token": []byte("real-token"),
 		},
@@ -126,12 +122,10 @@ func TestClientWrapper_Get_Secret_AlreadyTracked_NoLiveRefresh(t *testing.T) {
 
 	// Cached client has a *fully tracked* secret
 	cachedSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "tracked-secret",
-			Namespace: "default",
-			Labels: map[string]string{
-				common.ArgoCDTrackedByOperatorLabel: common.ArgoCDAppName,
-			},
+		Name:      "tracked-secret",
+		Namespace: "default",
+		Labels: map[string]string{
+			common.ArgoCDTrackedByOperatorLabel: common.ArgoCDAppName,
 		},
 		Data: map[string][]byte{
 			"key": []byte("cached"),
@@ -179,10 +173,8 @@ func TestClientWrapper_Get_ConfigMap_Stripped_ShouldLiveRefreshAndLabel(t *testi
 
 	// 1) Cached has a stripped CM (nil Data & BinaryData, no tracking label)
 	cachedCM := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "my-cm",
-			Namespace: "default",
-		},
+		Name:      "my-cm",
+		Namespace: "default",
 		// Data: nil, BinaryData: nil => stripped
 	}
 	cachedClient := fake.NewClientBuilder().
@@ -192,10 +184,8 @@ func TestClientWrapper_Get_ConfigMap_Stripped_ShouldLiveRefreshAndLabel(t *testi
 
 	// 2) Live has the real CM with data/binaryData
 	liveCM := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "my-cm",
-			Namespace: "default",
-		},
+		Name:      "my-cm",
+		Namespace: "default",
 		Data: map[string]string{
 			"key": "value",
 		},
@@ -240,12 +230,10 @@ func TestClientWrapper_Get_ConfigMap_AlreadyTracked_NoLiveRefresh(t *testing.T) 
 	scheme := testScheme(t)
 
 	cachedCM := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "tracked-cm",
-			Namespace: "default",
-			Labels: map[string]string{
-				common.ArgoCDTrackedByOperatorLabel: common.ArgoCDAppName,
-			},
+		Name:      "tracked-cm",
+		Namespace: "default",
+		Labels: map[string]string{
+			common.ArgoCDTrackedByOperatorLabel: common.ArgoCDAppName,
 		},
 		Data: map[string]string{"a": "b"},
 	}
@@ -302,12 +290,10 @@ func TestClientWrapper_Get_OtherKinds_NoLiveRefresh(t *testing.T) {
 
 	// Create a different "live" version to prove we never read it
 	liveSvc := &corev1.Service{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "plain-svc",
-			Namespace: "default",
-			Labels: map[string]string{
-				"live": "true",
-			},
+		Name:      "plain-svc",
+		Namespace: "default",
+		Labels: map[string]string{
+			"live": "true",
 		},
 		Spec: corev1.ServiceSpec{
 			ClusterIP: "10.9.9.9",
@@ -348,10 +334,8 @@ func TestClientWrapper_Get_ConfigMap_Stripped_PatchFails_NoError_RepeatsLiveRefr
 
 	// 1) Cached stripped CM
 	cachedCM := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "cm-patch-fails",
-			Namespace: "default",
-		},
+		Name:      "cm-patch-fails",
+		Namespace: "default",
 	}
 	cachedClient := fake.NewClientBuilder().
 		WithScheme(scheme).
@@ -360,11 +344,9 @@ func TestClientWrapper_Get_ConfigMap_Stripped_PatchFails_NoError_RepeatsLiveRefr
 
 	// 2) Live CM with data
 	liveCM := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "cm-patch-fails",
-			Namespace: "default",
-		},
-		Data: map[string]string{"key": "value"},
+		Name:      "cm-patch-fails",
+		Namespace: "default",
+		Data:      map[string]string{"key": "value"},
 	}
 	liveBase := fake.NewClientBuilder().
 		WithScheme(scheme).

@@ -128,10 +128,8 @@ func TestReconcilePrincipalServiceMonitor_ServiceMonitorExists_PrometheusDisable
 	cr := makeTestArgoCD(withPrincipalEnabled(true))
 
 	existingSM := &monitoringv1.ServiceMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testCompName+"-metrics"),
-			Namespace: cr.Namespace,
-		},
+		Name:      generateAgentResourceName(cr.Name, testCompName+"-metrics"),
+		Namespace: cr.Namespace,
 	}
 
 	resObjs := []client.Object{cr, existingSM}
@@ -156,10 +154,8 @@ func TestReconcilePrincipalServiceMonitor_ServiceMonitorExists_PrincipalDisabled
 	cr := makeTestArgoCD(withPrincipalEnabled(false))
 
 	existingSM := &monitoringv1.ServiceMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testCompName+"-metrics"),
-			Namespace: cr.Namespace,
-		},
+		Name:      generateAgentResourceName(cr.Name, testCompName+"-metrics"),
+		Namespace: cr.Namespace,
 	}
 
 	resObjs := []client.Object{cr, existingSM}
@@ -184,10 +180,8 @@ func TestReconcilePrincipalServiceMonitor_ServiceMonitorExists_PrincipalEnabled(
 	cr := makeTestArgoCD(withPrincipalEnabled(true))
 
 	existingSM := &monitoringv1.ServiceMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testCompName+"-metrics"),
-			Namespace: cr.Namespace,
-		},
+		Name:      generateAgentResourceName(cr.Name, testCompName+"-metrics"),
+		Namespace: cr.Namespace,
 	}
 
 	resObjs := []client.Object{cr, existingSM}
@@ -212,10 +206,8 @@ func TestReconcilePrincipalServiceMonitor_ServiceMonitorExists_PrincipalEnabled_
 	cr := makeTestArgoCD(withPrincipalEnabled(true))
 
 	existingSM := &monitoringv1.ServiceMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testCompName+"-metrics"),
-			Namespace: cr.Namespace,
-		},
+		Name:      generateAgentResourceName(cr.Name, testCompName+"-metrics"),
+		Namespace: cr.Namespace,
 		Spec: monitoringv1.ServiceMonitorSpec{
 			Selector: metav1.LabelSelector{
 				MatchLabels: map[string]string{
@@ -279,10 +271,8 @@ func TestReconcilePrincipalServiceMonitor_ServiceMonitorExists_PrincipalNotSet(t
 	cr := makeTestArgoCD()
 
 	existingSM := &monitoringv1.ServiceMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testCompName+"-metrics"),
-			Namespace: cr.Namespace,
-		},
+		Name:      generateAgentResourceName(cr.Name, testCompName+"-metrics"),
+		Namespace: cr.Namespace,
 	}
 
 	resObjs := []client.Object{cr, existingSM}
@@ -341,10 +331,8 @@ func TestReconcilePrincipalServiceMonitor_UpdateMetrics(t *testing.T) {
 	cr := makeTestArgoCD(withPrincipalEnabled(true), withPrincipalMetrics("120s", "50s"))
 
 	existingSM := &monitoringv1.ServiceMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testCompName+"-metrics"),
-			Namespace: cr.Namespace,
-		},
+		Name:      generateAgentResourceName(cr.Name, testCompName+"-metrics"),
+		Namespace: cr.Namespace,
 		Spec: monitoringv1.ServiceMonitorSpec{
 			Selector: metav1.LabelSelector{
 				MatchLabels: map[string]string{

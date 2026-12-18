@@ -30,7 +30,6 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -67,8 +66,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
-				Spec:       argov1beta1api.ArgoCDSpec{},
+				Name: "argocd", Namespace: ns.Name,
+				Spec: argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
@@ -94,12 +93,12 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			deployments := []string{"argocd-server", "argocd-repo-server"}
 			for _, deployment := range deployments {
-				depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: deployment, Namespace: ns.Name}}
+				depl := &appsv1.Deployment{Name: deployment, Namespace: ns.Name}
 				Eventually(depl).Should(k8sFixture.ExistByName())
 				expectPodHasRedHatImage(depl.Name, depl.Spec.Template)
 			}
 
-			statefulSet := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "argocd-application-controller", Namespace: ns.Name}}
+			statefulSet := &appsv1.StatefulSet{Name: "argocd-application-controller", Namespace: ns.Name}
 			Eventually(statefulSet).Should(k8sFixture.ExistByName())
 			expectPodHasRedHatImage(statefulSet.Name, statefulSet.Spec.Template)
 

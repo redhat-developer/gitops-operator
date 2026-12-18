@@ -27,7 +27,6 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	apiregistrationv1 "k8s.io/kube-aggregator/pkg/apis/apiregistration/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -94,10 +93,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			// Deploy an ArgoCD CR with only the Promoter enabled and nothing else
 			argoCD = &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argoCDName,
-					Namespace: ns.Name,
-				},
+				Name:      argoCDName,
+				Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Promoter: &argov1beta1api.PromoterSpec{
 						Enabled: new(true),
@@ -121,52 +118,38 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			apiServerClusterScopedName := fmt.Sprintf(promoterAPIServerResourceNameWithNamespace, ns.Name)
 
 			controllerServiceAccount = &corev1.ServiceAccount{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      promoterControllerResourceName,
-					Namespace: ns.Name,
-				},
+				Name:      promoterControllerResourceName,
+				Namespace: ns.Name,
 			}
 
 			apiServerServiceAccount = &corev1.ServiceAccount{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      promoterAPIServerResourceName,
-					Namespace: ns.Name,
-				},
+				Name:      promoterAPIServerResourceName,
+				Namespace: ns.Name,
 			}
 
 			controllerDeployment = &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      promoterControllerResourceName,
-					Namespace: ns.Name,
-				},
+				Name:      promoterControllerResourceName,
+				Namespace: ns.Name,
 			}
 
 			apiServerDeployment = &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      promoterAPIServerResourceName,
-					Namespace: ns.Name,
-				},
+				Name:      promoterAPIServerResourceName,
+				Namespace: ns.Name,
 			}
 
 			controllerService = &corev1.Service{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      promoterControllerResourceName,
-					Namespace: ns.Name,
-				},
+				Name:      promoterControllerResourceName,
+				Namespace: ns.Name,
 			}
 
 			apiServerService = &corev1.Service{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      promoterAPIServerResourceName,
-					Namespace: ns.Name,
-				},
+				Name:      promoterAPIServerResourceName,
+				Namespace: ns.Name,
 			}
 
 			controllerConfig = &promoter.ControllerConfiguration{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "promoter-controller-configuration",
-					Namespace: ns.Name,
-				},
+				Name:      "promoter-controller-configuration",
+				Namespace: ns.Name,
 			}
 
 			controllerClusterRoleNames = []string{controllerClusterScopedName}
@@ -176,15 +159,11 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			apiServerClusterRoleBindingNames = []string{apiServerClusterScopedName, apiServerClusterScopedName + "-promotionstrategydetails-viewer", apiServerClusterScopedName + "-auth-delegator"}
 
 			apiServerAPIService = &apiregistrationv1.APIService{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "v1alpha1.view.promoter.argoproj.io",
-				},
+				Name: "v1alpha1.view.promoter.argoproj.io",
 			}
 			apiServerRoleBinding = &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      apiServerClusterScopedName + "-extension-auth-reader",
-					Namespace: "kube-system",
-				},
+				Name:      apiServerClusterScopedName + "-extension-auth-reader",
+				Namespace: "kube-system",
 			}
 		})
 
@@ -351,10 +330,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				}
 
 				caBundleSecret := &corev1.Secret{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      apiServerCABundleSecretName,
-						Namespace: ns.Name,
-					},
+					Name:      apiServerCABundleSecretName,
+					Namespace: ns.Name,
 				}
 				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(caBundleSecret), caBundleSecret); err != nil {
 					return false
@@ -380,10 +357,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 		It("GitOps Promoter Argo CD UI Extension gets added to the ArgoCD Server Deployment", func() {
 			argoCD = &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argoCDName,
-					Namespace: ns.Name,
-				},
+				Name:      argoCDName,
+				Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Promoter: &argov1beta1api.PromoterSpec{
 						Enabled:                  new(true),
@@ -395,19 +370,15 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("Verifying that the argocd-server exists")
 			argoCDServer := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-server",
-					Namespace: ns.Name,
-				},
+				Name:      "test-server",
+				Namespace: ns.Name,
 			}
 			Eventually(argoCDServer, "60s", "5s").Should(k8sFixture.ExistByName())
 
 			By("Verifying that argocd-server has expected extensions volume")
 			Expect(argoCDServer).Should(deploymentFixture.HaveSpecTemplateSpecVolume(corev1.Volume{
-				Name: "argo-cd-operator-ui-extensions",
-				VolumeSource: corev1.VolumeSource{
-					EmptyDir: &corev1.EmptyDirVolumeSource{},
-				},
+				Name:     "argo-cd-operator-ui-extensions",
+				EmptyDir: &corev1.EmptyDirVolumeSource{},
 			}))
 
 			By("verify that the init container is as expected")

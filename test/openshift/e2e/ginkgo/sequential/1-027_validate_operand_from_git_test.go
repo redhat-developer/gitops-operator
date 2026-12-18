@@ -34,7 +34,6 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -71,7 +70,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			_, cleanup := fixture.CreateNamespaceWithCleanupFunc("argocd-027")
 			defer cleanup()
 			ArgoCD := &v1beta1.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd-027", Namespace: "argocd-027"},
+				Name: "argocd-027", Namespace: "argocd-027",
 			}
 			Expect(k8sClient.Create(ctx, ArgoCD)).To(Succeed())
 
@@ -82,7 +81,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating Argo CD Application in argocd-027 namespace")
 			app = &argocdv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd-027", Namespace: ArgoCD.Namespace},
+				Name: "argocd-027", Namespace: ArgoCD.Namespace,
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Source: &argocdv1alpha1.ApplicationSource{
 						Path:           "./test/examples/1-027_operand-from-git",
@@ -106,7 +105,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying test-1-27-custom NS is created and is managed by argocd-027, and Application deploys successfully")
 			test_1_27_custom = &corev1.Namespace{
-				ObjectMeta: metav1.ObjectMeta{Name: "test-1-27-custom"},
+				Name: "test-1-27-custom",
 			}
 
 			Eventually(test_1_27_custom, "5m", "5s").Should(k8sFixture.ExistByName())
@@ -117,16 +116,14 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("Verify Argo CD instance deployed by Argo CD becomes available")
 			argoCD_test_1_27_custom := &v1beta1.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd",
-					Namespace: "test-1-27-custom",
-				},
+				Name:      "argocd",
+				Namespace: "test-1-27-custom",
 			}
 			Eventually(argoCD_test_1_27_custom, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("creating a new simple Argo CD Application which deploys a simple guestbook app. The Application is defined in 'test-1-27-custom namespace'. That namespace is also where the guestbook application resources are deployed.")
 			guestbookApp := &argocdv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{Name: "guestbook", Namespace: argoCD_test_1_27_custom.Namespace},
+				Name: "guestbook", Namespace: argoCD_test_1_27_custom.Namespace,
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Source: &argocdv1alpha1.ApplicationSource{
 						Path:           "./test/examples/nginx",
@@ -151,13 +148,13 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("verifying expected Argo CD workloads exist in test-1-27-custom namespace")
 			deploymentsShouldExist := []string{"argocd-redis", "argocd-server", "argocd-repo-server", "nginx-deployment"}
 			for _, depl := range deploymentsShouldExist {
-				depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: depl, Namespace: test_1_27_custom.Name}}
+				depl := &appsv1.Deployment{Name: depl, Namespace: test_1_27_custom.Name}
 				Eventually(depl, "4m", "5s").Should(k8sFixture.ExistByName())
 				Eventually(depl, "4m", "5s").Should(deploymentFixture.HaveReplicas(1))
 				Eventually(depl, "4m", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
 			}
 
-			statefulSet := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "argocd-application-controller", Namespace: test_1_27_custom.Name}}
+			statefulSet := &appsv1.StatefulSet{Name: "argocd-application-controller", Namespace: test_1_27_custom.Name}
 			Eventually(statefulSet).Should(k8sFixture.ExistByName())
 			Eventually(statefulSet).Should(statefulsetFixture.HaveReplicas(1))
 			Eventually(statefulSet).Should(statefulsetFixture.HaveReadyReplicas(1))

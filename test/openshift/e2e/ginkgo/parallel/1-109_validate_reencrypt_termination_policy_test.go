@@ -8,7 +8,6 @@ import (
 	argocdFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/argocd"
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	routeFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/route"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
@@ -28,10 +27,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(openshiftGitOpsArgoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			serverRoute := &routev1.Route{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "openshift-gitops-server",
-					Namespace: "openshift-gitops",
-				},
+				Name:      "openshift-gitops-server",
+				Namespace: "openshift-gitops",
 			}
 			Eventually(serverRoute).Should(k8sFixture.ExistByName())
 			Expect(serverRoute.Spec.TLS).To(Equal(&routev1.TLSConfig{

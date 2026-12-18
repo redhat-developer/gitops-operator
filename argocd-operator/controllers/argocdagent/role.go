@@ -21,7 +21,6 @@ import (
 
 	v1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -158,20 +157,16 @@ func ReconcilePrincipalClusterRoles(client client.Client, compName string, cr *a
 
 func buildRole(compName string, cr *argoproj.ArgoCD) *v1.Role {
 	return &v1.Role{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, compName),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgentPrincipal(cr.Name, compName),
-		},
+		Name:      generateAgentResourceName(cr.Name, compName),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgentPrincipal(cr.Name, compName),
 	}
 }
 
 func buildClusterRole(compName string, cr *argoproj.ArgoCD) *v1.ClusterRole {
 	return &v1.ClusterRole{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, compName),
-			Labels: buildLabelsForAgentPrincipal(cr.Name, compName),
-		},
+		Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, compName),
+		Labels: buildLabelsForAgentPrincipal(cr.Name, compName),
 	}
 }
 
