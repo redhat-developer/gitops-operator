@@ -34,10 +34,13 @@ import (
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
 	"golang.org/x/mod/semver"
+	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/discovery"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/config"
 )
 
 const (
@@ -56,9 +59,16 @@ var (
 	oauthAPIFound      = false
 	olmAPIFound        = false
 
+	validatingAdmissionPolicyAPIFound = false
+
 	// verifyAPI is the function used to check API group availability.
 	// It defaults to argoutil.VerifyAPI and can be overridden in tests.
 	verifyAPI = argoutil.VerifyAPI
+
+	// verifyResourceAPI is the function used to check whether a specific resource is served by the
+	// cluster (group/version is not enough for some resources). It defaults to verifyServerResource
+	// and can be overridden in tests.
+	verifyResourceAPI = verifyServerResource
 )
 
 // GetClusterVersion returns the OpenShift Cluster version in which the operator is installed
@@ -103,6 +113,9 @@ func InspectCluster() error {
 		errs = append(errs, err)
 	}
 	if err := verifyRouteAPI(); err != nil {
+		errs = append(errs, err)
+	}
+	if err := verifyValidatingAdmissionPolicyAPI(); err != nil {
 		errs = append(errs, err)
 	}
 
@@ -246,6 +259,57 @@ func verifyOLMAPI() error {
 	}
 	olmAPIFound = found
 	return nil
+}
+
+// IsValidatingAdmissionPolicyAPIFound returns true if the ValidatingAdmissionPolicy resource is
+// served by the cluster. ValidatingAdmissionPolicy reached v1 in Kubernetes 1.30 (OpenShift 4.17).
+func IsValidatingAdmissionPolicyAPIFound() bool {
+	return validatingAdmissionPolicyAPIFound
+}
+
+// verifyValidatingAdmissionPolicyAPI checks whether the cluster serves the validatingadmissionpolicies
+// resource. A group/version probe is not sufficient here: the admissionregistration.k8s.io/v1 group has
+// been served for admission webhooks since long before ValidatingAdmissionPolicy was promoted into it in
+// Kubernetes 1.30, so the specific resource must be checked.
+func verifyValidatingAdmissionPolicyAPI() error {
+	found, err := verifyResourceAPI(
+		admissionregistrationv1.SchemeGroupVersion.Group,
+		admissionregistrationv1.SchemeGroupVersion.Version,
+		"validatingadmissionpolicies",
+	)
+	if err != nil {
+		return err
+	}
+	validatingAdmissionPolicyAPIFound = found
+	return nil
+}
+
+// verifyServerResource reports whether the named resource is served under the given group/version.
+func verifyServerResource(group, version, resource string) (bool, error) {
+	cfg, err := config.GetConfig()
+	if err != nil {
+		return false, err
+	}
+	discoveryClient, err := discovery.NewDiscoveryClientForConfig(cfg)
+	if err != nil {
+		return false, err
+	}
+
+	gv := metav1.GroupVersion{Group: group, Version: version}.String()
+	resourceList, err := discoveryClient.ServerResourcesForGroupVersion(gv)
+	if err != nil {
+		// The group/version itself is absent: the resource cannot be served.
+		if errors.IsNotFound(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	for _, r := range resourceList.APIResources {
+		if r.Name == resource {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func ProxyEnvVars(vars ...corev1.EnvVar) []corev1.EnvVar {

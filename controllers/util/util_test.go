@@ -87,12 +87,15 @@ func TestInspectCluster_RouteDetectedWithoutConfigAPI(t *testing.T) {
 	origConfig := configAPIFound
 	origOLM := olmAPIFound
 	origMonitoring := monitoringAPIFound
+	origVAP := validatingAdmissionPolicyAPIFound
 	t.Cleanup(func() {
 		routeAPIFound = origRoute
 		configAPIFound = origConfig
 		olmAPIFound = origOLM
 		monitoringAPIFound = origMonitoring
-		verifyAPI = argoutil.VerifyAPI // restore default
+		validatingAdmissionPolicyAPIFound = origVAP
+		verifyAPI = argoutil.VerifyAPI           // restore default
+		verifyResourceAPI = verifyServerResource // restore default
 	})
 
 	// Reset all flags before the test.
@@ -100,6 +103,7 @@ func TestInspectCluster_RouteDetectedWithoutConfigAPI(t *testing.T) {
 	configAPIFound = false
 	olmAPIFound = false
 	monitoringAPIFound = false
+	validatingAdmissionPolicyAPIFound = false
 
 	// Mock API verification: route.openshift.io is present, config.openshift.io is not.
 	verifyAPI = func(group, version string) (bool, error) {
@@ -110,6 +114,10 @@ func TestInspectCluster_RouteDetectedWithoutConfigAPI(t *testing.T) {
 			return false, nil
 		}
 		// All other API groups are absent.
+		return false, nil
+	}
+	// Mock resource-level verification so InspectCluster does not reach a real cluster.
+	verifyResourceAPI = func(group, version, resource string) (bool, error) {
 		return false, nil
 	}
 

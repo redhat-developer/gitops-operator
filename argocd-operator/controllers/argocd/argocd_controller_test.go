@@ -334,16 +334,22 @@ func TestReconcileArgoCD_LabelSelector(t *testing.T) {
 	argoutil.SetRouteAPIFound(true) // Setup Route API for tests that call full reconciler
 	logf.SetLogger(ZapLogger(true))
 	// ctx := context.Background()
+	// Each instance lives in its own namespace: a namespace supports a single Argo CD instance, so
+	// the operator reconciles only one instance per namespace (see single_instance.go). This test
+	// exercises LabelSelector filtering, which is independent of the namespace.
 	a := makeTestArgoCD(func(ac *argoproj.ArgoCD) {
 		ac.Name = "argo-test-1"
+		ac.Namespace = "argo-test-1-ns"
 		ac.Labels = map[string]string{"foo": "bar"}
 	})
 	b := makeTestArgoCD(func(ac *argoproj.ArgoCD) {
 		ac.Name = "argo-test-2"
+		ac.Namespace = "argo-test-2-ns"
 		ac.Labels = map[string]string{"testfoo": "testbar"}
 	})
 	c := makeTestArgoCD(func(ac *argoproj.ArgoCD) {
 		ac.Name = "argo-test-3"
+		ac.Namespace = "argo-test-3-ns"
 	})
 
 	resObjs := []client.Object{a, b, c}
@@ -354,6 +360,8 @@ func TestReconcileArgoCD_LabelSelector(t *testing.T) {
 	rt := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
 	assert.NoError(t, createNamespace(rt, a.Namespace, ""))
+	assert.NoError(t, createNamespace(rt, b.Namespace, ""))
+	assert.NoError(t, createNamespace(rt, c.Namespace, ""))
 
 	// All ArgoCD instances should be reconciled if no label-selctor is applied to the operator.
 
