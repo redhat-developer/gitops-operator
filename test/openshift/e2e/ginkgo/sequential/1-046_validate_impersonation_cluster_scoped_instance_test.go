@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-package parallel
+package sequential
 
 import (
 	"context"
@@ -27,38 +27,64 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 
 	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
-	"github.com/redhat-developer/gitops-operator/argocd-operator/tests/ginkgo/fixture"
-	applicationFixture "github.com/redhat-developer/gitops-operator/argocd-operator/tests/ginkgo/fixture/application"
-	appprojectFixture "github.com/redhat-developer/gitops-operator/argocd-operator/tests/ginkgo/fixture/appproject"
-	argocdFixture "github.com/redhat-developer/gitops-operator/argocd-operator/tests/ginkgo/fixture/argocd"
-	configmapFixture "github.com/redhat-developer/gitops-operator/argocd-operator/tests/ginkgo/fixture/configmap"
-	k8sFixture "github.com/redhat-developer/gitops-operator/argocd-operator/tests/ginkgo/fixture/k8s"
-	fixtureUtils "github.com/redhat-developer/gitops-operator/argocd-operator/tests/ginkgo/fixture/utils"
+	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
+	applicationFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/application"
+	appprojectFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/appproject"
+	argocdFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/argocd"
+	configmapFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/configmap"
+	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
+	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
+var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
-	Context("1-047_validate_impersonation_namespace_scoped_instance", func() {
+	// Sequential: modifies ARGOCD_CLUSTER_CONFIG_NAMESPACES on the shared operator
+	// Subscription/Deployment to create a cluster-scoped Argo CD instance.
+	Context("1-046_validate_impersonation_cluster_scoped_instance", func() {
 
 		var (
-			k8sClient client.Client
-			ctx       context.Context
+			k8sClient   client.Client
+			ctx         context.Context
+			argoCD_NS   *corev1.Namespace
+			guestbookNS *corev1.Namespace
 		)
 
 		BeforeEach(func() {
-			fixture.EnsureParallelCleanSlate()
+			fixture.EnsureSequentialCleanSlate()
 
 			k8sClient, _ = fixtureUtils.GetE2ETestKubeClient()
 			ctx = context.Background()
 		})
 
-		It("creates a namespace-scoped Argo CD instance, then verifies that when impersonation is enabled, that Argo CD is not able to deploy to a Namespace which the appproject does not have access to", func() {
+		AfterEach(func() {
+			fixture.OutputDebugOnFail(argoCD_NS, guestbookNS)
+		})
 
-			By("creating simple namespace-scoped Argo CD instance with impersonation enabled")
-			argoCD_NS, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			defer cleanupFunc()
+		It("creates a cluster-scoped Argo CD instance, then verifies that when impersonation is enabled, that Argo CD is not able to deploy to a Namespace which the appproject does not have access to", func() {
+
+			if fixture.EnvLocalRun() {
+				Skip("This test modifies ARGOCD_CLUSTER_CONFIG_NAMESPACES on the operator Subscription/Deployment, which is not supported for local runs")
+				return
+			}
+
+			By("creating namespace for cluster-scoped Argo CD instance")
+			var cleanupFunc func()
+			argoCD_NS, cleanupFunc = fixture.CreateNamespaceWithCleanupFunc("argocd-test-impersonation-1-046")
+			DeferCleanup(cleanupFunc)
+
+			By("adding the Argo CD namespace to ARGOCD_CLUSTER_CONFIG_NAMESPACES so the instance is cluster-scoped")
+			previous, err := fixture.GetEnvInOperatorSubscriptionOrDeployment("ARGOCD_CLUSTER_CONFIG_NAMESPACES")
+			Expect(err).ToNot(HaveOccurred())
+			fixture.SetEnvInOperatorSubscriptionOrDeployment("ARGOCD_CLUSTER_CONFIG_NAMESPACES", "openshift-gitops, "+argoCD_NS.Name)
+			DeferCleanup(func() {
+				if previous == nil {
+					Expect(fixture.RemoveEnvFromOperatorSubscriptionOrDeployment("ARGOCD_CLUSTER_CONFIG_NAMESPACES")).To(Succeed())
+				} else {
+					fixture.SetEnvInOperatorSubscriptionOrDeployment("ARGOCD_CLUSTER_CONFIG_NAMESPACES", *previous)
+				}
+			})
 
 			By("creating ArgoCD instance with application.sync.impersonation.enabled")
 			argoCD := &argov1beta1api.ArgoCD{
@@ -72,6 +98,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
 			By("waiting for ArgoCD CR to be reconciled and the instance to be ready")
+
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("verifying ConfigMap contains impersonation value specified in ArgoCD CR")
@@ -83,8 +110,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argocdCMConfigMap).Should(configmapFixture.HaveStringDataKeyValue("application.sync.impersonation.enabled", "true"))
 
 			By("creating guestbook namespace which we will deploy to")
-			guestbookNS, cleanupFunc := fixture.CreateManagedNamespaceWithCleanupFunc("guestbook-1-047", argoCD.Namespace)
-			defer cleanupFunc()
+			guestbookNS, cleanupFunc = fixture.CreateNamespaceWithCleanupFunc("guestbook-1-046")
+			DeferCleanup(cleanupFunc)
 
 			By("creating ServiceAccount in guestbook NS that Argo CD will deploy with")
 			serviceAccount := &corev1.ServiceAccount{
@@ -131,6 +158,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 					SourceRepos: []string{"https://github.com/argoproj/argocd-example-apps.git"},
 				},
 			}
+
 			Expect(k8sClient.Create(ctx, appProject)).Should(Succeed())
 
 			By("creating an Application which deploys to guestbook namespace, which should succeed to deploy")
@@ -155,6 +183,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 						Automated: &appv1alpha1.SyncPolicyAutomated{},
 						SyncOptions: []string{
 							"ServerSideApply=true",
+							"CreateNamespace=true",
 						},
 					},
 				},
@@ -162,21 +191,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, guestbookApplication)).To(Succeed())
 			Eventually(guestbookApplication, "4m", "5s").Should(applicationFixture.HaveSyncStatusCode(appv1alpha1.SyncStatusCodeSynced))
 
-			By("creating a new namespace 'guestbook-dev' which is managed by our argo cd instance")
-			guestbookDevNS, cleanupFunc := fixture.CreateManagedNamespaceWithCleanupFunc("guestbook-dev-1-047", argoCD.Namespace)
-			defer cleanupFunc()
-
-			By("waiting for managed-by roles to be created in guestbook-dev namespace")
-			appControllerRole := &rbacv1.Role{
-				Name:      "argocd-argocd-application-controller",
-				Namespace: guestbookDevNS.Name,
-			}
-			Eventually(appControllerRole, "4m", "5s").Should(k8sFixture.ExistByName())
-
-			By("updating AppProject destinations to allow deployment to new namespace, but we DON'T add a new serviceaccount within that namespace, as we did previously")
+			By("updating AppProject to allow deployment to a different namespace, but we DON'T add a new serviceaccount within that namespace, as we did previously")
 			appprojectFixture.Update(appProject, func(ap *appv1alpha1.AppProject) {
-				appProject.Spec.Destinations = append(appProject.Spec.Destinations, appv1alpha1.ApplicationDestination{
-					Namespace: guestbookDevNS.Name,
+				ap.Spec.Destinations = append(ap.Spec.Destinations, appv1alpha1.ApplicationDestination{
+					Namespace: "guestbook-dev-1-046", // yes, this is referencing a NS that doesn't exist
 					Server:    "https://kubernetes.default.svc",
 				})
 			})
@@ -187,7 +205,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				Namespace: argoCD.Namespace,
 				Spec: appv1alpha1.ApplicationSpec{
 					Destination: appv1alpha1.ApplicationDestination{
-						Namespace: guestbookDevNS.Name,
+						Namespace: "guestbook-dev-1-046", // yes, referencing a NS that doesn't exist
 						Server:    "https://kubernetes.default.svc",
 					},
 					Project: appProject.Name,
@@ -212,21 +230,20 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("verifying Argo CD is not able to deploy to that new namespace, because impersonation prevents it, since there is no matching service account defined in AppProject for Argo CD to use")
 			Eventually(guestbookDevApplication).Should(applicationFixture.HaveHealthStatusCode(health.HealthStatusMissing))
 
-			By("verifying ServiceAccount never existed in namespace")
+			By("verifying ServiceAccount never existed in namespace (which doesnt exist)")
 			guestbook_dev_ServiceAccount := &corev1.ServiceAccount{
 				Name:      "guestbook-deployer",
-				Namespace: guestbookDevNS.Name,
+				Namespace: "guestbook-dev-1-046",
 			}
 			Consistently(guestbook_dev_ServiceAccount).ShouldNot(k8sFixture.ExistByName())
 
 			By("verifying Application contains error message indicating that no matching service account exists in the appproject, which is required for impersonation")
-			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(guestbookDevApplication), guestbookDevApplication)).To(Succeed())
-
-			Eventually(guestbookDevApplication, "4m", "5s").Should(applicationFixture.HaveSyncStatusCode(appv1alpha1.SyncStatusCodeOutOfSync))
-
-			Expect(guestbookDevApplication.Status.OperationState).ToNot(BeNil())
-
-			Expect(guestbookDevApplication.Status.OperationState.Message).To(ContainSubstring("no matching service account found for destination server"))
+			// With Argo CD 3.6+ ServerSideApply→server-side diff, impersonation failures appear on
+			// Application conditions; OperationState often stays nil.
+			Eventually(guestbookDevApplication, "2m", "5s").Should(applicationFixture.HaveConditionMatching(
+				appv1alpha1.ApplicationConditionUnknownError,
+				"no matching service account found for destination server",
+			))
 
 		})
 	})
