@@ -23,7 +23,6 @@ import (
 	routev1 "github.com/openshift/api/route/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
@@ -44,11 +43,9 @@ const (
 // newRoute returns a new Route instance for the given ArgoCD.
 func newRoute(cr *argoproj.ArgoCD) *routev1.Route {
 	return &routev1.Route{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      cr.Name,
-			Namespace: cr.Namespace,
-			Labels:    argoutil.LabelsForCluster(cr),
-		},
+		Name:      cr.Name,
+		Namespace: cr.Namespace,
+		Labels:    argoutil.LabelsForCluster(cr),
 	}
 }
 

@@ -29,7 +29,6 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -89,7 +88,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Name: "argocd", Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					ApplicationSet: &argov1beta1api.ArgoCDApplicationSet{
 						Resources: initialResources,
@@ -147,7 +146,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			for _, deployment := range verifiedDeployments() {
 				By("verifying " + deployment)
 
-				depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: deployment, Namespace: ns.Name}}
+				depl := &appsv1.Deployment{Name: deployment, Namespace: ns.Name}
 				Eventually(depl).Should(k8sFixture.ExistByName())
 
 				if fixture.RunningOnOpenShift() {

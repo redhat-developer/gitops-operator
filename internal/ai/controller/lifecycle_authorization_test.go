@@ -219,8 +219,7 @@ func TestMissingDiagnosisOwnershipDoesNotRestoreRetryBudget(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, _, _, _, err = s.reconcileDiagnosis(context.Background(), "gitops", "demo")
-			var terminal *terminalDiagnosisError
-			if !errors.As(err, &terminal) {
+			if _, ok := errors.AsType[*terminalDiagnosisError](err); !ok {
 				t.Fatalf("missing instance identity did not fail closed: %v", err)
 			}
 			after, err := s.getApplication(context.Background(), "gitops", "demo")

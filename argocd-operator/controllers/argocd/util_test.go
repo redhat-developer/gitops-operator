@@ -639,8 +639,8 @@ func TestGetArgoApplicationContainerEnv(t *testing.T) {
 		{Name: "ARGOCD_RECONCILIATION_TIMEOUT", Value: "60s", ValueFrom: (*corev1.EnvVarSource)(nil)},
 		{Name: "ARGOCD_APPLICATION_CONTROLLER_PERSIST_RESOURCE_HEALTH", ValueFrom: &corev1.EnvVarSource{
 			ConfigMapKeyRef: &corev1.ConfigMapKeySelector{
-				LocalObjectReference: corev1.LocalObjectReference{Name: common.ArgoCDCmdParamsConfigMapName},
-				Key:                  "controller.resource.health.persist",
+				Name: common.ArgoCDCmdParamsConfigMapName,
+				Key:  "controller.resource.health.persist",
 			},
 		}},
 	}
@@ -929,18 +929,15 @@ func TestRemoveManagedByLabelFromNamespaces(t *testing.T) {
 	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, runtimeObjs)
 	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
-	nsArgocd := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{
-		Name: a.Namespace,
-	}}
+	nsArgocd := &corev1.Namespace{
+		Name: a.Namespace}
 	err := r.Create(context.TODO(), nsArgocd)
 	assert.NoError(t, err)
 
 	ns := &corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "testNamespace",
-			Labels: map[string]string{
-				common.ArgoCDManagedByLabel: a.Namespace,
-			},
+		Name: "testNamespace",
+		Labels: map[string]string{
+			common.ArgoCDManagedByLabel: a.Namespace,
 		},
 	}
 
@@ -948,11 +945,9 @@ func TestRemoveManagedByLabelFromNamespaces(t *testing.T) {
 	assert.NoError(t, err)
 
 	ns2 := &corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "testNamespace2",
-			Labels: map[string]string{
-				common.ArgoCDManagedByLabel: a.Namespace,
-			},
+		Name: "testNamespace2",
+		Labels: map[string]string{
+			common.ArgoCDManagedByLabel: a.Namespace,
 		},
 	}
 
@@ -960,11 +955,9 @@ func TestRemoveManagedByLabelFromNamespaces(t *testing.T) {
 	assert.NoError(t, err)
 
 	ns3 := &corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "testNamespace3",
-			Labels: map[string]string{
-				common.ArgoCDManagedByLabel: "newNamespace",
-			},
+		Name: "testNamespace3",
+		Labels: map[string]string{
+			common.ArgoCDManagedByLabel: "newNamespace",
 		},
 	}
 
@@ -992,36 +985,28 @@ func TestSetManagedNamespaces(t *testing.T) {
 	a := makeTestArgoCD()
 
 	ns1 := corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "test-namespace-1",
-			Labels: map[string]string{
-				common.ArgoCDManagedByLabel: testNamespace,
-			},
+		Name: "test-namespace-1",
+		Labels: map[string]string{
+			common.ArgoCDManagedByLabel: testNamespace,
 		},
 	}
 
 	ns2 := corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "test-namespace-2",
-			Labels: map[string]string{
-				common.ArgoCDManagedByLabel: testNamespace,
-			},
+		Name: "test-namespace-2",
+		Labels: map[string]string{
+			common.ArgoCDManagedByLabel: testNamespace,
 		},
 	}
 
 	ns3 := corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "test-namespace-3",
-			Labels: map[string]string{
-				common.ArgoCDManagedByLabel: "random-namespace",
-			},
+		Name: "test-namespace-3",
+		Labels: map[string]string{
+			common.ArgoCDManagedByLabel: "random-namespace",
 		},
 	}
 
 	ns4 := corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "test-namespace-4",
-		},
+		Name: "test-namespace-4",
 	}
 
 	resObjs := []client.Object{a, &ns1, &ns2, &ns3, &ns4}
@@ -1051,11 +1036,9 @@ func TestSetManagedSourceNamespaces(t *testing.T) {
 		},
 	}
 	ns1 := corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "test-namespace-1",
-			Labels: map[string]string{
-				common.ArgoCDManagedByClusterArgoCDLabel: testNamespace,
-			},
+		Name: "test-namespace-1",
+		Labels: map[string]string{
+			common.ArgoCDManagedByClusterArgoCDLabel: testNamespace,
 		},
 	}
 
@@ -1081,20 +1064,14 @@ func TestGetSourceNamespacesWithWildcardPatternNamespace(t *testing.T) {
 		},
 	}
 	ns1 := corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "test-namespace-1",
-		},
+		Name: "test-namespace-1",
 	}
 
 	ns2 := corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "test-namespace-2",
-		},
+		Name: "test-namespace-2",
 	}
 	ns3 := corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "other-namespace",
-		},
+		Name: "other-namespace",
 	}
 
 	resObjs := []client.Object{a, &ns1, &ns2, &ns3}
@@ -1120,19 +1097,13 @@ func TestGetSourceNamespacesWithSpecificNamespace(t *testing.T) {
 		},
 	}
 	ns1 := corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "test",
-		},
+		Name: "test",
 	}
 	ns2 := corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "test-namespace-1",
-		},
+		Name: "test-namespace-1",
 	}
 	ns3 := corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "other-namespace",
-		},
+		Name: "other-namespace",
 	}
 
 	resObjs := []client.Object{a, &ns1, &ns2, &ns3}
@@ -1159,24 +1130,16 @@ func TestGetSourceNamespacesWithMultipleSourceNamespaces(t *testing.T) {
 		},
 	}
 	ns1 := corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "test",
-		},
+		Name: "test",
 	}
 	ns2 := corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "test-namespace-1",
-		},
+		Name: "test-namespace-1",
 	}
 	ns3 := corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "dev-namespace-1",
-		},
+		Name: "dev-namespace-1",
 	}
 	ns4 := corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "other-namespace",
-		},
+		Name: "other-namespace",
 	}
 
 	resObjs := []client.Object{a, &ns1, &ns2, &ns3, &ns4}
@@ -1203,19 +1166,13 @@ func TestGetSourceNamespacesWithWildCardNamespace(t *testing.T) {
 		},
 	}
 	ns1 := corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "test-namespace-1",
-		},
+		Name: "test-namespace-1",
 	}
 	ns2 := corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "test-namespace-2",
-		},
+		Name: "test-namespace-2",
 	}
 	ns3 := corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "other-namespace",
-		},
+		Name: "other-namespace",
 	}
 
 	resObjs := []client.Object{a, &ns1, &ns2, &ns3}
@@ -1241,19 +1198,13 @@ func TestGetSourceNamespacesWithRegExpNamespace(t *testing.T) {
 		},
 	}
 	ns1 := corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "testtest",
-		},
+		Name: "testtest",
 	}
 	ns2 := corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "test123test",
-		},
+		Name: "test123test",
 	}
 	ns3 := corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "test-abc-test",
-		},
+		Name: "test-abc-test",
 	}
 
 	resObjs := []client.Object{a, &ns1, &ns2, &ns3}
@@ -1446,10 +1397,8 @@ func TestUpdateStatusConditionOfArgoCD_Success(t *testing.T) {
 	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
 	argocd := argoproj.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test-rm-1",
-			Namespace: "test-ns-1",
-		},
+		Name:      "test-rm-1",
+		Namespace: "test-ns-1",
 	}
 
 	assert.NoError(t, createNamespace(r, argocd.Namespace, ""))
@@ -1475,10 +1424,8 @@ func TestUpdateStatusConditionOfArgoCD_Fail(t *testing.T) {
 	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
 	argocd := argoproj.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test-rm-1",
-			Namespace: "test-ns-1",
-		},
+		Name:      "test-rm-1",
+		Namespace: "test-ns-1",
 	}
 
 	assert.NoError(t, createNamespace(r, argocd.Namespace, ""))
@@ -1694,9 +1641,7 @@ func TestNamespaceManagementHandlers(t *testing.T) {
 
 		// Remove the ArgoCDManagedBy label to allow cleanup to proceed
 		ns := &corev1.Namespace{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: testNamespace,
-			},
+			Name: testNamespace,
 		}
 
 		resObjs := []client.Object{argoCDOld, argoCDNew, ns}
@@ -1729,17 +1674,16 @@ func TestNamespaceManagementHandlers(t *testing.T) {
 		argoCD := makeArgoCD()
 
 		oldNSMgmt := &argoproj.NamespaceManagement{
-			ObjectMeta: metav1.ObjectMeta{Name: "ns1", Namespace: testNamespace},
-			Spec:       argoproj.NamespaceManagementSpec{ManagedBy: "old"},
+			Name: "ns1", Namespace: testNamespace,
+			Spec: argoproj.NamespaceManagementSpec{ManagedBy: "old"},
 		}
 		newNSMgmt := &argoproj.NamespaceManagement{
-			ObjectMeta: metav1.ObjectMeta{Name: "ns2", Namespace: testNamespace},
-			Spec:       argoproj.NamespaceManagementSpec{ManagedBy: "new"},
+			Name: "ns2", Namespace: testNamespace,
+			Spec: argoproj.NamespaceManagementSpec{ManagedBy: "new"},
 		}
 
-		ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{
-			Name: "old",
-		}}
+		ns := &corev1.Namespace{
+			Name: "old"}
 
 		resObjs := []client.Object{argoCD, ns, oldNSMgmt, newNSMgmt}
 		subresObjs := []client.Object{argoCD, ns, oldNSMgmt, newNSMgmt}
@@ -1768,8 +1712,8 @@ func TestNamespaceManagementHandlers(t *testing.T) {
 		argoCD := makeArgoCD()
 
 		nsMgmt := &argoproj.NamespaceManagement{
-			ObjectMeta: metav1.ObjectMeta{Name: "ns", Namespace: testNamespace},
-			Spec:       argoproj.NamespaceManagementSpec{ManagedBy: "argocd"},
+			Name: "ns", Namespace: testNamespace,
+			Spec: argoproj.NamespaceManagementSpec{ManagedBy: "argocd"},
 		}
 
 		resObjs := []client.Object{argoCD, nsMgmt}

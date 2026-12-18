@@ -28,7 +28,6 @@ import (
 	statefulsetFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/statefulset"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -54,17 +53,15 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating Argo CD CR with ApplicationSet controller enabled")
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: argoCDName, Namespace: ns.Name},
+				Name: argoCDName, Namespace: ns.Name,
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("verifying application-controller StatefulSet has the expected value for HOME")
 			ss := &appsv1.StatefulSet{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argoCD.Name + "-application-controller",
-					Namespace: argoCD.Namespace,
-				},
+				Name:      argoCD.Name + "-application-controller",
+				Namespace: argoCD.Namespace,
 			}
 			Eventually(ss).Should(k8sFixture.ExistByName())
 

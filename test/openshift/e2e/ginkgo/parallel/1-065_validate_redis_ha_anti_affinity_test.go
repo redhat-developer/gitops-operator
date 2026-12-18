@@ -61,7 +61,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Name: "argocd", Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					HA: argov1beta1api.ArgoCDHASpec{
 						Enabled: true,
@@ -75,7 +75,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying redis HA server exists and has the appropriate anti-affinity")
 			redisHAStatefulSet := &appsv1.StatefulSet{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd-redis-ha-server", Namespace: ns.Name},
+				Name: "argocd-redis-ha-server", Namespace: ns.Name,
 			}
 			Eventually(redisHAStatefulSet).Should(k8sFixture.ExistByName())
 

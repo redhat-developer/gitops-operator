@@ -68,20 +68,20 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			operatorNamespace := "openshift-gitops-operator"
 
 			By("verifying plugin Deployment exists in operator namespace and is ready")
-			pluginDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "gitops-plugin", Namespace: operatorNamespace}}
+			pluginDepl := &appsv1.Deployment{Name: "gitops-plugin", Namespace: operatorNamespace}
 			Eventually(pluginDepl, "3m", "5s").Should(k8sFixture.ExistByName())
 			Eventually(pluginDepl, "3m", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
 
 			By("verifying plugin Service exists in operator namespace")
-			pluginSvc := &corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: "gitops-plugin", Namespace: operatorNamespace}}
+			pluginSvc := &corev1.Service{Name: "gitops-plugin", Namespace: operatorNamespace}
 			Eventually(pluginSvc, "60s", "5s").Should(k8sFixture.ExistByName())
 
 			By("verifying plugin ConfigMap exists in operator namespace")
-			pluginCM := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "httpd-cfg", Namespace: operatorNamespace}}
+			pluginCM := &corev1.ConfigMap{Name: "httpd-cfg", Namespace: operatorNamespace}
 			Eventually(pluginCM, "60s", "5s").Should(k8sFixture.ExistByName())
 
 			By("verifying ConsolePlugin CR backend points to operator namespace")
-			consolePlugin := &consolev1.ConsolePlugin{ObjectMeta: metav1.ObjectMeta{Name: "gitops-plugin"}}
+			consolePlugin := &consolev1.ConsolePlugin{Name: "gitops-plugin"}
 			Eventually(consolePlugin, "60s", "5s").Should(k8sFixture.ExistByName())
 			err := k8sClient.Get(context.Background(), client.ObjectKeyFromObject(consolePlugin), consolePlugin)
 			Expect(err).ToNot(HaveOccurred())
@@ -89,13 +89,13 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Expect(consolePlugin.Spec.Backend.Service.Namespace).To(Equal(operatorNamespace))
 
 			By("verifying plugin resources do NOT exist in openshift-gitops namespace")
-			oldDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "gitops-plugin", Namespace: "openshift-gitops"}}
+			oldDepl := &appsv1.Deployment{Name: "gitops-plugin", Namespace: "openshift-gitops"}
 			Eventually(oldDepl).Should(k8sFixture.NotExistByName())
 
-			oldSvc := &corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: "gitops-plugin", Namespace: "openshift-gitops"}}
+			oldSvc := &corev1.Service{Name: "gitops-plugin", Namespace: "openshift-gitops"}
 			Eventually(oldSvc).Should(k8sFixture.NotExistByName())
 
-			oldCM := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "httpd-cfg", Namespace: "openshift-gitops"}}
+			oldCM := &corev1.ConfigMap{Name: "httpd-cfg", Namespace: "openshift-gitops"}
 			Eventually(oldCM).Should(k8sFixture.NotExistByName())
 		})
 
@@ -111,17 +111,15 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			operatorNamespace := "openshift-gitops-operator"
 
 			By("waiting for plugin deployment to be ready in operator namespace before proceeding")
-			readyDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "gitops-plugin", Namespace: operatorNamespace}}
+			readyDepl := &appsv1.Deployment{Name: "gitops-plugin", Namespace: operatorNamespace}
 			Eventually(readyDepl, "5m", "5s").Should(k8sFixture.ExistByName())
 			Eventually(readyDepl, "3m", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
 
 			By("creating fake plugin resources in the old namespace to simulate a pre-upgrade installation")
 			oldDepl := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "gitops-plugin",
-					Namespace: oldNamespace,
-					Labels:    map[string]string{"app": "gitops-plugin"},
-				},
+				Name:      "gitops-plugin",
+				Namespace: oldNamespace,
+				Labels:    map[string]string{"app": "gitops-plugin"},
 				Spec: appsv1.DeploymentSpec{
 					Selector: &metav1.LabelSelector{
 						MatchLabels: map[string]string{"app": "gitops-plugin"},
@@ -139,11 +137,9 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, oldDepl)).To(Succeed())
 
 			oldSvc := &corev1.Service{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "gitops-plugin",
-					Namespace: oldNamespace,
-					Labels:    map[string]string{"app": "gitops-plugin"},
-				},
+				Name:      "gitops-plugin",
+				Namespace: oldNamespace,
+				Labels:    map[string]string{"app": "gitops-plugin"},
 				Spec: corev1.ServiceSpec{
 					Selector: map[string]string{"app": "gitops-plugin"},
 					Ports:    []corev1.ServicePort{{Port: 9001, Protocol: corev1.ProtocolTCP}},
@@ -152,18 +148,16 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, oldSvc)).To(Succeed())
 
 			oldCM := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "httpd-cfg",
-					Namespace: oldNamespace,
-					Labels:    map[string]string{"app": "gitops-plugin"},
-				},
-				Data: map[string]string{"test": "data"},
+				Name:      "httpd-cfg",
+				Namespace: oldNamespace,
+				Labels:    map[string]string{"app": "gitops-plugin"},
+				Data:      map[string]string{"test": "data"},
 			}
 			Expect(k8sClient.Create(ctx, oldCM)).To(Succeed())
 
 			By("triggering reconciliation by updating GitopsService spec")
 			gitopsService := &gitopsoperatorv1alpha1.GitopsService{
-				ObjectMeta: metav1.ObjectMeta{Name: "cluster"},
+				Name: "cluster",
 			}
 			gitopsserviceFixture.Update(gitopsService, func(gs *gitopsoperatorv1alpha1.GitopsService) {
 				gs.Spec.Tolerations = append(gs.Spec.Tolerations, corev1.Toleration{
@@ -179,14 +173,14 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Eventually(oldCM, "5m", "5s").Should(k8sFixture.NotExistByName())
 
 			By("verifying plugin resources still exist in the operator namespace")
-			newDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "gitops-plugin", Namespace: operatorNamespace}}
+			newDepl := &appsv1.Deployment{Name: "gitops-plugin", Namespace: operatorNamespace}
 			Eventually(newDepl, "3m", "5s").Should(k8sFixture.ExistByName())
 			Eventually(newDepl, "3m", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
 
-			newSvc := &corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: "gitops-plugin", Namespace: operatorNamespace}}
+			newSvc := &corev1.Service{Name: "gitops-plugin", Namespace: operatorNamespace}
 			Eventually(newSvc, "60s", "5s").Should(k8sFixture.ExistByName())
 
-			newCM := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "httpd-cfg", Namespace: operatorNamespace}}
+			newCM := &corev1.ConfigMap{Name: "httpd-cfg", Namespace: operatorNamespace}
 			Eventually(newCM, "60s", "5s").Should(k8sFixture.ExistByName())
 
 		})

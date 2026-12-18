@@ -23,7 +23,6 @@ import (
 	. "github.com/onsi/gomega"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
@@ -57,10 +56,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			ns := fixture.CreatePerTestNs()
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd",
-					Namespace: ns.Name,
-				},
+				Name:      "argocd",
+				Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					SSO: &argov1beta1api.ArgoCDSSOSpec{
 						Provider: argov1beta1api.SSOProviderTypeDex,
@@ -113,20 +110,16 @@ g, admin-group, role:admin`),
 
 			By("verifying dex Deployment is running")
 			dexDepl := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-dex-server",
-					Namespace: ns.Name,
-				},
+				Name:      "argocd-dex-server",
+				Namespace: ns.Name,
 			}
 			Eventually(dexDepl).Should(k8sFixture.ExistByName())
 			Eventually(dexDepl, "2m", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
 
 			By("verifying value in argocd-rbac-cm matches value from ArgoCD CR")
 			argocd_rbac_cmConfigMap := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-rbac-cm",
-					Namespace: ns.Name,
-				},
+				Name:      "argocd-rbac-cm",
+				Namespace: ns.Name,
 			}
 			Eventually(argocd_rbac_cmConfigMap).Should(k8sFixture.ExistByName())
 			Eventually(argocd_rbac_cmConfigMap).Should(configmap.HaveStringDataKeyValue("policy.csv", `

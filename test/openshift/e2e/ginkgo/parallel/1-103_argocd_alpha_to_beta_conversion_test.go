@@ -26,7 +26,6 @@ import (
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
 	argocdFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/argocd"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -57,7 +56,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			oldArgoCD := &argov1alpha1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Name: "argocd", Namespace: ns.Name,
 				Spec: argov1alpha1api.ArgoCDSpec{
 					Dex: &argov1alpha1api.ArgoCDDexSpec{
 						OpenShiftOAuth: true,
@@ -73,7 +72,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("retrieving the ArgoCD CR using the v1beta1 API")
 			newArgoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Name: "argocd", Namespace: ns.Name,
 			}
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(newArgoCD), newArgoCD)).To(Succeed())
 

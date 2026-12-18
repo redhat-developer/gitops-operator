@@ -18,7 +18,6 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -44,7 +43,7 @@ func addDynamicPluginEnv(csv *olmv1alpha1.ClusterServiceVersion, ocVersion strin
 }
 
 func verifyResourceConstraints(k8sClient client.Client, deplName, namespace string, expectedReq, expectedLim corev1.ResourceList) {
-	depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: deplName, Namespace: namespace}}
+	depl := &appsv1.Deployment{Name: deplName, Namespace: namespace}
 	Eventually(func() corev1.ResourceRequirements {
 		_ = k8sClient.Get(context.Background(), client.ObjectKeyFromObject(depl), depl)
 		containers := depl.Spec.Template.Spec.Containers
@@ -86,23 +85,23 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			}
 			addDynamicPluginEnv(csv, ocVersion)
 
-			depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "gitops-plugin", Namespace: "openshift-gitops-operator"}}
+			depl := &appsv1.Deployment{Name: "gitops-plugin", Namespace: "openshift-gitops-operator"}
 			Eventually(depl, "3m", "5s").Should(k8sFixture.ExistByName())
 			Eventually(depl, "60s", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
 
 			Expect(k8sClient.Delete(context.Background(), &gitopsoperatorv1alpha1.GitopsService{
-				ObjectMeta: metav1.ObjectMeta{Name: "cluster", Namespace: "openshift-gitops"},
+				Name: "cluster", Namespace: "openshift-gitops",
 			})).To(Succeed())
 			Eventually(func() bool {
 				gitopsService := &gitopsoperatorv1alpha1.GitopsService{
-					ObjectMeta: metav1.ObjectMeta{Name: "cluster", Namespace: "openshift-gitops"},
+					Name: "cluster", Namespace: "openshift-gitops",
 				}
 				err := k8sClient.Get(context.Background(), client.ObjectKeyFromObject(gitopsService), gitopsService)
 				return err != nil
 			}).Should(BeTrue())
 
 			gitops := &gitopsoperatorv1alpha1.GitopsService{
-				ObjectMeta: metav1.ObjectMeta{Name: "cluster", Namespace: "openshift-gitops"},
+				Name: "cluster", Namespace: "openshift-gitops",
 				Spec: gitopsoperatorv1alpha1.GitopsServiceSpec{
 					ConsolePlugin: &gitopsoperatorv1alpha1.ConsolePluginStruct{
 						Backend: &gitopsoperatorv1alpha1.BackendStruct{
@@ -167,12 +166,12 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			}
 			addDynamicPluginEnv(csv, ocVersion)
 
-			depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "gitops-plugin", Namespace: "openshift-gitops-operator"}}
+			depl := &appsv1.Deployment{Name: "gitops-plugin", Namespace: "openshift-gitops-operator"}
 			Eventually(depl, "3m", "5s").Should(k8sFixture.ExistByName())
 			Eventually(depl, "60s", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
 
 			gitopsService := &gitopsoperatorv1alpha1.GitopsService{
-				ObjectMeta: metav1.ObjectMeta{Name: "cluster", Namespace: "openshift-gitops"},
+				Name: "cluster", Namespace: "openshift-gitops",
 			}
 			Expect(gitopsService).To(k8sFixture.ExistByName())
 
@@ -238,12 +237,12 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			}
 			addDynamicPluginEnv(csv, ocVersion)
 
-			depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "gitops-plugin", Namespace: "openshift-gitops-operator"}}
+			depl := &appsv1.Deployment{Name: "gitops-plugin", Namespace: "openshift-gitops-operator"}
 			Eventually(depl, "3m", "5s").Should(k8sFixture.ExistByName())
 			Eventually(depl, "60s", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
 
 			gitopsService := &gitopsoperatorv1alpha1.GitopsService{
-				ObjectMeta: metav1.ObjectMeta{Name: "cluster", Namespace: "openshift-gitops"},
+				Name: "cluster", Namespace: "openshift-gitops",
 			}
 			Expect(gitopsService).To(k8sFixture.ExistByName())
 

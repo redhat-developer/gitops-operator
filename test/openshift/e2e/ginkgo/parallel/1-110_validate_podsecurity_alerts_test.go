@@ -8,7 +8,6 @@ import (
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 const (
@@ -30,9 +29,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 		It("verifies openshift-gitops: operator sets podSecurityLabelSync and OpenShift sets audit to restricted", Label("openshift"), func() {
 			gitopsNS := &corev1.Namespace{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "openshift-gitops",
-				},
+				Name: "openshift-gitops",
 			}
 			Eventually(gitopsNS).Should(k8sFixture.ExistByName())
 

@@ -128,10 +128,8 @@ func TestReconcileAgentServiceMonitor_ServiceMonitorExists_PrometheusDisabled(t 
 	cr := makeTestArgoCD(withAgentEnabled(true))
 
 	existingSM := &monitoringv1.ServiceMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testAgentCompName) + "-metrics",
-			Namespace: cr.Namespace,
-		},
+		Name:      generateAgentResourceName(cr.Name, testAgentCompName) + "-metrics",
+		Namespace: cr.Namespace,
 	}
 
 	resObjs := []client.Object{cr, existingSM}
@@ -156,10 +154,8 @@ func TestReconcileAgentServiceMonitor_ServiceMonitorExists_AgentDisabled(t *test
 	cr := makeTestArgoCD(withAgentEnabled(false))
 
 	existingSM := &monitoringv1.ServiceMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testAgentCompName) + "-metrics",
-			Namespace: cr.Namespace,
-		},
+		Name:      generateAgentResourceName(cr.Name, testAgentCompName) + "-metrics",
+		Namespace: cr.Namespace,
 	}
 
 	resObjs := []client.Object{cr, existingSM}
@@ -184,10 +180,8 @@ func TestReconcileAgentServiceMonitor_ServiceMonitorExists_AgentEnabled(t *testi
 	cr := makeTestArgoCD(withAgentEnabled(true))
 
 	existingSM := &monitoringv1.ServiceMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testAgentCompName) + "-metrics",
-			Namespace: cr.Namespace,
-		},
+		Name:      generateAgentResourceName(cr.Name, testAgentCompName) + "-metrics",
+		Namespace: cr.Namespace,
 	}
 
 	resObjs := []client.Object{cr, existingSM}
@@ -212,10 +206,8 @@ func TestReconcileAgentServiceMonitor_ServiceMonitorExists_AgentEnabled_Differen
 	cr := makeTestArgoCD(withAgentEnabled(true))
 
 	existingSM := &monitoringv1.ServiceMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testAgentCompName) + "-metrics",
-			Namespace: cr.Namespace,
-		},
+		Name:      generateAgentResourceName(cr.Name, testAgentCompName) + "-metrics",
+		Namespace: cr.Namespace,
 		Spec: monitoringv1.ServiceMonitorSpec{
 			Selector: metav1.LabelSelector{
 				MatchLabels: map[string]string{
@@ -279,10 +271,8 @@ func TestReconcileAgentServiceMonitor_ServiceMonitorExists_AgentNotSet(t *testin
 	cr := makeTestArgoCD()
 
 	existingSM := &monitoringv1.ServiceMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testAgentCompName) + "-metrics",
-			Namespace: cr.Namespace,
-		},
+		Name:      generateAgentResourceName(cr.Name, testAgentCompName) + "-metrics",
+		Namespace: cr.Namespace,
 	}
 
 	resObjs := []client.Object{cr, existingSM}
@@ -341,10 +331,8 @@ func TestReconcileAgentServiceMonitor_UpdateMetrics(t *testing.T) {
 	cr := makeTestArgoCD(withAgentEnabled(true), withAgentMetrics("120s", "50s"))
 
 	existingSM := &monitoringv1.ServiceMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testAgentCompName) + "-metrics",
-			Namespace: cr.Namespace,
-		},
+		Name:      generateAgentResourceName(cr.Name, testAgentCompName) + "-metrics",
+		Namespace: cr.Namespace,
 		Spec: monitoringv1.ServiceMonitorSpec{
 			Selector: metav1.LabelSelector{
 				MatchLabels: map[string]string{

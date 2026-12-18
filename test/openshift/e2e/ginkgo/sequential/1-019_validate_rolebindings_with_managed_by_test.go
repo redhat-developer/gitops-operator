@@ -22,7 +22,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	rbacv1 "k8s.io/api/rbac/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
@@ -59,7 +58,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating a namespace in central-argocd")
 			argoCD_central := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: centralArgoCD_NS.Name, Labels: map[string]string{"example": "basic"}},
+				Name: "example-argocd", Namespace: centralArgoCD_NS.Name, Labels: map[string]string{"example": "basic"},
 				Spec: argov1beta1api.ArgoCDSpec{
 					SSO: &argov1beta1api.ArgoCDSSOSpec{
 						Provider: argov1beta1api.SSOProviderTypeDex,
@@ -73,20 +72,18 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying roles/rolebindings exist in central Argo CD ns")
 			appControllerRole_central := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-argocd-application-controller", Namespace: centralArgoCD_NS.Name},
+				Name: "example-argocd-argocd-application-controller", Namespace: centralArgoCD_NS.Name,
 			}
 			Eventually(appControllerRole_central).Should(k8sFixture.ExistByName())
 
 			serverRole_central := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-argocd-server", Namespace: centralArgoCD_NS.Name},
+				Name: "example-argocd-argocd-server", Namespace: centralArgoCD_NS.Name,
 			}
 			Eventually(serverRole_central).Should(k8sFixture.ExistByName())
 
 			appControllerRoleBinding_central := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-argocd-application-controller",
-					Namespace: centralArgoCD_NS.Name,
-				},
+				Name:      "example-argocd-argocd-application-controller",
+				Namespace: centralArgoCD_NS.Name,
 			}
 			Eventually(appControllerRoleBinding_central).Should(k8sFixture.ExistByName())
 			Eventually(appControllerRoleBinding_central).Should(rolebinding.HaveRoleRef(rbacv1.RoleRef{
@@ -96,10 +93,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			}))
 
 			serverRoleBinding_central := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-argocd-server",
-					Namespace: "central-argocd",
-				},
+				Name:      "example-argocd-argocd-server",
+				Namespace: "central-argocd",
 			}
 			Eventually(serverRoleBinding_central).Should(k8sFixture.ExistByName())
 			Eventually(serverRoleBinding_central).Should(rolebinding.HaveRoleRef(rbacv1.RoleRef{
@@ -110,7 +105,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating new Argo CD instance in namespace that is managed by another Argo CD instance")
 			argoCD1 := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "child-argocd", Namespace: argocd1_NS.Name},
+				Name: "child-argocd", Namespace: argocd1_NS.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					SSO: &argov1beta1api.ArgoCDSSOSpec{
 						Provider: argov1beta1api.SSOProviderTypeDex,
@@ -124,20 +119,18 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying the central Argo CD roles are still as expected")
 			appControllerRole_central = &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-argocd-application-controller", Namespace: centralArgoCD_NS.Name},
+				Name: "example-argocd-argocd-application-controller", Namespace: centralArgoCD_NS.Name,
 			}
 			Eventually(appControllerRole_central).Should(k8sFixture.ExistByName())
 
 			serverRole_central = &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-argocd-server", Namespace: centralArgoCD_NS.Name},
+				Name: "example-argocd-argocd-server", Namespace: centralArgoCD_NS.Name,
 			}
 			Eventually(serverRole_central).Should(k8sFixture.ExistByName())
 
 			appControllerRoleBinding_central = &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-argocd-application-controller",
-					Namespace: centralArgoCD_NS.Name,
-				},
+				Name:      "example-argocd-argocd-application-controller",
+				Namespace: centralArgoCD_NS.Name,
 			}
 			Eventually(appControllerRoleBinding_central).Should(k8sFixture.ExistByName())
 			Eventually(appControllerRoleBinding_central).Should(rolebinding.HaveRoleRef(rbacv1.RoleRef{
@@ -147,10 +140,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			}))
 
 			serverRoleBinding_central = &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-argocd-server",
-					Namespace: "central-argocd",
-				},
+				Name:      "example-argocd-argocd-server",
+				Namespace: "central-argocd",
 			}
 			Eventually(serverRoleBinding_central).Should(k8sFixture.ExistByName())
 			Eventually(serverRoleBinding_central).Should(rolebinding.HaveRoleRef(rbacv1.RoleRef{
@@ -165,7 +156,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			for _, roleToCheck := range rolesToCheck {
 				role := &rbacv1.Role{
-					ObjectMeta: metav1.ObjectMeta{Name: roleToCheck, Namespace: argocd1_NS.Name},
+					Name: roleToCheck, Namespace: argocd1_NS.Name,
 				}
 				Eventually(role).Should(k8sFixture.ExistByName())
 
@@ -175,10 +166,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			for _, roleBindingToCheck := range roleBindingsToCheck {
 				roleBinding := &rbacv1.RoleBinding{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      roleBindingToCheck,
-						Namespace: argocd1_NS.Name,
-					},
+					Name:      roleBindingToCheck,
+					Namespace: argocd1_NS.Name,
 				}
 				Eventually(roleBinding).Should(k8sFixture.ExistByName())
 				Eventually(roleBinding).Should(rolebinding.HaveRoleRef(rbacv1.RoleRef{

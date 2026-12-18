@@ -21,7 +21,6 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
@@ -104,11 +103,9 @@ func ReconcilePromoterServiceAccount(client client.Client, compName string, cr *
 // buildPromoterServiceAccount creates a ServiceAccountObject with metadata
 func buildPromoterServiceAccount(compName string, cr *argoproj.ArgoCD) *corev1.ServiceAccount {
 	return &corev1.ServiceAccount{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generatePromoterResourceName(compName, cr),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForPromoterResources(compName, cr),
-		},
+		Name:                         generatePromoterResourceName(compName, cr),
+		Namespace:                    cr.Namespace,
+		Labels:                       buildLabelsForPromoterResources(compName, cr),
 		AutomountServiceAccountToken: new(false),
 	}
 }

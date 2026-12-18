@@ -24,23 +24,19 @@ import (
 // newRole returns a new Role instance.
 func newRole(name string, rules []v1.PolicyRule, cr *argoproj.ArgoCD) *v1.Role {
 	return &v1.Role{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateResourceName(name, cr),
-			Namespace: cr.Namespace,
-			Labels:    argoutil.LabelsForCluster(cr),
-		},
-		Rules: rules,
+		Name:      generateResourceName(name, cr),
+		Namespace: cr.Namespace,
+		Labels:    argoutil.LabelsForCluster(cr),
+		Rules:     rules,
 	}
 }
 
 func newRoleForApplicationSourceNamespaces(namespace string, rules []v1.PolicyRule, cr *argoproj.ArgoCD) *v1.Role {
 	return &v1.Role{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      getRoleNameForApplicationSourceNamespaces(namespace, cr),
-			Namespace: namespace,
-			Labels:    argoutil.LabelsForCluster(cr),
-		},
-		Rules: rules,
+		Name:      getRoleNameForApplicationSourceNamespaces(namespace, cr),
+		Namespace: namespace,
+		Labels:    argoutil.LabelsForCluster(cr),
+		Rules:     rules,
 	}
 }
 
@@ -55,12 +51,10 @@ func GenerateUniqueResourceName(argoComponentName string, cr *argoproj.ArgoCD) s
 
 func newClusterRole(name string, rules []v1.PolicyRule, cr *argoproj.ArgoCD) *v1.ClusterRole {
 	return &v1.ClusterRole{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:        GenerateUniqueResourceName(name, cr),
-			Labels:      argoutil.LabelsForCluster(cr),
-			Annotations: argoutil.AnnotationsForCluster(cr),
-		},
-		Rules: rules,
+		Name:        GenerateUniqueResourceName(name, cr),
+		Labels:      argoutil.LabelsForCluster(cr),
+		Annotations: argoutil.AnnotationsForCluster(cr),
+		Rules:       rules,
 	}
 }
 

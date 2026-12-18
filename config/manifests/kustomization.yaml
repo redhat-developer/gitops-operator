@@ -23,6 +23,18 @@ patches:
       value:
         name: "ENABLE_CONVERSION_WEBHOOK"
         value: "true"
+    # OpenShift OLM installs use RH Redis (OpenSSL 3.5+) so TLS curve preferences
+    # (tls-groups / PQC) work. Non-OLM / xKS keep the akuity code default.
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value:
+        name: "ARGOCD_REDIS_IMAGE"
+        value: "registry.redhat.io/rhel9/redis-7:latest"
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value:
+        name: "ARGOCD_REDIS_HA_IMAGE"
+        value: "registry.redhat.io/rhel9/redis-7:latest"
     # Remove the manager container's "cert" volumeMount, since OLM will create and mount a set of certs.
     # Update the indices in this path if adding or removing containers/volumeMounts in the manager's Deployment.
     - op: remove

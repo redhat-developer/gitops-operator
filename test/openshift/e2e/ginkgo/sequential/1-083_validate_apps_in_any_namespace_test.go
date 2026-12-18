@@ -34,7 +34,6 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -85,10 +84,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				argocdName + "-applicationset-controller",
 			} {
 				depl := &appsv1.Deployment{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      deploymentToVerify,
-						Namespace: argocdNS.Name,
-					},
+					Name:      deploymentToVerify,
+					Namespace: argocdNS.Name,
 				}
 				Eventually(depl).Should(k8sFixture.ExistByName())
 				Eventually(depl).Should(deploymentFixture.HaveReplicas(1))
@@ -96,10 +93,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			}
 
 			argocdAppController := &appsv1.StatefulSet{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argocdName + "-application-controller",
-					Namespace: argocdNS.Name,
-				},
+				Name:      argocdName + "-application-controller",
+				Namespace: argocdNS.Name,
 			}
 			Eventually(argocdAppController).Should(k8sFixture.ExistByName())
 
@@ -110,26 +105,20 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				By("verifying that " + test_1_24_customNS.Name + " namespace has the expected server/app controller roles/rolebindings, and that the rolebindings grant access to argocd-083 Argo CD instance")
 
 				appControllerRole := &rbacv1.Role{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      argocdName + "-argocd-application-controller",
-						Namespace: test_1_24_customNS.Name,
-					},
+					Name:      argocdName + "-argocd-application-controller",
+					Namespace: test_1_24_customNS.Name,
 				}
 				Eventually(appControllerRole).Should(k8sFixture.ExistByName())
 
 				serverRole := &rbacv1.Role{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      argocdName + "-argocd-server",
-						Namespace: test_1_24_customNS.Name,
-					},
+					Name:      argocdName + "-argocd-server",
+					Namespace: test_1_24_customNS.Name,
 				}
 				Eventually(serverRole).Should(k8sFixture.ExistByName())
 
 				appcontrollerRoleBinding := &rbacv1.RoleBinding{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      argocdName + "-argocd-application-controller",
-						Namespace: test_1_24_customNS.Name,
-					},
+					Name:      argocdName + "-argocd-application-controller",
+					Namespace: test_1_24_customNS.Name,
 				}
 				Eventually(appcontrollerRoleBinding).Should(k8sFixture.ExistByName())
 				Eventually(appcontrollerRoleBinding).Should(rolebindingFixture.HaveRoleRef(rbacv1.RoleRef{
@@ -144,10 +133,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				}))
 
 				argocdServerRoleBinding := &rbacv1.RoleBinding{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      argocdName + "-argocd-server",
-						Namespace: test_1_24_customNS.Name,
-					},
+					Name:      argocdName + "-argocd-server",
+					Namespace: test_1_24_customNS.Name,
 				}
 				Eventually(argocdServerRoleBinding).Should(k8sFixture.ExistByName())
 				Eventually(argocdServerRoleBinding).Should(rolebindingFixture.HaveRoleRef(rbacv1.RoleRef{
@@ -174,10 +161,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying argocd-083 instance should become ready")
 			argocdServer := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argocdName + "-server",
-					Namespace: argocdNS.Name,
-				},
+				Name:      argocdName + "-server",
+				Namespace: argocdNS.Name,
 			}
 			Eventually(argocdServer).Should(k8sFixture.ExistByName())
 			Eventually(argocdServer, "3m", "5s").Should(deploymentFixture.HaveReplicas(1))
@@ -198,18 +183,14 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verify '" + sourceNSRoleName + "' role/rolebinding does not exist in test-1-24-custom")
 			sourceNSRole := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      sourceNSRoleName,
-					Namespace: "test-1-24-custom",
-				},
+				Name:      sourceNSRoleName,
+				Namespace: "test-1-24-custom",
 			}
 			Eventually(sourceNSRole).Should(k8sFixture.NotExistByName())
 
 			sourceNSRoleBinding := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      sourceNSRoleName,
-					Namespace: "test-1-24-custom",
-				},
+				Name:      sourceNSRoleName,
+				Namespace: "test-1-24-custom",
 			}
 			Eventually(sourceNSRoleBinding).Should(k8sFixture.NotExistByName())
 
@@ -236,9 +217,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("5) create 'test-1-24-custom' namespace again, and add it ArgoCD instance via .spec.sourceNamespaces")
 
 			test_1_24_customNS = &corev1.Namespace{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "test-1-24-custom",
-				},
+				Name: "test-1-24-custom",
 			}
 			Expect(k8sClient.Create(ctx, test_1_24_customNS)).To(Succeed())
 			argocdFixture.Update(argocdInstance, func(ac *v1beta1.ArgoCD) {
@@ -261,18 +240,14 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verify roles and rolebindings exist. In previous step, they would not exist due to labels on test-1-24-custom. NOW, in this step, they should.")
 			sourceNSRole = &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      sourceNSRoleName,
-					Namespace: "test-1-24-custom",
-				},
+				Name:      sourceNSRoleName,
+				Namespace: "test-1-24-custom",
 			}
 			Eventually(sourceNSRole).Should(k8sFixture.ExistByName())
 
 			sourceNSRoleBinding = &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      sourceNSRoleName,
-					Namespace: "test-1-24-custom",
-				},
+				Name:      sourceNSRoleName,
+				Namespace: "test-1-24-custom",
 			}
 			Eventually(sourceNSRoleBinding).Should(rolebindingFixture.HaveRoleRef(rbacv1.RoleRef{
 				APIGroup: "rbac.authorization.k8s.io",

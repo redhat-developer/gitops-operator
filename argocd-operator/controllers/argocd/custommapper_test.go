@@ -45,11 +45,9 @@ func TestReconcileArgoCD_clusterRoleBindingMapper(t *testing.T) {
 			fields: fields{},
 			args: args{
 				&rbacv1.ClusterRoleBinding{
-					ObjectMeta: metav1.ObjectMeta{
-						Annotations: map[string]string{
-							"argocds.argoproj.io/name": "foo",
-							"foo/namespace":            "foo-ns",
-						},
+					Annotations: map[string]string{
+						"argocds.argoproj.io/name": "foo",
+						"foo/namespace":            "foo-ns",
 					},
 				},
 			},
@@ -60,20 +58,16 @@ func TestReconcileArgoCD_clusterRoleBindingMapper(t *testing.T) {
 			fields: fields{},
 			args: args{
 				&rbacv1.ClusterRoleBinding{
-					ObjectMeta: metav1.ObjectMeta{
-						Annotations: map[string]string{
-							"argocds.argoproj.io/name":      "foo",
-							"argocds.argoproj.io/namespace": "foo-ns",
-						},
+					Annotations: map[string]string{
+						"argocds.argoproj.io/name":      "foo",
+						"argocds.argoproj.io/namespace": "foo-ns",
 					},
 				},
 			},
 			want: []reconcile.Request{
 				{
-					NamespacedName: types.NamespacedName{
-						Name:      "foo",
-						Namespace: "foo-ns",
-					},
+					Name:      "foo",
+					Namespace: "foo-ns",
 				},
 			},
 		},
@@ -82,11 +76,9 @@ func TestReconcileArgoCD_clusterRoleBindingMapper(t *testing.T) {
 			fields: fields{},
 			args: args{
 				&rbacv1.ClusterRoleBinding{
-					ObjectMeta: metav1.ObjectMeta{
-						Annotations: map[string]string{
-							"foo/name":      "foo",
-							"foo/namespace": "foo-ns",
-						},
+					Annotations: map[string]string{
+						"foo/name":      "foo",
+						"foo/namespace": "foo-ns",
 					},
 				},
 			},
@@ -109,40 +101,34 @@ func TestReconcileArgoCD_clusterRoleBindingMapper(t *testing.T) {
 
 func TestReconcileArgoCD_tlsSecretMapperRepoServer(t *testing.T) {
 	argocd := &argoproj.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "argocd",
-			Namespace: "argocd-operator",
-			UID:       "abcd",
-		},
+		Name:      "argocd",
+		Namespace: "argocd-operator",
+		UID:       "abcd",
 	}
 
 	t.Run("Map with proper ownerReference", func(t *testing.T) {
 		service := &corev1.Service{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "argocd-repo-server",
-				Namespace: "argocd-operator",
-				OwnerReferences: []metav1.OwnerReference{
-					{
-						APIVersion: "argoproj.io/v1alpha1",
-						Kind:       "ArgoCD",
-						Name:       "argocd",
-						UID:        argocd.GetUID(),
-					},
+			Name:      "argocd-repo-server",
+			Namespace: "argocd-operator",
+			OwnerReferences: []metav1.OwnerReference{
+				{
+					APIVersion: "argoproj.io/v1alpha1",
+					Kind:       "ArgoCD",
+					Name:       "argocd",
+					UID:        argocd.GetUID(),
 				},
-				UID: "service-123",
 			},
+			UID: "service-123",
 		}
 		secret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "argocd-repo-server-tls",
-				Namespace: "argocd-operator",
-				OwnerReferences: []metav1.OwnerReference{
-					{
-						APIVersion: "v1",
-						Kind:       "Service",
-						Name:       "argocd-repo-server",
-						UID:        service.GetUID(),
-					},
+			Name:      "argocd-repo-server-tls",
+			Namespace: "argocd-operator",
+			OwnerReferences: []metav1.OwnerReference{
+				{
+					APIVersion: "v1",
+					Kind:       "Service",
+					Name:       "argocd-repo-server",
+					UID:        service.GetUID(),
 				},
 			},
 			Type: corev1.SecretTypeTLS,
@@ -161,10 +147,8 @@ func TestReconcileArgoCD_tlsSecretMapperRepoServer(t *testing.T) {
 
 		want := []reconcile.Request{
 			{
-				NamespacedName: types.NamespacedName{
-					Name:      "argocd",
-					Namespace: "argocd-operator",
-				},
+				Name:      "argocd",
+				Namespace: "argocd-operator",
 			},
 		}
 		got := r.tlsSecretMapper(context.TODO(), secret)
@@ -175,31 +159,27 @@ func TestReconcileArgoCD_tlsSecretMapperRepoServer(t *testing.T) {
 
 	t.Run("Map with ownerReference on non-existing owner", func(t *testing.T) {
 		service := &corev1.Service{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "argocd-repo-server",
-				Namespace: "argocd-operator",
-				OwnerReferences: []metav1.OwnerReference{
-					{
-						APIVersion: "argoproj.io/v1alpha1",
-						Kind:       "ArgoCD",
-						Name:       "argocd",
-						UID:        argocd.GetUID(),
-					},
+			Name:      "argocd-repo-server",
+			Namespace: "argocd-operator",
+			OwnerReferences: []metav1.OwnerReference{
+				{
+					APIVersion: "argoproj.io/v1alpha1",
+					Kind:       "ArgoCD",
+					Name:       "argocd",
+					UID:        argocd.GetUID(),
 				},
-				UID: "service-123",
 			},
+			UID: "service-123",
 		}
 		secret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "argocd-repo-server-tls",
-				Namespace: "argocd-operator",
-				OwnerReferences: []metav1.OwnerReference{
-					{
-						APIVersion: "v1",
-						Kind:       "Service",
-						Name:       "argocd-repo-server",
-						UID:        service.GetUID(),
-					},
+			Name:      "argocd-repo-server-tls",
+			Namespace: "argocd-operator",
+			OwnerReferences: []metav1.OwnerReference{
+				{
+					APIVersion: "v1",
+					Kind:       "Service",
+					Name:       "argocd-repo-server",
+					UID:        service.GetUID(),
 				},
 			},
 			Type: corev1.SecretTypeTLS,
@@ -225,31 +205,27 @@ func TestReconcileArgoCD_tlsSecretMapperRepoServer(t *testing.T) {
 
 	t.Run("Map with invalid owner", func(t *testing.T) {
 		service := &corev1.Service{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "argocd-repo-server",
-				Namespace: "argocd-operator",
-				OwnerReferences: []metav1.OwnerReference{
-					{
-						APIVersion: "argoproj.io/v1alpha1",
-						Kind:       "ArgoCD",
-						Name:       "argocd",
-						UID:        argocd.GetUID(),
-					},
+			Name:      "argocd-repo-server",
+			Namespace: "argocd-operator",
+			OwnerReferences: []metav1.OwnerReference{
+				{
+					APIVersion: "argoproj.io/v1alpha1",
+					Kind:       "ArgoCD",
+					Name:       "argocd",
+					UID:        argocd.GetUID(),
 				},
-				UID: "service-123",
 			},
+			UID: "service-123",
 		}
 		secret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "argocd-repo-server-tls",
-				Namespace: "argocd-operator",
-				OwnerReferences: []metav1.OwnerReference{
-					{
-						APIVersion: "v1",
-						Kind:       "Service",
-						Name:       "argocd-server",
-						UID:        service.GetUID(),
-					},
+			Name:      "argocd-repo-server-tls",
+			Namespace: "argocd-operator",
+			OwnerReferences: []metav1.OwnerReference{
+				{
+					APIVersion: "v1",
+					Kind:       "Service",
+					Name:       "argocd-server",
+					UID:        service.GetUID(),
 				},
 			},
 			Type: corev1.SecretTypeTLS,
@@ -275,12 +251,10 @@ func TestReconcileArgoCD_tlsSecretMapperRepoServer(t *testing.T) {
 
 	t.Run("Map with owner annotation", func(t *testing.T) {
 		secret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "argocd-repo-server-tls",
-				Namespace: "argocd-operator",
-				Annotations: map[string]string{
-					common.AnnotationName: "argocd",
-				},
+			Name:      "argocd-repo-server-tls",
+			Namespace: "argocd-operator",
+			Annotations: map[string]string{
+				common.AnnotationName: "argocd",
 			},
 			Type: corev1.SecretTypeTLS,
 			Data: map[string][]byte{
@@ -298,10 +272,8 @@ func TestReconcileArgoCD_tlsSecretMapperRepoServer(t *testing.T) {
 
 		want := []reconcile.Request{
 			{
-				NamespacedName: types.NamespacedName{
-					Name:      "argocd",
-					Namespace: "argocd-operator",
-				},
+				Name:      "argocd",
+				Namespace: "argocd-operator",
 			},
 		}
 		got := r.tlsSecretMapper(context.TODO(), secret)
@@ -312,11 +284,9 @@ func TestReconcileArgoCD_tlsSecretMapperRepoServer(t *testing.T) {
 
 	t.Run("Map without owner and without annotation", func(t *testing.T) {
 		secret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "argocd-repo-server-tls",
-				Namespace: "argocd-operator",
-			},
-			Type: corev1.SecretTypeTLS,
+			Name:      "argocd-repo-server-tls",
+			Namespace: "argocd-operator",
+			Type:      corev1.SecretTypeTLS,
 			Data: map[string][]byte{
 				corev1.TLSCertKey:       []byte("foo"),
 				corev1.TLSPrivateKeyKey: []byte("bar"),
@@ -340,40 +310,34 @@ func TestReconcileArgoCD_tlsSecretMapperRepoServer(t *testing.T) {
 
 func TestReconcileArgoCD_tlsSecretMapperRedis(t *testing.T) {
 	argocd := &argoproj.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "argocd",
-			Namespace: "argocd-operator",
-			UID:       "abcd",
-		},
+		Name:      "argocd",
+		Namespace: "argocd-operator",
+		UID:       "abcd",
 	}
 
 	t.Run("Map with proper ownerReference", func(t *testing.T) {
 		service := &corev1.Service{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "argocd-redis",
-				Namespace: "argocd-operator",
-				OwnerReferences: []metav1.OwnerReference{
-					{
-						APIVersion: "argoproj.io/v1alpha1",
-						Kind:       "ArgoCD",
-						Name:       "argocd",
-						UID:        argocd.GetUID(),
-					},
+			Name:      "argocd-redis",
+			Namespace: "argocd-operator",
+			OwnerReferences: []metav1.OwnerReference{
+				{
+					APIVersion: "argoproj.io/v1alpha1",
+					Kind:       "ArgoCD",
+					Name:       "argocd",
+					UID:        argocd.GetUID(),
 				},
-				UID: "service-123",
 			},
+			UID: "service-123",
 		}
 		secret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "argocd-operator-redis-tls",
-				Namespace: "argocd-operator",
-				OwnerReferences: []metav1.OwnerReference{
-					{
-						APIVersion: "v1",
-						Kind:       "Service",
-						Name:       "argocd-redis",
-						UID:        service.GetUID(),
-					},
+			Name:      "argocd-operator-redis-tls",
+			Namespace: "argocd-operator",
+			OwnerReferences: []metav1.OwnerReference{
+				{
+					APIVersion: "v1",
+					Kind:       "Service",
+					Name:       "argocd-redis",
+					UID:        service.GetUID(),
 				},
 			},
 			Type: corev1.SecretTypeTLS,
@@ -392,10 +356,8 @@ func TestReconcileArgoCD_tlsSecretMapperRedis(t *testing.T) {
 
 		want := []reconcile.Request{
 			{
-				NamespacedName: types.NamespacedName{
-					Name:      "argocd",
-					Namespace: "argocd-operator",
-				},
+				Name:      "argocd",
+				Namespace: "argocd-operator",
 			},
 		}
 		got := r.tlsSecretMapper(context.TODO(), secret)
@@ -406,31 +368,27 @@ func TestReconcileArgoCD_tlsSecretMapperRedis(t *testing.T) {
 
 	t.Run("Map with ownerReference on non-existing owner", func(t *testing.T) {
 		service := &corev1.Service{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "argocd-redis",
-				Namespace: "argocd-operator",
-				OwnerReferences: []metav1.OwnerReference{
-					{
-						APIVersion: "argoproj.io/v1alpha1",
-						Kind:       "ArgoCD",
-						Name:       "argocd",
-						UID:        argocd.GetUID(),
-					},
+			Name:      "argocd-redis",
+			Namespace: "argocd-operator",
+			OwnerReferences: []metav1.OwnerReference{
+				{
+					APIVersion: "argoproj.io/v1alpha1",
+					Kind:       "ArgoCD",
+					Name:       "argocd",
+					UID:        argocd.GetUID(),
 				},
-				UID: "service-123",
 			},
+			UID: "service-123",
 		}
 		secret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "argocd-operator-redis-tls",
-				Namespace: "argocd-operator",
-				OwnerReferences: []metav1.OwnerReference{
-					{
-						APIVersion: "v1",
-						Kind:       "Service",
-						Name:       "argocd-redis",
-						UID:        service.GetUID(),
-					},
+			Name:      "argocd-operator-redis-tls",
+			Namespace: "argocd-operator",
+			OwnerReferences: []metav1.OwnerReference{
+				{
+					APIVersion: "v1",
+					Kind:       "Service",
+					Name:       "argocd-redis",
+					UID:        service.GetUID(),
 				},
 			},
 			Type: corev1.SecretTypeTLS,
@@ -456,31 +414,27 @@ func TestReconcileArgoCD_tlsSecretMapperRedis(t *testing.T) {
 
 	t.Run("Map with invalid owner", func(t *testing.T) {
 		service := &corev1.Service{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "argocd-redis",
-				Namespace: "argocd-operator",
-				OwnerReferences: []metav1.OwnerReference{
-					{
-						APIVersion: "argoproj.io/v1alpha1",
-						Kind:       "ArgoCD",
-						Name:       "argocd",
-						UID:        argocd.GetUID(),
-					},
+			Name:      "argocd-redis",
+			Namespace: "argocd-operator",
+			OwnerReferences: []metav1.OwnerReference{
+				{
+					APIVersion: "argoproj.io/v1alpha1",
+					Kind:       "ArgoCD",
+					Name:       "argocd",
+					UID:        argocd.GetUID(),
 				},
-				UID: "service-123",
 			},
+			UID: "service-123",
 		}
 		secret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "argocd-operator-redis-tls",
-				Namespace: "argocd-operator",
-				OwnerReferences: []metav1.OwnerReference{
-					{
-						APIVersion: "v1",
-						Kind:       "Service",
-						Name:       "argocd-server",
-						UID:        service.GetUID(),
-					},
+			Name:      "argocd-operator-redis-tls",
+			Namespace: "argocd-operator",
+			OwnerReferences: []metav1.OwnerReference{
+				{
+					APIVersion: "v1",
+					Kind:       "Service",
+					Name:       "argocd-server",
+					UID:        service.GetUID(),
 				},
 			},
 			Type: corev1.SecretTypeTLS,
@@ -506,12 +460,10 @@ func TestReconcileArgoCD_tlsSecretMapperRedis(t *testing.T) {
 
 	t.Run("Map with owner annotation", func(t *testing.T) {
 		secret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "argocd-operator-redis-tls",
-				Namespace: "argocd-operator",
-				Annotations: map[string]string{
-					common.AnnotationName: "argocd",
-				},
+			Name:      "argocd-operator-redis-tls",
+			Namespace: "argocd-operator",
+			Annotations: map[string]string{
+				common.AnnotationName: "argocd",
 			},
 			Type: corev1.SecretTypeTLS,
 			Data: map[string][]byte{
@@ -529,10 +481,8 @@ func TestReconcileArgoCD_tlsSecretMapperRedis(t *testing.T) {
 
 		want := []reconcile.Request{
 			{
-				NamespacedName: types.NamespacedName{
-					Name:      "argocd",
-					Namespace: "argocd-operator",
-				},
+				Name:      "argocd",
+				Namespace: "argocd-operator",
 			},
 		}
 		got := r.tlsSecretMapper(context.TODO(), secret)
@@ -543,11 +493,9 @@ func TestReconcileArgoCD_tlsSecretMapperRedis(t *testing.T) {
 
 	t.Run("Map without owner and without annotation", func(t *testing.T) {
 		secret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "argocd-operator-redis-tls",
-				Namespace: "argocd-operator",
-			},
-			Type: corev1.SecretTypeTLS,
+			Name:      "argocd-operator-redis-tls",
+			Namespace: "argocd-operator",
+			Type:      corev1.SecretTypeTLS,
 			Data: map[string][]byte{
 				corev1.TLSCertKey:       []byte("foo"),
 				corev1.TLSPrivateKeyKey: []byte("bar"),
@@ -595,29 +543,23 @@ func TestReconcileArgoCD_namespaceResourceMapperWithManagedByLabel(t *testing.T)
 		{
 			name: "test when namespace is labelled",
 			o: &corev1.Namespace{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "testNamespace",
-					Labels: map[string]string{
-						common.ArgoCDManagedByLabel: a.Namespace,
-					},
+				Name: "testNamespace",
+				Labels: map[string]string{
+					common.ArgoCDManagedByLabel: a.Namespace,
 				},
 			},
 			want: []reconcile.Request{
 				{
-					NamespacedName: types.NamespacedName{
-						Name:      a.Name,
-						Namespace: a.Namespace,
-					},
+					Name:      a.Name,
+					Namespace: a.Namespace,
 				},
 			},
 		},
 		{
 			name: "test when namespace is not labelled",
 			o: &corev1.Namespace{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:   "testNamespace",
-					Labels: make(map[string]string),
-				},
+				Name:   "testNamespace",
+				Labels: make(map[string]string),
 			},
 			want: []reconcile.Request{},
 		},
@@ -659,25 +601,19 @@ func TestReconcileArgoCD_namespaceResourceMapperForSpecificNamespaceWithoutManag
 		{
 			name: "Reconcile for Namespace 'test-namespace-1'",
 			o: &corev1.Namespace{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "test-namespace-1",
-				},
+				Name: "test-namespace-1",
 			},
 			want: []reconcile.Request{
 				{
-					NamespacedName: types.NamespacedName{
-						Name:      argocd1.Name,
-						Namespace: argocd1.Namespace,
-					},
+					Name:      argocd1.Name,
+					Namespace: argocd1.Namespace,
 				},
 			},
 		},
 		{
 			name: "No Reconcile for Namespace 'test-namespace-2'",
 			o: &corev1.Namespace{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "test-namespace-2",
-				},
+				Name: "test-namespace-2",
 			},
 			want: []reconcile.Request{},
 		},
@@ -719,41 +655,31 @@ func TestReconcileArgoCD_namespaceResourceMapperForWildCardPatternNamespaceWitho
 		{
 			name: "Reconcile for Namespace 'test-namespace-1'",
 			o: &corev1.Namespace{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "test-namespace-1",
-				},
+				Name: "test-namespace-1",
 			},
 			want: []reconcile.Request{
 				{
-					NamespacedName: types.NamespacedName{
-						Name:      argocd1.Name,
-						Namespace: argocd1.Namespace,
-					},
+					Name:      argocd1.Name,
+					Namespace: argocd1.Namespace,
 				},
 			},
 		},
 		{
 			name: "Reconcile for Namespace 'test-namespace-2'",
 			o: &corev1.Namespace{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "test-namespace-2",
-				},
+				Name: "test-namespace-2",
 			},
 			want: []reconcile.Request{
 				{
-					NamespacedName: types.NamespacedName{
-						Name:      argocd1.Name,
-						Namespace: argocd1.Namespace,
-					},
+					Name:      argocd1.Name,
+					Namespace: argocd1.Namespace,
 				},
 			},
 		},
 		{
 			name: "No Reconcile for Namespace 'prod-namespace-1'",
 			o: &corev1.Namespace{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "prod-namespace-1",
-				},
+				Name: "prod-namespace-1",
 			},
 			want: []reconcile.Request{},
 		},
@@ -795,57 +721,43 @@ func TestReconcileArgoCD_namespaceResourceMapperForMultipleSourceNamespacesWitho
 		{
 			name: "Reconcile for Namespace 'test-namespace-1'",
 			o: &corev1.Namespace{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "test-namespace-1",
-				},
+				Name: "test-namespace-1",
 			},
 			want: []reconcile.Request{
 				{
-					NamespacedName: types.NamespacedName{
-						Name:      argocd1.Name,
-						Namespace: argocd1.Namespace,
-					},
+					Name:      argocd1.Name,
+					Namespace: argocd1.Namespace,
 				},
 			},
 		},
 		{
 			name: "Reconcile for Namespace 'test-namespace-2'",
 			o: &corev1.Namespace{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "test-namespace-2",
-				},
+				Name: "test-namespace-2",
 			},
 			want: []reconcile.Request{
 				{
-					NamespacedName: types.NamespacedName{
-						Name:      argocd1.Name,
-						Namespace: argocd1.Namespace,
-					},
+					Name:      argocd1.Name,
+					Namespace: argocd1.Namespace,
 				},
 			},
 		},
 		{
 			name: "Reconcile for Namespace 'dev-namespace-1'",
 			o: &corev1.Namespace{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "dev-namespace-1",
-				},
+				Name: "dev-namespace-1",
 			},
 			want: []reconcile.Request{
 				{
-					NamespacedName: types.NamespacedName{
-						Name:      argocd1.Name,
-						Namespace: argocd1.Namespace,
-					},
+					Name:      argocd1.Name,
+					Namespace: argocd1.Namespace,
 				},
 			},
 		},
 		{
 			name: "No Reconcile for Namespace 'prod-namespace-1'",
 			o: &corev1.Namespace{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "prod-namespace-1",
-				},
+				Name: "prod-namespace-1",
 			},
 			want: []reconcile.Request{},
 		},
@@ -887,48 +799,36 @@ func TestReconcileArgoCD_namespaceResourceMapperForWildCardNamespaceWithoutManag
 		{
 			name: "Reconcile for Namespace 'test-namespace-1'",
 			o: &corev1.Namespace{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "test-namespace-1",
-				},
+				Name: "test-namespace-1",
 			},
 			want: []reconcile.Request{
 				{
-					NamespacedName: types.NamespacedName{
-						Name:      argocd1.Name,
-						Namespace: argocd1.Namespace,
-					},
+					Name:      argocd1.Name,
+					Namespace: argocd1.Namespace,
 				},
 			},
 		},
 		{
 			name: "Reconcile for Namespace 'test-namespace-2'",
 			o: &corev1.Namespace{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "test-namespace-2",
-				},
+				Name: "test-namespace-2",
 			},
 			want: []reconcile.Request{
 				{
-					NamespacedName: types.NamespacedName{
-						Name:      argocd1.Name,
-						Namespace: argocd1.Namespace,
-					},
+					Name:      argocd1.Name,
+					Namespace: argocd1.Namespace,
 				},
 			},
 		},
 		{
 			name: "Reconcile for Namespace 'prod-namespace-1'",
 			o: &corev1.Namespace{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "prod-namespace-1",
-				},
+				Name: "prod-namespace-1",
 			},
 			want: []reconcile.Request{
 				{
-					NamespacedName: types.NamespacedName{
-						Name:      argocd1.Name,
-						Namespace: argocd1.Namespace,
-					},
+					Name:      argocd1.Name,
+					Namespace: argocd1.Namespace,
 				},
 			},
 		},
@@ -946,10 +846,8 @@ func TestReconcileArgoCD_namespaceResourceMapperForWildCardNamespaceWithoutManag
 func TestReconcileArgoCD_tlsSecretMapperUserManagedSecret(t *testing.T) {
 	emptyReq := []reconcile.Request{}
 	reconcileReq := []reconcile.Request{{
-		NamespacedName: client.ObjectKey{
-			Name:      testArgoCDName,
-			Namespace: testNamespace,
-		},
+		Name:      testArgoCDName,
+		Namespace: testNamespace,
 	}}
 
 	tests := []struct {
@@ -1021,11 +919,9 @@ func TestReconcileArgoCD_tlsSecretMapperUserManagedSecret(t *testing.T) {
 			r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
 			secret := &corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "user-tls",
-					Namespace: testNamespace,
-				},
-				Type: corev1.SecretTypeTLS,
+				Name:      "user-tls",
+				Namespace: testNamespace,
+				Type:      corev1.SecretTypeTLS,
 				Data: map[string][]byte{
 					corev1.TLSCertKey:       []byte("Y2VydGlmY2F0ZQ=="),
 					corev1.TLSPrivateKeyKey: []byte("cHJpdmF0ZS1rZXk="),
@@ -1053,10 +949,8 @@ func TestReconcileArgoCD_nmMapper(t *testing.T) {
 
 	expected := []reconcile.Request{
 		{
-			NamespacedName: types.NamespacedName{
-				Name:      a.Name,
-				Namespace: a.Namespace,
-			},
+			Name:      a.Name,
+			Namespace: a.Namespace,
 		},
 	}
 
@@ -1069,10 +963,8 @@ func TestReconcileArgoCD_nmMapper(t *testing.T) {
 		{
 			name: "ManagedBy set",
 			o: &argoproj.NamespaceManagement{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-nsmgmt-1",
-					Namespace: "ns1",
-				},
+				Name:      "test-nsmgmt-1",
+				Namespace: "ns1",
 				Spec: argoproj.NamespaceManagementSpec{
 					ManagedBy: "some-ns",
 				},
@@ -1082,10 +974,8 @@ func TestReconcileArgoCD_nmMapper(t *testing.T) {
 		{
 			name: "ManagedBy empty",
 			o: &argoproj.NamespaceManagement{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-nsmgmt-2",
-					Namespace: "ns2",
-				},
+				Name:      "test-nsmgmt-2",
+				Namespace: "ns2",
 				Spec: argoproj.NamespaceManagementSpec{
 					ManagedBy: "",
 				},
@@ -1095,10 +985,8 @@ func TestReconcileArgoCD_nmMapper(t *testing.T) {
 		{
 			name: "ManagedBy non-matching",
 			o: &argoproj.NamespaceManagement{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-nsmgmt-3",
-					Namespace: "ns3",
-				},
+				Name:      "test-nsmgmt-3",
+				Namespace: "ns3",
 				Spec: argoproj.NamespaceManagementSpec{
 					ManagedBy: "another-ns",
 				},
@@ -1165,8 +1053,8 @@ func TestReconcileArgoCD_imageUpdaterWatchNSMapper(t *testing.T) {
 	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, runtimeObjs)
 	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
-	req1 := reconcile.Request{NamespacedName: types.NamespacedName{Name: "argocd1", Namespace: "argo-ns-1"}}
-	req2 := reconcile.Request{NamespacedName: types.NamespacedName{Name: "argocd2", Namespace: "argo-ns-2"}}
+	req1 := reconcile.Request{Name: "argocd1", Namespace: "argo-ns-1"}
+	req2 := reconcile.Request{Name: "argocd2", Namespace: "argo-ns-2"}
 
 	tests := []struct {
 		name      string
@@ -1215,7 +1103,7 @@ func TestReconcileArgoCD_imageUpdaterWatchNSMapper(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: tt.namespace}}
+			ns := &corev1.Namespace{Name: tt.namespace}
 			got := r.imageUpdaterWatchNSMapper(context.TODO(), ns)
 			assert.ElementsMatch(t, tt.want, got)
 		})
@@ -1292,7 +1180,7 @@ func TestReconcileArgoCD_imageUpdaterWatchNSMapper_EmptyPatterns(t *testing.T) {
 			cl := makeTestReconcilerClient(sch, resObjs, resObjs, []runtime.Object{})
 			r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
-			ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: tt.triggerNS}}
+			ns := &corev1.Namespace{Name: tt.triggerNS}
 			got := r.imageUpdaterWatchNSMapper(context.TODO(), ns)
 
 			if tt.wantReconcile {

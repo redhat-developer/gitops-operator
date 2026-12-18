@@ -18,7 +18,6 @@ import (
 	"context"
 
 	corev1 "k8s.io/api/core/v1"
-	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
@@ -47,10 +46,8 @@ func setResourceWatches(bld *builder.Builder) *builder.Builder {
 				return nil
 			}
 			return []reconcile.Request{{
-				NamespacedName: types.NamespacedName{
-					Name:      defaultNotificationsConfigurationName,
-					Namespace: obj.GetNamespace(),
-				},
+				Name:      defaultNotificationsConfigurationName,
+				Namespace: obj.GetNamespace(),
 			}}
 		},
 	))

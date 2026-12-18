@@ -22,7 +22,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	routev1 "github.com/openshift/api/route/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
@@ -56,10 +55,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating Argo CD with server route path configured")
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example",
-					Namespace: ns.Name,
-				},
+				Name:      "example",
+				Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{
@@ -75,7 +72,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 			Eventually(argoCD, "2m", "5s").Should(argocdFixture.HaveServerStatus("Running"))
 
-			serverRoute := &routev1.Route{ObjectMeta: metav1.ObjectMeta{Name: "example-server", Namespace: ns.Name}}
+			serverRoute := &routev1.Route{Name: "example-server", Namespace: ns.Name}
 			Eventually(serverRoute).Should(k8sFixture.ExistByName())
 			Expect(serverRoute.Spec.Path).To(Equal("/argocd"))
 

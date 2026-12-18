@@ -28,7 +28,6 @@ import (
 	statefulsetFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/statefulset"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -53,8 +52,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			ns := fixture.CreatePerTestNs()
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
-				Spec:       argov1beta1api.ArgoCDSpec{},
+				Name: "example-argocd", Namespace: ns.Name,
+				Spec: argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
@@ -63,7 +62,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying Application Controller StatefulSet is available")
 			ssAppController := &appsv1.StatefulSet{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-application-controller", Namespace: ns.Name},
+				Name: "example-argocd-application-controller", Namespace: ns.Name,
 			}
 			Eventually(ssAppController).Should(k8sFixture.ExistByName())
 			Eventually(ssAppController, "2m", "5s").Should(statefulsetFixture.HaveReadyReplicas(1))

@@ -27,7 +27,6 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	imageUpdaterApi "github.com/argoproj-labs/argocd-image-updater/api/v1alpha1"
@@ -46,11 +45,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 	Context("1-121_validate_image_updater_test", func() {
 
 		var (
-			k8sClient    client.Client
-			ctx          context.Context
-			ns           *corev1.Namespace
-			cleanupFunc  func()
-			imageUpdater *imageUpdaterApi.ImageUpdater
+			k8sClient client.Client
+			ctx       context.Context
+			ns        *corev1.Namespace
 		)
 
 		BeforeEach(func() {
@@ -61,27 +58,18 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		})
 
 		AfterEach(func() {
-			if imageUpdater != nil {
-				By("deleting ImageUpdater CR")
-				Expect(k8sClient.Delete(ctx, imageUpdater)).To(Succeed())
-				Eventually(imageUpdater).Should(k8sFixture.NotExistByName())
-			}
-
-			if cleanupFunc != nil {
-				cleanupFunc()
-			}
-
 			fixture.OutputDebugOnFail(ns)
-
 		})
 
 		It("ensures that Image Updater will update Argo CD Application to the latest image", func() {
 
 			By("creating simple namespace-scoped Argo CD instance with image updater enabled")
+			var cleanupFunc func()
 			ns, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Name: "argocd", Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					ImageUpdater: argov1beta1api.ArgoCDImageUpdaterSpec{
 						Env: []corev1.EnvVar{
@@ -101,13 +89,13 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("verifying all workloads are started")
 			deploymentsShouldExist := []string{"argocd-redis", "argocd-server", "argocd-repo-server", "argocd-argocd-image-updater-controller"}
 			for _, deplName := range deploymentsShouldExist {
-				depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: deplName, Namespace: ns.Name}}
+				depl := &appsv1.Deployment{Name: deplName, Namespace: ns.Name}
 				Eventually(depl, "2m", "5s").Should(k8sFixture.ExistByName(), "Deployment "+deplName+" did not exist within timeout")
 				Eventually(depl, "2m", "5s").Should(deplFixture.HaveReplicas(1), "Deployment "+deplName+" did not have correct replicas within timeout")
 				Eventually(depl, "3m", "5s").Should(deplFixture.HaveReadyReplicas(1), "Deployment "+deplName+" was not ready within timeout")
 			}
 			// verify network policy is created
-			networkPolicy := &networkingv1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{Name: fmt.Sprintf("%s-%s", argoCD.Name, "image-updater-network-policy"), Namespace: ns.Name}}
+			networkPolicy := &networkingv1.NetworkPolicy{Name: fmt.Sprintf("%s-%s", argoCD.Name, "image-updater-network-policy"), Namespace: ns.Name}
 			Eventually(networkPolicy, "1m", "5s").Should(k8sFixture.ExistByName())
 			argocdFixture.Update(argoCD, func(argoCD *argov1beta1api.ArgoCD) {
 				argoCD.Spec.NetworkPolicy = argov1beta1api.ArgoCDNetworkPolicySpec{}
@@ -115,7 +103,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			})
 			Eventually(networkPolicy, "1m", "5s").Should(k8sFixture.NotExistByName())
 
-			statefulSet := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "argocd-application-controller", Namespace: ns.Name}}
+			statefulSet := &appsv1.StatefulSet{Name: "argocd-application-controller", Namespace: ns.Name}
 			Eventually(statefulSet).Should(k8sFixture.ExistByName())
 			Eventually(statefulSet).Should(ssFixture.HaveReplicas(1))
 			Eventually(statefulSet, "3m", "5s").Should(ssFixture.HaveReadyReplicas(1))
@@ -125,10 +113,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating Application")
 			app := &appv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "app-01",
-					Namespace: ns.Name,
-				},
+				Name:      "app-01",
+				Namespace: ns.Name,
 				Spec: appv1alpha1.ApplicationSpec{
 					Project: "default",
 					Source: &appv1alpha1.ApplicationSource{
@@ -151,11 +137,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating ImageUpdater CR")
 			updateStrategy := "semver"
-			imageUpdater = &imageUpdaterApi.ImageUpdater{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "image-updater",
-					Namespace: ns.Name,
-				},
+			imageUpdater := &imageUpdaterApi.ImageUpdater{
+				Name:      "image-updater",
+				Namespace: ns.Name,
 				Spec: imageUpdaterApi.ImageUpdaterSpec{
 					ApplicationRefs: []imageUpdaterApi.ApplicationRef{
 						{
@@ -174,6 +158,11 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				},
 			}
 			Expect(k8sClient.Create(ctx, imageUpdater)).To(Succeed())
+			DeferCleanup(func() {
+				By("deleting ImageUpdater CR")
+				Expect(k8sClient.Delete(ctx, imageUpdater)).To(Succeed())
+				Eventually(imageUpdater).Should(k8sFixture.NotExistByName())
+			})
 
 			By("ensuring that the Application image has `29437546.0` version after update")
 			Eventually(func() string {

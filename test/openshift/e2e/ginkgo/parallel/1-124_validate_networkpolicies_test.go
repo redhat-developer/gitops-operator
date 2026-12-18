@@ -41,7 +41,6 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		var (
 			ctx       context.Context
 			k8sClient client.Client
-			nsCleanup func()
 			ns        *metav1.PartialObjectMetadata
 		)
 
@@ -51,27 +50,19 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			ctx = context.Background()
 		})
 
-		AfterEach(func() {
-			if nsCleanup != nil {
-				nsCleanup()
-			}
-		})
-
 		It("creates expected NetworkPolicies with correct pod selectors and ingress rules", func() {
 
 			By("creating namespace-scoped Argo CD with notifications, dex, and applicationset enabled")
 			nsObj, cleanup := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			nsCleanup = cleanup
+			DeferCleanup(cleanup)
 
 			// Track namespace for debug (same pattern as other tests)
 			ns = &metav1.PartialObjectMetadata{}
 			ns.SetName(nsObj.Name)
 
 			argocd := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd",
-					Namespace: nsObj.Name,
-				},
+				Name:      "example-argocd",
+				Namespace: nsObj.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{
@@ -89,7 +80,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 						Dex: &argov1beta1api.ArgoCDDexSpec{
 							Config: "test-config",
 							Volumes: []corev1.Volume{
-								{Name: "empty-dir-volume", VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}},
+								{Name: "empty-dir-volume", EmptyDir: &corev1.EmptyDirVolumeSource{}},
 							},
 							VolumeMounts: []corev1.VolumeMount{
 								{Name: "empty-dir-volume", MountPath: "/etc/test"},
@@ -115,20 +106,20 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				"example-argocd-repo-server-network-policy",
 			}
 			for _, npName := range expectedNPs {
-				Eventually(&networkingv1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{Name: npName, Namespace: nsObj.Name}}, "3m", "5s").Should(k8sFixture.ExistByName())
+				Eventually(&networkingv1.NetworkPolicy{Name: npName, Namespace: nsObj.Name}, "3m", "5s").Should(k8sFixture.ExistByName())
 			}
 
 			if fixture.RunningOnOpenShift() {
 				By("verifying no NetworkPolicy uses an unscoped namespaceSelector")
 				for _, npName := range expectedNPs {
-					np := &networkingv1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{Name: npName, Namespace: nsObj.Name}}
+					np := &networkingv1.NetworkPolicy{Name: npName, Namespace: nsObj.Name}
 					Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(np), np)).To(Succeed())
 					Expect(networkPolicyHasUnscopedNamespaceSelector(np)).To(BeFalse(), npName+" has namespaceSelector: {}")
 				}
 			}
 
 			By("verifying repo-server NetworkPolicy ingress peers/ports")
-			repoNP := &networkingv1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-repo-server-network-policy", Namespace: nsObj.Name}}
+			repoNP := &networkingv1.NetworkPolicy{Name: "example-argocd-repo-server-network-policy", Namespace: nsObj.Name}
 			Eventually(func() bool {
 				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(repoNP), repoNP); err != nil {
 					return false
@@ -164,7 +155,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			}, "3m", "5s").Should(BeTrue())
 
 			By("verifying dex-server NetworkPolicy ports")
-			dexNP := &networkingv1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-dex-server-network-policy", Namespace: nsObj.Name}}
+			dexNP := &networkingv1.NetworkPolicy{Name: "example-argocd-dex-server-network-policy", Namespace: nsObj.Name}
 			Eventually(func() bool {
 				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(dexNP), dexNP); err != nil {
 					return false
@@ -194,7 +185,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			}, "3m", "5s").Should(BeTrue())
 
 			By("verifying notifications-controller NetworkPolicy ports")
-			notifNP := &networkingv1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-notifications-controller-network-policy", Namespace: nsObj.Name}}
+			notifNP := &networkingv1.NetworkPolicy{Name: "example-argocd-notifications-controller-network-policy", Namespace: nsObj.Name}
 			Eventually(func() bool {
 				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(notifNP), notifNP); err != nil {
 					return false
@@ -215,7 +206,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			}, "3m", "5s").Should(BeTrue())
 
 			By("verifying applicationset-controller NetworkPolicy ports")
-			appSetNP := &networkingv1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-applicationset-controller-network-policy", Namespace: nsObj.Name}}
+			appSetNP := &networkingv1.NetworkPolicy{Name: "example-argocd-applicationset-controller-network-policy", Namespace: nsObj.Name}
 			expectedAppSetSelectorLabel := "argocd-applicationset-controller"
 			Eventually(func() bool {
 				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(appSetNP), appSetNP); err != nil {
@@ -246,7 +237,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			}, "3m", "5s").Should(BeTrue())
 
 			By("verifying argocd-server NetworkPolicy shape")
-			serverNP := &networkingv1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-server-network-policy", Namespace: nsObj.Name}}
+			serverNP := &networkingv1.NetworkPolicy{Name: "example-argocd-server-network-policy", Namespace: nsObj.Name}
 			Eventually(func() bool {
 				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(serverNP), serverNP); err != nil {
 					return false
@@ -265,7 +256,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			}, "3m", "5s").Should(BeTrue())
 
 			By("verifying application-controller NetworkPolicy ports")
-			appControllerNP := &networkingv1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-application-controller-network-policy", Namespace: nsObj.Name}}
+			appControllerNP := &networkingv1.NetworkPolicy{Name: "example-argocd-application-controller-network-policy", Namespace: nsObj.Name}
 			Eventually(func() bool {
 				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(appControllerNP), appControllerNP); err != nil {
 					return false
@@ -286,7 +277,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			}, "3m", "5s").Should(BeTrue())
 
 			By("verifying redis NetworkPolicy ports")
-			redisNP := &networkingv1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-redis-network-policy", Namespace: nsObj.Name}}
+			redisNP := &networkingv1.NetworkPolicy{Name: "example-argocd-redis-network-policy", Namespace: nsObj.Name}
 			Eventually(func() bool {
 				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(redisNP), redisNP); err != nil {
 					return false
@@ -304,7 +295,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			}, "3m", "5s").Should(BeTrue())
 
 			By("verifying redis-ha NetworkPolicy ports")
-			redisHANP := &networkingv1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-redis-ha-network-policy", Namespace: nsObj.Name}}
+			redisHANP := &networkingv1.NetworkPolicy{Name: "example-argocd-redis-ha-network-policy", Namespace: nsObj.Name}
 			Eventually(func() bool {
 				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(redisHANP), redisHANP); err != nil {
 					return false
@@ -331,13 +322,11 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		It("reconciles drifted NetworkPolicy and respects disabling networkPolicy.enabled", func() {
 			By("creating namespace-scoped Argo CD instance")
 			nsObj, cleanup := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			defer cleanup()
+			DeferCleanup(cleanup)
 
 			argocd := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd",
-					Namespace: nsObj.Name,
-				},
+				Name:      "example-argocd",
+				Namespace: nsObj.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{
@@ -350,7 +339,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argocd, "6m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("waiting for repo-server NetworkPolicy to exist")
-			repoNP := &networkingv1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-repo-server-network-policy", Namespace: nsObj.Name}}
+			repoNP := &networkingv1.NetworkPolicy{Name: "example-argocd-repo-server-network-policy", Namespace: nsObj.Name}
 			Eventually(repoNP, "3m", "5s").Should(k8sFixture.ExistByName())
 
 			By("introducing drift into the repo-server NetworkPolicy")
@@ -385,8 +374,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				"example-argocd-redis-ha-network-policy",
 			}
 			for _, npName := range coreNPs {
-				Eventually(&networkingv1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{Name: npName, Namespace: nsObj.Name}}, "3m", "5s").Should(k8sFixture.NotExistByName())
-				Consistently(&networkingv1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{Name: npName, Namespace: nsObj.Name}}, "30s", "5s").Should(k8sFixture.NotExistByName())
+				Eventually(&networkingv1.NetworkPolicy{Name: npName, Namespace: nsObj.Name}, "3m", "5s").Should(k8sFixture.NotExistByName())
+				Consistently(&networkingv1.NetworkPolicy{Name: npName, Namespace: nsObj.Name}, "30s", "5s").Should(k8sFixture.NotExistByName())
 			}
 		})
 	})

@@ -10,6 +10,7 @@ import (
 	consolev1 "github.com/openshift/api/console/v1"
 	pipelinesv1alpha1 "github.com/redhat-developer/gitops-operator/api/v1alpha1"
 	argocommon "github.com/redhat-developer/gitops-operator/argocd-operator/common"
+	argocdutil "github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
 	"github.com/redhat-developer/gitops-operator/argocd-operator/pkg/tlsprofile"
 	"github.com/redhat-developer/gitops-operator/common"
 	"gotest.tools/assert"
@@ -81,11 +82,9 @@ func TestPlugin_reconcileDeployment_changedLabels(t *testing.T) {
 	for x, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			d := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      gitopsPluginName,
-					Namespace: serviceNamespace,
-					Labels:    test.labels,
-				},
+				Name:      gitopsPluginName,
+				Namespace: serviceNamespace,
+				Labels:    test.labels,
 				Spec: appsv1.DeploymentSpec{
 					Replicas: &replicas,
 					Selector: &metav1.LabelSelector{
@@ -147,22 +146,16 @@ func TestPlugin_reconcileDeployment_changedLabels(t *testing.T) {
 							Volumes: []corev1.Volume{
 								{
 									Name: pluginServingCertName,
-									VolumeSource: corev1.VolumeSource{
-										Secret: &corev1.SecretVolumeSource{
-											SecretName:  pluginServingCertName,
-											DefaultMode: new(int32(420)),
-										},
+									Secret: &corev1.SecretVolumeSource{
+										SecretName:  pluginServingCertName,
+										DefaultMode: new(int32(420)),
 									},
 								},
 								{
 									Name: pluginServingCertName,
-									VolumeSource: corev1.VolumeSource{
-										ConfigMap: &corev1.ConfigMapVolumeSource{
-											LocalObjectReference: corev1.LocalObjectReference{
-												Name: httpdConfigMapName,
-											},
-											DefaultMode: new(int32(420)),
-										},
+									ConfigMap: &corev1.ConfigMapVolumeSource{
+										Name:        httpdConfigMapName,
+										DefaultMode: new(int32(420)),
 									},
 								},
 							},
@@ -221,16 +214,14 @@ func TestPlugin_reconcileDeployment_changedReplicas(t *testing.T) {
 	for x, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			d := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      gitopsPluginName,
-					Namespace: serviceNamespace,
-					Labels: map[string]string{
-						kubeAppLabelApp:              gitopsPluginName,
-						kubeAppLabelComponent:        gitopsPluginName,
-						kubeAppLabelInstance:         gitopsPluginName,
-						kubeAppLabelPartOf:           gitopsPluginName,
-						kubeAppLabelRuntimeNamespace: serviceNamespace,
-					},
+				Name:      gitopsPluginName,
+				Namespace: serviceNamespace,
+				Labels: map[string]string{
+					kubeAppLabelApp:              gitopsPluginName,
+					kubeAppLabelComponent:        gitopsPluginName,
+					kubeAppLabelInstance:         gitopsPluginName,
+					kubeAppLabelPartOf:           gitopsPluginName,
+					kubeAppLabelRuntimeNamespace: serviceNamespace,
 				},
 				Spec: appsv1.DeploymentSpec{
 					Replicas: &test.replicas,
@@ -293,22 +284,16 @@ func TestPlugin_reconcileDeployment_changedReplicas(t *testing.T) {
 							Volumes: []corev1.Volume{
 								{
 									Name: pluginServingCertName,
-									VolumeSource: corev1.VolumeSource{
-										Secret: &corev1.SecretVolumeSource{
-											SecretName:  pluginServingCertName,
-											DefaultMode: new(int32(420)),
-										},
+									Secret: &corev1.SecretVolumeSource{
+										SecretName:  pluginServingCertName,
+										DefaultMode: new(int32(420)),
 									},
 								},
 								{
 									Name: pluginServingCertName,
-									VolumeSource: corev1.VolumeSource{
-										ConfigMap: &corev1.ConfigMapVolumeSource{
-											LocalObjectReference: corev1.LocalObjectReference{
-												Name: httpdConfigMapName,
-											},
-											DefaultMode: new(int32(420)),
-										},
+									ConfigMap: &corev1.ConfigMapVolumeSource{
+										Name:        httpdConfigMapName,
+										DefaultMode: new(int32(420)),
 									},
 								},
 							},
@@ -364,16 +349,14 @@ func TestPlugin_reconcileDeployment_changedSelector(t *testing.T) {
 	for x, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			d := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      gitopsPluginName,
-					Namespace: serviceNamespace,
-					Labels: map[string]string{
-						kubeAppLabelApp:              gitopsPluginName,
-						kubeAppLabelComponent:        gitopsPluginName,
-						kubeAppLabelInstance:         gitopsPluginName,
-						kubeAppLabelPartOf:           gitopsPluginName,
-						kubeAppLabelRuntimeNamespace: serviceNamespace,
-					},
+				Name:      gitopsPluginName,
+				Namespace: serviceNamespace,
+				Labels: map[string]string{
+					kubeAppLabelApp:              gitopsPluginName,
+					kubeAppLabelComponent:        gitopsPluginName,
+					kubeAppLabelInstance:         gitopsPluginName,
+					kubeAppLabelPartOf:           gitopsPluginName,
+					kubeAppLabelRuntimeNamespace: serviceNamespace,
 				},
 				Spec: appsv1.DeploymentSpec{
 					Replicas: &replicas,
@@ -434,22 +417,16 @@ func TestPlugin_reconcileDeployment_changedSelector(t *testing.T) {
 							Volumes: []corev1.Volume{
 								{
 									Name: pluginServingCertName,
-									VolumeSource: corev1.VolumeSource{
-										Secret: &corev1.SecretVolumeSource{
-											SecretName:  pluginServingCertName,
-											DefaultMode: new(int32(420)),
-										},
+									Secret: &corev1.SecretVolumeSource{
+										SecretName:  pluginServingCertName,
+										DefaultMode: new(int32(420)),
 									},
 								},
 								{
 									Name: pluginServingCertName,
-									VolumeSource: corev1.VolumeSource{
-										ConfigMap: &corev1.ConfigMapVolumeSource{
-											LocalObjectReference: corev1.LocalObjectReference{
-												Name: httpdConfigMapName,
-											},
-											DefaultMode: new(int32(420)),
-										},
+									ConfigMap: &corev1.ConfigMapVolumeSource{
+										Name:        httpdConfigMapName,
+										DefaultMode: new(int32(420)),
 									},
 								},
 							},
@@ -504,16 +481,14 @@ func TestPlugin_reconcileDeployment_changedTemplateLabels(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			d := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      gitopsPluginName,
-					Namespace: serviceNamespace,
-					Labels: map[string]string{
-						kubeAppLabelApp:              gitopsPluginName,
-						kubeAppLabelComponent:        gitopsPluginName,
-						kubeAppLabelInstance:         gitopsPluginName,
-						kubeAppLabelPartOf:           gitopsPluginName,
-						kubeAppLabelRuntimeNamespace: serviceNamespace,
-					},
+				Name:      gitopsPluginName,
+				Namespace: serviceNamespace,
+				Labels: map[string]string{
+					kubeAppLabelApp:              gitopsPluginName,
+					kubeAppLabelComponent:        gitopsPluginName,
+					kubeAppLabelInstance:         gitopsPluginName,
+					kubeAppLabelPartOf:           gitopsPluginName,
+					kubeAppLabelRuntimeNamespace: serviceNamespace,
 				},
 				Spec: appsv1.DeploymentSpec{
 					Replicas: &replicas,
@@ -574,22 +549,16 @@ func TestPlugin_reconcileDeployment_changedTemplateLabels(t *testing.T) {
 							Volumes: []corev1.Volume{
 								{
 									Name: pluginServingCertName,
-									VolumeSource: corev1.VolumeSource{
-										Secret: &corev1.SecretVolumeSource{
-											SecretName:  pluginServingCertName,
-											DefaultMode: new(int32(420)),
-										},
+									Secret: &corev1.SecretVolumeSource{
+										SecretName:  pluginServingCertName,
+										DefaultMode: new(int32(420)),
 									},
 								},
 								{
 									Name: pluginServingCertName,
-									VolumeSource: corev1.VolumeSource{
-										ConfigMap: &corev1.ConfigMapVolumeSource{
-											LocalObjectReference: corev1.LocalObjectReference{
-												Name: httpdConfigMapName,
-											},
-											DefaultMode: new(int32(420)),
-										},
+									ConfigMap: &corev1.ConfigMapVolumeSource{
+										Name:        httpdConfigMapName,
+										DefaultMode: new(int32(420)),
 									},
 								},
 							},
@@ -709,16 +678,14 @@ func TestPlugin_reconcileDeployment_changedRestartPolicy(t *testing.T) {
 	for x, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			d := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      gitopsPluginName,
-					Namespace: serviceNamespace,
-					Labels: map[string]string{
-						kubeAppLabelApp:              gitopsPluginName,
-						kubeAppLabelComponent:        gitopsPluginName,
-						kubeAppLabelInstance:         gitopsPluginName,
-						kubeAppLabelPartOf:           gitopsPluginName,
-						kubeAppLabelRuntimeNamespace: serviceNamespace,
-					},
+				Name:      gitopsPluginName,
+				Namespace: serviceNamespace,
+				Labels: map[string]string{
+					kubeAppLabelApp:              gitopsPluginName,
+					kubeAppLabelComponent:        gitopsPluginName,
+					kubeAppLabelInstance:         gitopsPluginName,
+					kubeAppLabelPartOf:           gitopsPluginName,
+					kubeAppLabelRuntimeNamespace: serviceNamespace,
 				},
 				Spec: appsv1.DeploymentSpec{
 					Replicas: &replicas,
@@ -781,22 +748,16 @@ func TestPlugin_reconcileDeployment_changedRestartPolicy(t *testing.T) {
 							Volumes: []corev1.Volume{
 								{
 									Name: pluginServingCertName,
-									VolumeSource: corev1.VolumeSource{
-										Secret: &corev1.SecretVolumeSource{
-											SecretName:  pluginServingCertName,
-											DefaultMode: new(int32(420)),
-										},
+									Secret: &corev1.SecretVolumeSource{
+										SecretName:  pluginServingCertName,
+										DefaultMode: new(int32(420)),
 									},
 								},
 								{
 									Name: pluginServingCertName,
-									VolumeSource: corev1.VolumeSource{
-										ConfigMap: &corev1.ConfigMapVolumeSource{
-											LocalObjectReference: corev1.LocalObjectReference{
-												Name: httpdConfigMapName,
-											},
-											DefaultMode: new(int32(420)),
-										},
+									ConfigMap: &corev1.ConfigMapVolumeSource{
+										Name:        httpdConfigMapName,
+										DefaultMode: new(int32(420)),
 									},
 								},
 							},
@@ -849,16 +810,14 @@ func TestPlugin_reconcileDeployment_changedDNSPolicy(t *testing.T) {
 	for x, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			d := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      gitopsPluginName,
-					Namespace: serviceNamespace,
-					Labels: map[string]string{
-						kubeAppLabelApp:              gitopsPluginName,
-						kubeAppLabelComponent:        gitopsPluginName,
-						kubeAppLabelInstance:         gitopsPluginName,
-						kubeAppLabelPartOf:           gitopsPluginName,
-						kubeAppLabelRuntimeNamespace: serviceNamespace,
-					},
+				Name:      gitopsPluginName,
+				Namespace: serviceNamespace,
+				Labels: map[string]string{
+					kubeAppLabelApp:              gitopsPluginName,
+					kubeAppLabelComponent:        gitopsPluginName,
+					kubeAppLabelInstance:         gitopsPluginName,
+					kubeAppLabelPartOf:           gitopsPluginName,
+					kubeAppLabelRuntimeNamespace: serviceNamespace,
 				},
 				Spec: appsv1.DeploymentSpec{
 					Replicas: &replicas,
@@ -921,22 +880,16 @@ func TestPlugin_reconcileDeployment_changedDNSPolicy(t *testing.T) {
 							Volumes: []corev1.Volume{
 								{
 									Name: pluginServingCertName,
-									VolumeSource: corev1.VolumeSource{
-										Secret: &corev1.SecretVolumeSource{
-											SecretName:  pluginServingCertName,
-											DefaultMode: new(int32(420)),
-										},
+									Secret: &corev1.SecretVolumeSource{
+										SecretName:  pluginServingCertName,
+										DefaultMode: new(int32(420)),
 									},
 								},
 								{
 									Name: pluginServingCertName,
-									VolumeSource: corev1.VolumeSource{
-										ConfigMap: &corev1.ConfigMapVolumeSource{
-											LocalObjectReference: corev1.LocalObjectReference{
-												Name: httpdConfigMapName,
-											},
-											DefaultMode: new(int32(420)),
-										},
+									ConfigMap: &corev1.ConfigMapVolumeSource{
+										Name:        httpdConfigMapName,
+										DefaultMode: new(int32(420)),
 									},
 								},
 							},
@@ -966,9 +919,7 @@ func TestPlugin_reconcileDeployment_changedDNSPolicy(t *testing.T) {
 func TestPlugin_reconcileDeployment_infraNodeSelectorNotInPodSpec(t *testing.T) {
 
 	gitopsService := &pipelinesv1alpha1.GitopsService{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: serviceName,
-		},
+		Name: serviceName,
 		Spec: pipelinesv1alpha1.GitopsServiceSpec{
 			RunOnInfra:  true,
 			Tolerations: deploymentDefaultTolerations(),
@@ -1179,18 +1130,16 @@ func TestPlugin_reconcileService_changedAnnotations(t *testing.T) {
 	for x, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			svc := &corev1.Service{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      gitopsPluginName,
-					Namespace: serviceNamespace,
-					Labels: map[string]string{
-						kubeAppLabelApp:       gitopsPluginName,
-						kubeAppLabelComponent: gitopsPluginName,
-						kubeAppLabelInstance:  gitopsPluginName,
-						kubeAppLabelPartOf:    gitopsPluginName,
-					},
-					Annotations: map[string]string{
-						"service.beta.openshift.io/serving-cert-secret-name": pluginServingCertName,
-					},
+				Name:      gitopsPluginName,
+				Namespace: serviceNamespace,
+				Labels: map[string]string{
+					kubeAppLabelApp:       gitopsPluginName,
+					kubeAppLabelComponent: gitopsPluginName,
+					kubeAppLabelInstance:  gitopsPluginName,
+					kubeAppLabelPartOf:    gitopsPluginName,
+				},
+				Annotations: map[string]string{
+					"service.beta.openshift.io/serving-cert-secret-name": pluginServingCertName,
 				},
 				Spec: corev1.ServiceSpec{
 					Selector: map[string]string{
@@ -1257,13 +1206,11 @@ func TestPlugin_reconcileService_changedLabels(t *testing.T) {
 	for x, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			svc := &corev1.Service{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      gitopsPluginName,
-					Namespace: serviceNamespace,
-					Labels:    test.labels,
-					Annotations: map[string]string{
-						"service.beta.openshift.io/serving-cert-secret-name": pluginServingCertName,
-					},
+				Name:      gitopsPluginName,
+				Namespace: serviceNamespace,
+				Labels:    test.labels,
+				Annotations: map[string]string{
+					"service.beta.openshift.io/serving-cert-secret-name": pluginServingCertName,
 				},
 				Spec: corev1.ServiceSpec{
 					Selector: map[string]string{
@@ -1326,18 +1273,16 @@ func TestPlugin_reconcileService_changedSelector(t *testing.T) {
 	for x, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			svc := &corev1.Service{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      gitopsPluginName,
-					Namespace: serviceNamespace,
-					Labels: map[string]string{
-						kubeAppLabelApp:       gitopsPluginName,
-						kubeAppLabelComponent: gitopsPluginName,
-						kubeAppLabelInstance:  gitopsPluginName,
-						kubeAppLabelPartOf:    gitopsPluginName,
-					},
-					Annotations: map[string]string{
-						"service.beta.openshift.io/serving-cert-secret-name": pluginServingCertName,
-					},
+				Name:      gitopsPluginName,
+				Namespace: serviceNamespace,
+				Labels: map[string]string{
+					kubeAppLabelApp:       gitopsPluginName,
+					kubeAppLabelComponent: gitopsPluginName,
+					kubeAppLabelInstance:  gitopsPluginName,
+					kubeAppLabelPartOf:    gitopsPluginName,
+				},
+				Annotations: map[string]string{
+					"service.beta.openshift.io/serving-cert-secret-name": pluginServingCertName,
 				},
 				Spec: corev1.ServiceSpec{
 					Selector: test.selector,
@@ -1401,18 +1346,16 @@ func TestPlugin_reconcileService_changedPorts(t *testing.T) {
 	for x, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			svc := &corev1.Service{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      gitopsPluginName,
-					Namespace: serviceNamespace,
-					Labels: map[string]string{
-						kubeAppLabelApp:       gitopsPluginName,
-						kubeAppLabelComponent: gitopsPluginName,
-						kubeAppLabelInstance:  gitopsPluginName,
-						kubeAppLabelPartOf:    gitopsPluginName,
-					},
-					Annotations: map[string]string{
-						"service.beta.openshift.io/serving-cert-secret-name": pluginServingCertName,
-					},
+				Name:      gitopsPluginName,
+				Namespace: serviceNamespace,
+				Labels: map[string]string{
+					kubeAppLabelApp:       gitopsPluginName,
+					kubeAppLabelComponent: gitopsPluginName,
+					kubeAppLabelInstance:  gitopsPluginName,
+					kubeAppLabelPartOf:    gitopsPluginName,
+				},
+				Annotations: map[string]string{
+					"service.beta.openshift.io/serving-cert-secret-name": pluginServingCertName,
 				},
 				Spec: corev1.ServiceSpec{
 					Selector: map[string]string{
@@ -1488,9 +1431,7 @@ func TestPlugin_reconcileConsolePlugin_changedDisplayName(t *testing.T) {
 	for x, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			cp := &consolev1.ConsolePlugin{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: gitopsPluginName,
-				},
+				Name: gitopsPluginName,
 				Spec: consolev1.ConsolePluginSpec{
 					DisplayName: test.displayName,
 					Backend: consolev1.ConsolePluginBackend{
@@ -1555,9 +1496,7 @@ func TestPlugin_reconcileConsolePlugin_changedService(t *testing.T) {
 	for x, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			cp := &consolev1.ConsolePlugin{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: gitopsPluginName,
-				},
+				Name: gitopsPluginName,
 				Spec: consolev1.ConsolePluginSpec{
 					DisplayName: displayName,
 					Backend: consolev1.ConsolePluginBackend{
@@ -1633,11 +1572,9 @@ func TestPlug_reconcileConfigMap_changedLabels(t *testing.T) {
 	for x, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			cm := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      httpdConfigMapName,
-					Namespace: serviceNamespace,
-					Labels:    test.labels,
-				},
+				Name:      httpdConfigMapName,
+				Namespace: serviceNamespace,
+				Labels:    test.labels,
 				Data: map[string]string{
 					"httpd.conf": reconciler.buildHttpdConfig(),
 				},
@@ -1764,9 +1701,7 @@ func TestReconcileDeployment_NoUpdateWhenTolerationsOrderDiffers(t *testing.T) {
 
 	// Create GitopsService with tolerations
 	gitopsService := &pipelinesv1alpha1.GitopsService{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: serviceName,
-		},
+		Name: serviceName,
 		Spec: pipelinesv1alpha1.GitopsServiceSpec{
 			Tolerations: []corev1.Toleration{
 				{
@@ -1864,10 +1799,20 @@ func TestReconcileDeployment_UpdateWhenActualChange(t *testing.T) {
 		"ResourceVersion SHOULD change when actual change is made")
 }
 
+type mockFipsChecker struct {
+	enabled bool
+	err     error
+}
+
+func (m *mockFipsChecker) IsFipsEnabled() (bool, error) {
+	return m.enabled, m.err
+}
+
 func TestBuildHttpdConfig(t *testing.T) {
 	tests := []struct {
 		name              string
 		CentralTLSProfile tlsprofile.TLSConfigProfile
+		fipsChecker       argocdutil.FipsConfigChecker
 		wantProtocol      bool
 		wantCipherSuite   bool
 		wantGroups        bool
@@ -1991,12 +1936,46 @@ func TestBuildHttpdConfig(t *testing.T) {
 			wantGroups:      false,
 			protocol:        "-all +TLSv1.2 +TLSv1.3",
 		},
+		{
+			name: "FIPS mode filters non-compliant OpenSSL groups",
+			CentralTLSProfile: tlsprofile.TLSConfigProfile{
+				MinVersion: "VersionTLS12",
+				CurvePreferences: []configv1.TLSGroup{
+					configv1.TLSGroupX25519MLKEM768,
+					configv1.TLSGroupX25519,
+					configv1.TLSGroupSecP256r1,
+					configv1.TLSGroupSecP384r1,
+				},
+			},
+			fipsChecker:     &mockFipsChecker{enabled: true},
+			wantProtocol:    true,
+			wantCipherSuite: false,
+			wantGroups:      true,
+			protocol:        "-all +TLSv1.2 +TLSv1.3",
+			groups:          "secp256r1:secp384r1",
+		},
+		{
+			name: "FIPS mode omits Groups when all curves are non-compliant",
+			CentralTLSProfile: tlsprofile.TLSConfigProfile{
+				MinVersion: "VersionTLS13",
+				CurvePreferences: []configv1.TLSGroup{
+					configv1.TLSGroupX25519MLKEM768,
+					configv1.TLSGroupX25519,
+				},
+			},
+			fipsChecker:     &mockFipsChecker{enabled: true},
+			wantProtocol:    true,
+			wantCipherSuite: false,
+			wantGroups:      false,
+			protocol:        "-all +TLSv1.3",
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			r := &ReconcileGitopsService{
 				CentralTLSProfile: tt.CentralTLSProfile,
+				FipsConfigChecker: tt.fipsChecker,
 			}
 
 			cfg := r.buildHttpdConfig()
@@ -2084,16 +2063,12 @@ func TestReconcileDeployment_AddsHashAnnotation(t *testing.T) {
 	assert.NilError(t, corev1.AddToScheme(scheme))
 	assert.NilError(t, pipelinesv1alpha1.AddToScheme(scheme))
 	instance := &pipelinesv1alpha1.GitopsService{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      gitopsService,
-			Namespace: serviceNamespace,
-		},
+		Name:      gitopsService,
+		Namespace: serviceNamespace,
 	}
 	cm := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "plugin-config",
-			Namespace: serviceNamespace,
-		},
+		Name:      "plugin-config",
+		Namespace: serviceNamespace,
 		Data: map[string]string{
 			"httpd.conf": "config-v1",
 		},
@@ -2116,10 +2091,8 @@ func TestReconcileDeployment_UpdatesHashAnnotationWhenConfigChanges(t *testing.T
 	assert.NilError(t, corev1.AddToScheme(scheme))
 	assert.NilError(t, pipelinesv1alpha1.AddToScheme(scheme))
 	instance := &pipelinesv1alpha1.GitopsService{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      gitopsService,
-			Namespace: serviceNamespace,
-		},
+		Name:      gitopsService,
+		Namespace: serviceNamespace,
 	}
 	cm1 := &corev1.ConfigMap{
 		Data: map[string]string{

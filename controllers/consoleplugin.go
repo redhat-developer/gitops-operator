@@ -114,22 +114,16 @@ func getPluginPodSpec(crImagePullPolicy corev1.PullPolicy, isPF5 bool) corev1.Po
 		Volumes: []corev1.Volume{
 			{
 				Name: pluginServingCertName,
-				VolumeSource: corev1.VolumeSource{
-					Secret: &corev1.SecretVolumeSource{
-						SecretName:  pluginServingCertName,
-						DefaultMode: new(int32(420)),
-					},
+				Secret: &corev1.SecretVolumeSource{
+					SecretName:  pluginServingCertName,
+					DefaultMode: new(int32(420)),
 				},
 			},
 			{
 				Name: httpdConfigMapName,
-				VolumeSource: corev1.VolumeSource{
-					ConfigMap: &corev1.ConfigMapVolumeSource{
-						LocalObjectReference: corev1.LocalObjectReference{
-							Name: httpdConfigMapName,
-						},
-						DefaultMode: new(int32(420)),
-					},
+				ConfigMap: &corev1.ConfigMapVolumeSource{
+					Name:        httpdConfigMapName,
+					DefaultMode: new(int32(420)),
 				},
 			},
 		},
@@ -148,25 +142,21 @@ func getPluginPodSpec(crImagePullPolicy corev1.PullPolicy, isPF5 bool) corev1.Po
 func pluginDeployment(namespace string, crImagePullPolicy corev1.PullPolicy, isPF5 bool) *appsv1.Deployment {
 	podSpec := getPluginPodSpec(crImagePullPolicy, isPF5)
 	template := corev1.PodTemplateSpec{
-		ObjectMeta: metav1.ObjectMeta{
-			Labels: map[string]string{
-				kubeAppLabelApp: gitopsPluginName,
-			},
+		Labels: map[string]string{
+			kubeAppLabelApp: gitopsPluginName,
 		},
 		Spec: podSpec,
 	}
 	var replicas int32 = 1
 	return &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      gitopsPluginName,
-			Namespace: namespace,
-			Labels: map[string]string{
-				kubeAppLabelApp:              gitopsPluginName,
-				kubeAppLabelComponent:        gitopsPluginName,
-				kubeAppLabelInstance:         gitopsPluginName,
-				kubeAppLabelPartOf:           gitopsPluginName,
-				kubeAppLabelRuntimeNamespace: namespace,
-			},
+		Name:      gitopsPluginName,
+		Namespace: namespace,
+		Labels: map[string]string{
+			kubeAppLabelApp:              gitopsPluginName,
+			kubeAppLabelComponent:        gitopsPluginName,
+			kubeAppLabelInstance:         gitopsPluginName,
+			kubeAppLabelPartOf:           gitopsPluginName,
+			kubeAppLabelRuntimeNamespace: namespace,
 		},
 		Spec: appsv1.DeploymentSpec{
 			Replicas: &replicas,
@@ -182,9 +172,7 @@ func pluginDeployment(namespace string, crImagePullPolicy corev1.PullPolicy, isP
 
 func consolePlugin(namespace string) *consolev1.ConsolePlugin {
 	return &consolev1.ConsolePlugin{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: gitopsPluginName,
-		},
+		Name: gitopsPluginName,
 		Spec: consolev1.ConsolePluginSpec{
 			DisplayName: displayName,
 			Backend: consolev1.ConsolePluginBackend{
@@ -217,18 +205,16 @@ func pluginService(namespace string) *corev1.Service {
 	}
 
 	svc := &corev1.Service{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      gitopsPluginName,
-			Namespace: namespace,
-			Labels: map[string]string{
-				kubeAppLabelApp:       gitopsPluginName,
-				kubeAppLabelComponent: gitopsPluginName,
-				kubeAppLabelInstance:  gitopsPluginName,
-				kubeAppLabelPartOf:    gitopsPluginName,
-			},
-			Annotations: map[string]string{
-				"service.beta.openshift.io/serving-cert-secret-name": pluginServingCertName,
-			},
+		Name:      gitopsPluginName,
+		Namespace: namespace,
+		Labels: map[string]string{
+			kubeAppLabelApp:       gitopsPluginName,
+			kubeAppLabelComponent: gitopsPluginName,
+			kubeAppLabelInstance:  gitopsPluginName,
+			kubeAppLabelPartOf:    gitopsPluginName,
+		},
+		Annotations: map[string]string{
+			"service.beta.openshift.io/serving-cert-secret-name": pluginServingCertName,
 		},
 		Spec: spec,
 	}
@@ -275,7 +261,7 @@ ServerRoot "/etc/httpd"
 	if minVersionTLS != "VersionTLS13" && strings.Join(r.CentralTLSProfile.Ciphers, ":") != "" {
 		httpdConfigBase += fmt.Sprintf("\n\tSSLCipherSuite %s", strings.Join(r.CentralTLSProfile.Ciphers, ":"))
 	}
-	if groups := argocdutil.MapOpenShiftTLSGroupsToOpenSSL(r.CentralTLSProfile.CurvePreferences, "gitops-plugin httpd"); groups != "" {
+	if groups := argocdutil.MapOpenShiftTLSGroupsToOpenSSL(r.CentralTLSProfile.CurvePreferences, "gitops-plugin httpd", argocdutil.IsHostFipsEnabled(r.FipsConfigChecker, "gitops-plugin httpd")); groups != "" {
 		httpdConfigBase += fmt.Sprintf("\n\tSSLOpenSSLConfCmd Groups %s", groups)
 	}
 	// Close VirtualHost
@@ -288,13 +274,11 @@ func (r *ReconcileGitopsService) pluginConfigMap(namespace string) *corev1.Confi
 	httpdConfig := r.buildHttpdConfig()
 
 	cm := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      httpdConfigMapName,
-			Namespace: namespace,
-			Labels: map[string]string{
-				kubeAppLabelApp:    gitopsPluginName,
-				kubeAppLabelPartOf: gitopsPluginName,
-			},
+		Name:      httpdConfigMapName,
+		Namespace: namespace,
+		Labels: map[string]string{
+			kubeAppLabelApp:    gitopsPluginName,
+			kubeAppLabelPartOf: gitopsPluginName,
 		},
 		Data: map[string]string{
 			"httpd.conf": httpdConfig,
@@ -637,7 +621,7 @@ func (r *ReconcileGitopsService) ensurePluginNamespace(ctx context.Context) erro
 
 	logs.WithValues().Info("Creating plugin namespace", "Name", r.PluginNamespace)
 	pluginNS := &corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{Name: r.PluginNamespace},
+		Name: r.PluginNamespace,
 	}
 	if err := r.Client.Create(ctx, pluginNS); err != nil && !errors.IsAlreadyExists(err) {
 		return fmt.Errorf("failed to create plugin namespace %s: %w", r.PluginNamespace, err)

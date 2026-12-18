@@ -11,7 +11,6 @@ import (
 	aiconfig "github.com/redhat-developer/gitops-operator/argocd-operator/pkg/ai"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/util/workqueue"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
@@ -22,10 +21,10 @@ import (
 
 func TestAINotificationsPreservesUnownedResources(t *testing.T) {
 	for _, object := range []client.Object{
-		&v1alpha1.NotificationsConfiguration{ObjectMeta: metav1.ObjectMeta{Name: aiNotificationsConfigurationName}},
-		&corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: aiTriggerTokenSecretName}, Data: map[string][]byte{"token": []byte("unrelated")}},
-		&corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: aiNotificationsSAName}},
-		&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: aiCAConfigMapName}, Data: map[string]string{aiCABundleKey: "unrelated"}},
+		&v1alpha1.NotificationsConfiguration{Name: aiNotificationsConfigurationName},
+		&corev1.Secret{Name: aiTriggerTokenSecretName, Data: map[string][]byte{"token": []byte("unrelated")}},
+		&corev1.ServiceAccount{Name: aiNotificationsSAName},
+		&corev1.ConfigMap{Name: aiCAConfigMapName, Data: map[string]string{aiCABundleKey: "unrelated"}},
 	} {
 		for _, ownership := range []string{"unowned", "another-instance", "previous-incarnation"} {
 			t.Run(object.GetName()+"/"+ownership, func(t *testing.T) {
@@ -78,8 +77,8 @@ func TestAINotificationsCleanupPreservesUnownedEntries(t *testing.T) {
 			cr.Spec.AI = nil
 			ctx := context.Background()
 			objects := []client.Object{
-				&corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: aiNotificationsSecretName, Namespace: cr.Namespace}, Data: map[string][]byte{aiTriggerTokenKey: []byte("keep")}},
-				&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: aiTLSCertsConfigMapName, Namespace: cr.Namespace}, Data: map[string]string{"gitops-ai-controller." + cr.Namespace + ".svc": "keep"}},
+				&corev1.Secret{Name: aiNotificationsSecretName, Namespace: cr.Namespace, Data: map[string][]byte{aiTriggerTokenKey: []byte("keep")}},
+				&corev1.ConfigMap{Name: aiTLSCertsConfigMapName, Namespace: cr.Namespace, Data: map[string]string{"gitops-ai-controller." + cr.Namespace + ".svc": "keep"}},
 			}
 			for _, obj := range objects {
 				if owner != "" {
@@ -109,8 +108,8 @@ func TestAINotificationsRestoresConfigurationAndPreservesDefault(t *testing.T) {
 	r, cr := aiNotificationsFixture(t, false)
 	ctx := context.Background()
 	defaultNC := &v1alpha1.NotificationsConfiguration{
-		ObjectMeta: metav1.ObjectMeta{Name: "default-notifications-configuration", Namespace: cr.Namespace},
-		Spec:       v1alpha1.NotificationsConfigurationSpec{Triggers: map[string]string{"trigger.user": "keep"}},
+		Name: "default-notifications-configuration", Namespace: cr.Namespace,
+		Spec: v1alpha1.NotificationsConfigurationSpec{Triggers: map[string]string{"trigger.user": "keep"}},
 	}
 	if err := r.Create(ctx, defaultNC); err != nil {
 		t.Fatal(err)

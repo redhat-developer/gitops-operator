@@ -139,10 +139,8 @@ func (r *ReconcileArgoCD) deleteArgoCDNetworkPolicies(cr *argoproj.ArgoCD) error
 
 	for _, name := range names {
 		existing := &networkingv1.NetworkPolicy{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      name,
-				Namespace: cr.Namespace,
-			},
+			Name:      name,
+			Namespace: cr.Namespace,
 		}
 
 		found, err := argoutil.IsObjectFound(r.Client, cr.Namespace, existing.Name, existing)
@@ -217,10 +215,8 @@ func (r *ReconcileArgoCD) ReconcileDexServerNetworkPolicy(cr *argoproj.ArgoCD) e
 	}
 
 	existing := &networkingv1.NetworkPolicy{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      nameWithSuffix(ArgoCDDexServerNetworkPolicy, cr),
-			Namespace: cr.Namespace,
-		},
+		Name:      nameWithSuffix(ArgoCDDexServerNetworkPolicy, cr),
+		Namespace: cr.Namespace,
 	}
 
 	npExists, err := argoutil.IsObjectFound(r.Client, cr.Namespace, existing.Name, existing)
@@ -328,10 +324,8 @@ func (r *ReconcileArgoCD) ReconcileApplicationSetControllerNetworkPolicy(cr *arg
 	}
 
 	existing := &networkingv1.NetworkPolicy{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      nameWithSuffix(ArgoCDApplicationSetControllerNetworkPolicy, cr),
-			Namespace: cr.Namespace,
-		},
+		Name:      nameWithSuffix(ArgoCDApplicationSetControllerNetworkPolicy, cr),
+		Namespace: cr.Namespace,
 	}
 
 	npExists, err := argoutil.IsObjectFound(r.Client, cr.Namespace, existing.Name, existing)
@@ -400,10 +394,8 @@ func (r *ReconcileArgoCD) ReconcileApplicationSetControllerNetworkPolicy(cr *arg
 func (r *ReconcileArgoCD) ReconcileRedisNetworkPolicy(cr *argoproj.ArgoCD) error {
 
 	networkPolicy := &networkingv1.NetworkPolicy{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      nameWithSuffix(RedisNetworkPolicy, cr),
-			Namespace: cr.Namespace,
-		},
+		Name:      nameWithSuffix(RedisNetworkPolicy, cr),
+		Namespace: cr.Namespace,
 		Spec: networkingv1.NetworkPolicySpec{
 			PodSelector: metav1.LabelSelector{
 				MatchLabels: map[string]string{
@@ -471,10 +463,8 @@ func (r *ReconcileArgoCD) ReconcileRedisNetworkPolicy(cr *argoproj.ArgoCD) error
 
 	// Check if the network policy already exists
 	existing := &networkingv1.NetworkPolicy{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      nameWithSuffix(RedisNetworkPolicy, cr),
-			Namespace: cr.Namespace,
-		},
+		Name:      nameWithSuffix(RedisNetworkPolicy, cr),
+		Namespace: cr.Namespace,
 	}
 
 	npExists, err := argoutil.IsObjectFound(r.Client, cr.Namespace, existing.Name, existing)
@@ -541,10 +531,8 @@ func (r *ReconcileArgoCD) ReconcileRedisNetworkPolicy(cr *argoproj.ArgoCD) error
 func (r *ReconcileArgoCD) ReconcileRedisHANetworkPolicy(cr *argoproj.ArgoCD) error {
 
 	networkPolicy := &networkingv1.NetworkPolicy{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      nameWithSuffix(RedisHANetworkPolicy, cr),
-			Namespace: cr.Namespace,
-		},
+		Name:      nameWithSuffix(RedisHANetworkPolicy, cr),
+		Namespace: cr.Namespace,
 		Spec: networkingv1.NetworkPolicySpec{
 			PodSelector: metav1.LabelSelector{
 				MatchLabels: map[string]string{
@@ -596,10 +584,8 @@ func (r *ReconcileArgoCD) ReconcileRedisHANetworkPolicy(cr *argoproj.ArgoCD) err
 
 	// Check if the network policy already exists
 	existing := &networkingv1.NetworkPolicy{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      nameWithSuffix(RedisHANetworkPolicy, cr),
-			Namespace: cr.Namespace,
-		},
+		Name:      nameWithSuffix(RedisHANetworkPolicy, cr),
+		Namespace: cr.Namespace,
 	}
 
 	npExists, err := argoutil.IsObjectFound(r.Client, cr.Namespace, existing.Name, existing)
@@ -696,10 +682,8 @@ func (r *ReconcileArgoCD) ReconcileNotificationsControllerNetworkPolicy(cr *argo
 	}
 
 	existing := &networkingv1.NetworkPolicy{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      nameWithSuffix(ArgoCDNotificationsControllerNetworkPolicy, cr),
-			Namespace: cr.Namespace,
-		},
+		Name:      nameWithSuffix(ArgoCDNotificationsControllerNetworkPolicy, cr),
+		Namespace: cr.Namespace,
 	}
 
 	npExists, err := argoutil.IsObjectFound(r.Client, cr.Namespace, existing.Name, existing)
@@ -784,10 +768,8 @@ func (r *ReconcileArgoCD) ReconcileArgoCDServerNetworkPolicy(cr *argoproj.ArgoCD
 	}
 
 	existing := &networkingv1.NetworkPolicy{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      nameWithSuffix(ArgoCDServerNetworkPolicy, cr),
-			Namespace: cr.Namespace,
-		},
+		Name:      nameWithSuffix(ArgoCDServerNetworkPolicy, cr),
+		Namespace: cr.Namespace,
 	}
 
 	npExists, err := argoutil.IsObjectFound(r.Client, cr.Namespace, existing.Name, existing)
@@ -878,10 +860,8 @@ func (r *ReconcileArgoCD) ReconcileArgoCDApplicationControllerNetworkPolicy(cr *
 
 	// Check if the network policy already exists
 	existing := &networkingv1.NetworkPolicy{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      nameWithSuffix(ArgoCDApplicationControllerNetworkPolicy, cr),
-			Namespace: cr.Namespace,
-		},
+		Name:      nameWithSuffix(ArgoCDApplicationControllerNetworkPolicy, cr),
+		Namespace: cr.Namespace,
 	}
 
 	// Check if the network policy already exists
@@ -1021,10 +1001,8 @@ func (r *ReconcileArgoCD) ReconcileArgoCDRepoServerNetworkPolicy(cr *argoproj.Ar
 
 	// Check if the network policy already exists
 	existing := &networkingv1.NetworkPolicy{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      nameWithSuffix(ArgoCDRepoServerNetworkPolicy, cr),
-			Namespace: cr.Namespace,
-		},
+		Name:      nameWithSuffix(ArgoCDRepoServerNetworkPolicy, cr),
+		Namespace: cr.Namespace,
 	}
 
 	// Check if the network policy already exists
@@ -1122,10 +1100,8 @@ func (r *ReconcileArgoCD) reconcileImageUpdaterNetworkPolicy(name string, cr *ar
 	policy := createImageUpdaterNetworkPolicy(cr, name, 8443, 8082)
 	var changes []string
 	existing := &networkingv1.NetworkPolicy{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      policy.Name,
-			Namespace: policy.Namespace,
-		},
+		Name:      policy.Name,
+		Namespace: policy.Namespace,
 	}
 	exists, err := argoutil.IsObjectFound(r.Client, cr.Namespace, existing.Name, existing)
 	if err != nil {
@@ -1167,11 +1143,9 @@ func (r *ReconcileArgoCD) reconcileImageUpdaterNetworkPolicy(name string, cr *ar
 
 func returnNetworkPolicyHeaders(cr *argoproj.ArgoCD, NetworkPolicyName string) *networkingv1.NetworkPolicy {
 	return &networkingv1.NetworkPolicy{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      nameWithSuffix(NetworkPolicyName, cr),
-			Namespace: cr.Namespace,
-			Labels:    argoutil.LabelsForCluster(cr),
-		},
+		Name:      nameWithSuffix(NetworkPolicyName, cr),
+		Namespace: cr.Namespace,
+		Labels:    argoutil.LabelsForCluster(cr),
 	}
 }
 

@@ -61,11 +61,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating ArgoCD CR with short name")
 			argoCDInstance := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      crName,
-					Namespace: ns.Name,
-				},
-				Spec: argov1beta1api.ArgoCDSpec{},
+				Name:      crName,
+				Namespace: ns.Name,
+				Spec:      argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCDInstance)).To(Succeed())
 
@@ -75,10 +73,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			// For short CR names full "application-controller" suffix should be preserved
 			expectedStatefulSetName := argoutil.NameWithSuffixForStatefulSet(argoCDInstance.ObjectMeta, "application-controller")
 			statefulSet := &appsv1.StatefulSet{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      expectedStatefulSetName,
-					Namespace: ns.Name,
-				},
+				Name:      expectedStatefulSetName,
+				Namespace: ns.Name,
 			}
 
 			By(fmt.Sprintf("verifying StatefulSet preserves original suffix: %s", expectedStatefulSetName))
@@ -146,11 +142,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating ArgoCD CR with long name")
 			argoCDInstance := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      crName,
-					Namespace: ns.Name,
-				},
-				Spec: argov1beta1api.ArgoCDSpec{},
+				Name:      crName,
+				Namespace: ns.Name,
+				Spec:      argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCDInstance)).To(Succeed())
 
@@ -160,10 +154,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			// New StatefulSet name should use abbreviation for long CR names
 			newStatefulSetName := argoutil.NameWithSuffixForStatefulSet(argoCDInstance.ObjectMeta, "application-controller")
 			newStatefulSet := &appsv1.StatefulSet{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      newStatefulSetName,
-					Namespace: ns.Name,
-				},
+				Name:      newStatefulSetName,
+				Namespace: ns.Name,
 			}
 
 			By(fmt.Sprintf("verifying StatefulSet uses abbreviated suffix: %s", newStatefulSetName))
@@ -217,10 +209,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating ArgoCD CR with short name and HA enabled")
 			argoCDInstance := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      crName,
-					Namespace: ns.Name,
-				},
+				Name:      crName,
+				Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					HA: argov1beta1api.ArgoCDHASpec{
 						Enabled: true,
@@ -232,10 +222,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			// For short CR names full "redis-ha-server" suffix should be preserved
 			expectedStatefulSetName := argoutil.NameWithSuffixForStatefulSet(argoCDInstance.ObjectMeta, "redis-ha-server")
 			statefulSet := &appsv1.StatefulSet{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      expectedStatefulSetName,
-					Namespace: ns.Name,
-				},
+				Name:      expectedStatefulSetName,
+				Namespace: ns.Name,
 			}
 
 			By("waiting for operator to create Redis HA StatefulSet with preserved name")
@@ -271,10 +259,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating ArgoCD CR with long name and HA enabled")
 			argoCDInstance := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      crName,
-					Namespace: ns.Name,
-				},
+				Name:      crName,
+				Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					HA: argov1beta1api.ArgoCDHASpec{
 						Enabled: true,
@@ -286,10 +272,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			// New StatefulSet name should be truncated to fit within the 52-char limit
 			newStatefulSetName := argoutil.NameWithSuffixForStatefulSet(argoCDInstance.ObjectMeta, "redis-ha-server")
 			newStatefulSet := &appsv1.StatefulSet{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      newStatefulSetName,
-					Namespace: ns.Name,
-				},
+				Name:      newStatefulSetName,
+				Namespace: ns.Name,
 			}
 
 			By(fmt.Sprintf("waiting for operator to create truncated Redis HA StatefulSet: %s", newStatefulSetName))
@@ -335,11 +319,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating ArgoCD CR with long name")
 			argoCDInstance := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      crName,
-					Namespace: ns.Name,
-				},
-				Spec: argov1beta1api.ArgoCDSpec{},
+				Name:      crName,
+				Namespace: ns.Name,
+				Spec:      argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCDInstance)).To(Succeed())
 
@@ -354,23 +336,21 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("creating legacy StatefulSet with previous operator naming (nameWithSuffix)")
 			oldStatefulSetName := argoutil.NameWithSuffix(argoCDInstance.ObjectMeta, "application-controller")
 			oldSS := &appsv1.StatefulSet{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      oldStatefulSetName,
-					Namespace: ns.Name,
-					Labels: map[string]string{
-						"app.kubernetes.io/name":      oldStatefulSetName,
-						"app.kubernetes.io/part-of":   "argocd",
-						"app.kubernetes.io/component": "application-controller",
-					},
-					OwnerReferences: []metav1.OwnerReference{{
-						APIVersion:         "argoproj.io/v1beta1",
-						Kind:               "ArgoCD",
-						Name:               argoCDInstance.Name,
-						UID:                argoCDInstance.UID,
-						Controller:         new(true),
-						BlockOwnerDeletion: new(true),
-					}},
+				Name:      oldStatefulSetName,
+				Namespace: ns.Name,
+				Labels: map[string]string{
+					"app.kubernetes.io/name":      oldStatefulSetName,
+					"app.kubernetes.io/part-of":   "argocd",
+					"app.kubernetes.io/component": "application-controller",
 				},
+				OwnerReferences: []metav1.OwnerReference{{
+					APIVersion:         "argoproj.io/v1beta1",
+					Kind:               "ArgoCD",
+					Name:               argoCDInstance.Name,
+					UID:                argoCDInstance.UID,
+					Controller:         new(true),
+					BlockOwnerDeletion: new(true),
+				}},
 				Spec: appsv1.StatefulSetSpec{
 					Replicas: new(int32(1)),
 					Selector: &metav1.LabelSelector{
@@ -413,10 +393,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By(fmt.Sprintf("verifying new StatefulSet is created with abbreviated name: %s", newStatefulSetName))
 			newSS := &appsv1.StatefulSet{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      newStatefulSetName,
-					Namespace: ns.Name,
-				},
+				Name:      newStatefulSetName,
+				Namespace: ns.Name,
 			}
 			Eventually(newSS, "3m", "5s").Should(k8sFixture.ExistByName())
 
@@ -446,10 +424,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating ArgoCD CR with long name and HA enabled")
 			argoCDInstance := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      crName,
-					Namespace: ns.Name,
-				},
+				Name:      crName,
+				Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					HA: argov1beta1api.ArgoCDHASpec{
 						Enabled: true,
@@ -470,23 +446,21 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			oldStatefulSetName := argoutil.NameWithSuffix(argoCDInstance.ObjectMeta, "redis-ha-server")
 			oldRedisLabel := argoutil.NameWithSuffix(argoCDInstance.ObjectMeta, "redis-ha")
 			oldSS := &appsv1.StatefulSet{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      oldStatefulSetName,
-					Namespace: ns.Name,
-					Labels: map[string]string{
-						"app.kubernetes.io/name":      oldRedisLabel,
-						"app.kubernetes.io/part-of":   "argocd",
-						"app.kubernetes.io/component": "redis",
-					},
-					OwnerReferences: []metav1.OwnerReference{{
-						APIVersion:         "argoproj.io/v1beta1",
-						Kind:               "ArgoCD",
-						Name:               argoCDInstance.Name,
-						UID:                argoCDInstance.UID,
-						Controller:         new(true),
-						BlockOwnerDeletion: new(true),
-					}},
+				Name:      oldStatefulSetName,
+				Namespace: ns.Name,
+				Labels: map[string]string{
+					"app.kubernetes.io/name":      oldRedisLabel,
+					"app.kubernetes.io/part-of":   "argocd",
+					"app.kubernetes.io/component": "redis",
 				},
+				OwnerReferences: []metav1.OwnerReference{{
+					APIVersion:         "argoproj.io/v1beta1",
+					Kind:               "ArgoCD",
+					Name:               argoCDInstance.Name,
+					UID:                argoCDInstance.UID,
+					Controller:         new(true),
+					BlockOwnerDeletion: new(true),
+				}},
 				Spec: appsv1.StatefulSetSpec{
 					Replicas: new(int32(3)),
 					Selector: &metav1.LabelSelector{
@@ -529,10 +503,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By(fmt.Sprintf("verifying new Redis HA StatefulSet is created with abbreviated name: %s", newStatefulSetName))
 			newSS := &appsv1.StatefulSet{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      newStatefulSetName,
-					Namespace: ns.Name,
-				},
+				Name:      newStatefulSetName,
+				Namespace: ns.Name,
 			}
 			Eventually(newSS, "3m", "5s").Should(k8sFixture.ExistByName())
 

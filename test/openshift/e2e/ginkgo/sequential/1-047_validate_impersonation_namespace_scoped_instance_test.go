@@ -25,7 +25,6 @@ import (
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
@@ -71,7 +70,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating ArgoCD instance with application.sync.impersonation.enabled")
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: argoCD_NS.Name},
+				Name: "argocd", Namespace: argoCD_NS.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					ExtraConfig: map[string]string{
 						"application.sync.impersonation.enabled": "true",
@@ -85,10 +84,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying ConfigMap contains impersonation value specified in ArgoCD CR")
 			argocdCMConfigMap := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-cm",
-					Namespace: argoCD_NS.Name,
-				},
+				Name:      "argocd-cm",
+				Namespace: argoCD_NS.Name,
 			}
 			Eventually(argocdCMConfigMap).Should(k8sFixture.ExistByName())
 			Eventually(argocdCMConfigMap).Should(configmapFixture.HaveStringDataKeyValue("application.sync.impersonation.enabled", "true"))
@@ -99,19 +96,15 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating ServiceAccount in guestbook NS that Argo CD will deploy with")
 			serviceAccount := &corev1.ServiceAccount{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "guestbook-deployer",
-					Namespace: guestbookNS.Name,
-				},
+				Name:      "guestbook-deployer",
+				Namespace: guestbookNS.Name,
 			}
 			Expect(k8sClient.Create(ctx, serviceAccount)).Should(Succeed())
 
 			By("creating RoleBinding in guestbook NS for ServiceAccount")
 			roleBinding := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "guestbook-deployer-rb",
-					Namespace: guestbookNS.Name,
-				},
+				Name:      "guestbook-deployer-rb",
+				Namespace: guestbookNS.Name,
 				RoleRef: rbacv1.RoleRef{
 					APIGroup: "rbac.authorization.k8s.io",
 					Kind:     "ClusterRole",
@@ -127,10 +120,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating AppProject which allows us to deploy to guestbook namespace using a specific ServiceAccount")
 			appProject := &appv1alpha1.AppProject{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "guestbook-proj",
-					Namespace: argoCD_NS.Name,
-				},
+				Name:      "guestbook-proj",
+				Namespace: argoCD_NS.Name,
 				Spec: appv1alpha1.AppProjectSpec{
 					ClusterResourceWhitelist: []appv1alpha1.ClusterResourceRestrictionItem{{
 						Group: "*",
@@ -152,10 +143,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating an Application which deploys to guestbook namespace, which should succeed to deploy")
 			guestbookApplication := &appv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "guestbook",
-					Namespace: argoCD.Namespace,
-				},
+				Name:      "guestbook",
+				Namespace: argoCD.Namespace,
 				Spec: appv1alpha1.ApplicationSpec{
 					Destination: appv1alpha1.ApplicationDestination{
 						Namespace: guestbookNS.Name,
@@ -187,10 +176,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("waiting for managed-by roles to be created in guestbook-dev namespace")
 			appControllerRole := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-argocd-application-controller",
-					Namespace: guestbookDevNS.Name,
-				},
+				Name:      "argocd-argocd-application-controller",
+				Namespace: guestbookDevNS.Name,
 			}
 			Eventually(appControllerRole, "4m", "5s").Should(k8sFixture.ExistByName())
 
@@ -203,10 +190,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			})
 			By("creating a new Application that attempts to deploy to that new namespace")
 			guestbookDevApplication := &appv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "guestbook-dev",
-					Namespace: argoCD.Namespace,
-				},
+				Name:      "guestbook-dev",
+				Namespace: argoCD.Namespace,
 				Spec: appv1alpha1.ApplicationSpec{
 					Destination: appv1alpha1.ApplicationDestination{
 						Namespace: guestbookDevNS.Name,
@@ -236,10 +221,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying ServiceAccount never existed in namespace")
 			guestbook_dev_ServiceAccount := &corev1.ServiceAccount{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "guestbook-deployer",
-					Namespace: guestbookDevNS.Name,
-				},
+				Name:      "guestbook-deployer",
+				Namespace: guestbookDevNS.Name,
 			}
 			Consistently(guestbook_dev_ServiceAccount).ShouldNot(k8sFixture.ExistByName())
 

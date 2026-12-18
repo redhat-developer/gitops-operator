@@ -6,7 +6,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	v1 "k8s.io/api/rbac/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	argoproj "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 	"github.com/redhat-developer/gitops-operator/argocd-operator/common"
@@ -42,11 +41,9 @@ func TestPolicyRuleForServer_WebTerminal(t *testing.T) {
 		{
 			name: "default",
 			cr: &argoproj.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example",
-					Namespace: "default",
-				},
-				Spec: argoproj.ArgoCDSpec{},
+				Name:      "example",
+				Namespace: "default",
+				Spec:      argoproj.ArgoCDSpec{},
 			},
 			want: false,
 		},
@@ -88,10 +85,8 @@ func TestPolicyRuleForServer_Impersonation(t *testing.T) {
 		{
 			name: "impersonation enabled",
 			cr: &argoproj.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test",
-					Namespace: "default",
-				},
+				Name:      "test",
+				Namespace: "default",
 				Spec: argoproj.ArgoCDSpec{
 					ExtraConfig: map[string]string{
 						common.ArgoCDImpersonationEnabledCMKey: "true",
@@ -103,10 +98,8 @@ func TestPolicyRuleForServer_Impersonation(t *testing.T) {
 		{
 			name: "impersonation disabled",
 			cr: &argoproj.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test",
-					Namespace: "default",
-				},
+				Name:      "test",
+				Namespace: "default",
 				Spec: argoproj.ArgoCDSpec{
 					ExtraConfig: map[string]string{
 						common.ArgoCDImpersonationEnabledCMKey: "false",
