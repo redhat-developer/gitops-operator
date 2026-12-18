@@ -50,17 +50,27 @@ export class ApplicationDetailsPage {
           }),
         })
         .first();
-      const title = node.locator('.application-resource-tree__node-title').filter({
-        hasText: exactText(name),
+      //header short label matches deploy. rollout draws an R so its kind row is the exact text
+      const headerKind = this.slideOutPanel.locator('.resource-details__header').getByText(exactText(kind));
+      const kindRow = this.slideOutPanel.locator('.white-box__details-row').filter({
+        has: this.page.locator('.columns', { hasText: /^KIND$/i }),
       });
-      await expect(title).toBeVisible({ timeout: 5000 });
-      //force the click cause 3.3–3.6 put onNodeClick on top-part 
-      const top = node.locator('.application-resource-tree__node__top-part');
-      await ((await top.count()) > 0 ? top : title).click({ force: true, timeout: 5000 });
-      await expect(this.slideOutPanel).toBeVisible({ timeout: 3000 });
-      await expect(
-        this.slideOutPanel.getByRole('heading', { name: exactText(name) })
-      ).toBeVisible({ timeout: 3000 });
+      const openKind = headerKind.or(kindRow.locator('.small-9').getByText(exactText(kind)));
+      const heading = this.slideOutPanel.getByRole('heading', { name: exactText(name) });
+      //return only when this name and kind are both already open
+      if ((await openKind.isVisible()) && (await heading.isVisible())) return;
+      //3.3-3.6 close button is aria-hidden
+      if (await kindRow.isVisible()) {
+        await this.slideOutPanel.locator('.sliding-panel__close').click({ timeout: 5000 });
+      }
+      //kind label sits on the icon. a forced title click lands on the neighbour
+      const kindLabel = node.locator('.application-resource-tree__node-kind').filter({
+        hasText: exactText(kind),
+      });
+      await expect(kindLabel).toBeVisible({ timeout: 5000 });
+      await kindLabel.click({ timeout: 5000 });
+      await expect(heading).toBeVisible({ timeout: 3000 });
+      await expect(openKind).toBeVisible({ timeout: 3000 });
     }).toPass({ timeout: 30000, intervals: [500, 1000, 2000] });
   }
 
@@ -242,7 +252,23 @@ export class ApplicationDetailsPage {
     await expect(this.resourceTreeContainer).toBeVisible({ timeout: 20000 });
 
     const historyBtn = this.page.getByRole('button', { name: /history and rollback/i });
-    await expect(historyBtn).toBeEnabled({ timeout: 15000 });
+    //details address keeps updating after the button enables and that drops the click
+    let previous = '';
+    await expect
+      .poll(
+        async () => {
+          const url = this.page.url();
+          const settled =
+            url === previous &&
+            /\/applications\/[^/?#]+\/[^/?#]+\?[^#]*\bview=tree\b/.test(url) &&
+            (await historyBtn.isEnabled());
+          previous = url;
+          return settled;
+        },
+        { timeout: 15000 }
+      )
+      .toBe(true);
+
     await historyBtn.click();
     await expect(this.historyOpened()).toBeVisible({ timeout: 15000 });
   }
