@@ -345,6 +345,6 @@ const (
 	// ArgoCDImpersonationEnabledCMKey is the key used in argocd-cm to enable impersonation.
 	ArgoCDImpersonationEnabledCMKey = "application.sync.impersonation.enabled"
 
-	// ArgoCDRedisSecretKey is the key used to store secret to redis
-	ArgoCDRedisSecretKey = "argocd-redis"
+	// ArgoCDRedisSecretKey is the key used to store secret to redis.
+	ArgoCDRedisSecretKey = "argocd-redis" // #nosec G101 - false positive
 )
