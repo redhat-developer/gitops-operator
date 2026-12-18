@@ -99,7 +99,11 @@ func (r *ReconcileArgoCD) reconcileRedisStatefulSet(cr *argoproj.ArgoCD) error {
 	redisEnv := proxyEnvVars()
 
 	ss.Spec.PodManagementPolicy = appsv1.OrderedReadyPodManagement
-	ss.Spec.Replicas = argoutil.GetRedisHAReplicas()
+	if isIdled(cr) {
+		ss.Spec.Replicas = ptr.To(int32(0))
+	} else {
+		ss.Spec.Replicas = argoutil.GetRedisHAReplicas()
+	}
 	ss.Spec.Selector = &metav1.LabelSelector{
 		MatchLabels: map[string]string{
 			common.ArgoCDKeyName: nameWithSuffix("redis-ha", cr),
@@ -537,6 +541,10 @@ func (r *ReconcileArgoCD) reconcileRedisStatefulSet(cr *argoproj.ArgoCD) error {
 			existing.Spec.Template.Spec.AutomountServiceAccountToken = ss.Spec.Template.Spec.AutomountServiceAccountToken
 			changes = append(changes, "automountServiceAccountToken")
 		}
+		if !equality.Semantic.DeepEqual(ss.Spec.Replicas, existing.Spec.Replicas) {
+			existing.Spec.Replicas = ss.Spec.Replicas
+			changes = append(changes, "replicas")
+		}
 
 		if len(changes) > 0 {
 			argoutil.LogResourceUpdate(log, existing, "updating", strings.Join(changes, ", "))
@@ -628,6 +636,10 @@ func getArgoControllerContainerEnv(cr *argoproj.ArgoCD, replicas int32) []corev1
 }
 
 func (r *ReconcileArgoCD) getApplicationControllerReplicaCount(cr *argoproj.ArgoCD) int32 {
+	if isIdled(cr) {
+		return 0
+	}
+
 	var replicas int32 = common.ArgocdApplicationControllerDefaultReplicas
 	var minShards = cr.Spec.Controller.Sharding.MinShards
 	var maxShards = cr.Spec.Controller.Sharding.MaxShards
