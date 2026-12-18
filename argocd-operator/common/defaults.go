@@ -206,6 +206,9 @@ const (
 	ArgoCDDefaultRedisHAProxyVersion = "sha256:09b826a755db651927a63ec73c5d98e9f68883665169d3911053e2146e0584fe" // 3.3.17-alpine (3.3.17, OpenSSL 3.5)
 
 	// ArgoCDDefaultRedisImage is the Redis container image to use when not specified.
+	// OpenShift/OLM installs override this via ARGOCD_REDIS_IMAGE /
+	// ARGOCD_REDIS_HA_IMAGE (registry.redhat.io/rhel9/redis-7) so TLS curve
+	// preferences (tls-groups / PQC) can be configured against OpenSSL 3.5+.
 	ArgoCDDefaultRedisImage = "quay.io/akuity/redis"
 
 	// ArgoCDDefaultRedisPort is the default listen port for Redis.
