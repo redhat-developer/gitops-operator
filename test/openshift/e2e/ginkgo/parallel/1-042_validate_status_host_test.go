@@ -28,6 +28,7 @@ import (
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	routeFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/route"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -55,7 +56,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{
@@ -69,7 +70,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("waiting for ArgoCD CR to be reconciled and the instance to be ready")
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
-			serverRoute := &routev1.Route{Name: "example-argocd-server", Namespace: ns.Name}
+			serverRoute := &routev1.Route{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-server", Namespace: ns.Name}}
 			Eventually(serverRoute).Should(k8sFixture.ExistByName())
 
 			By("verifying .spec.host of Route equals .status.host of ArgoCD")

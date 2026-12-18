@@ -10,6 +10,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	v1 "k8s.io/api/networking/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/redhat-developer/gitops-operator/argocd-operator/common"
@@ -36,6 +37,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			ctx       context.Context
 			k8sClient client.Client
 			ns        *corev1.Namespace
+
+			nsCleanup        func()
+			gitServerCleanup func()
+			gitRepoCleanup   func()
 
 			helmDrySourceFiles = map[string]string{
 				"helm/Chart.yaml": `
@@ -95,20 +100,28 @@ patches:
 
 		AfterEach(func() {
 			fixture.OutputDebugOnFail(ns)
+
+			if gitRepoCleanup != nil {
+				gitRepoCleanup()
+			}
+			if gitServerCleanup != nil {
+				gitServerCleanup()
+			}
+			nsCleanup()
 		})
 
 		It("activate Commit Server by Source Hydrator config", Label("openshift"), func() {
-			var nsCleanup func()
 			ns, nsCleanup = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(nsCleanup)
 
-			csService := &corev1.Service{Name: "example-commit-server", Namespace: ns.Name}
-			csNetPol := &v1.NetworkPolicy{Name: "example-commit-server-network-policy", Namespace: ns.Name}
-			csSA := &corev1.ServiceAccount{Name: "example-argocd-commit-server", Namespace: ns.Name}
+			csService := &corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: "example-commit-server", Namespace: ns.Name}}
+			csNetPol := &v1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{Name: "example-commit-server-network-policy", Namespace: ns.Name}}
+			csSA := &corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-commit-server", Namespace: ns.Name}}
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name:      "example",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "example",
+					Namespace: ns.Name,
+				},
 				// The existence of CommitServer section does NOT start the commit server - only when actual use-cases are detected.
 				Spec: argov1beta1api.ArgoCDSpec{
 					CommitServer: argov1beta1api.ArgoCDCommitServerSpec{
@@ -156,9 +169,7 @@ patches:
 		})
 
 		It("apply CommitServer configuration options to the running CommitServer deployment", Label("openshift"), func() {
-			var nsCleanup func()
 			ns, nsCleanup = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(nsCleanup)
 
 			expectedCommand := []string{"/usr/local/bin/argocd-commit-server", "--loglevel", "info", "--logformat", "json"}
 			deploymentObjectKey := client.ObjectKey{Namespace: ns.Name, Name: "cs-options-commit-server"}
@@ -202,8 +213,10 @@ patches:
 			}
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name:      "cs-options",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "cs-options",
+					Namespace: ns.Name,
+				},
 				Spec: argov1beta1api.ArgoCDSpec{
 					SourceHydrator: argov1beta1api.ArgoCDSourceHydratorSpec{
 						Enabled: new(true),
@@ -291,16 +304,16 @@ patches:
 		})
 
 		It("hydrate kustomize to another branch via ssh", Label("openshift"), func() {
-			var nsCleanup func()
 			ns, nsCleanup = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(nsCleanup)
 
 			server, cleanup := gitserverFixture.StartServer(ctx, k8sClient, ns)
-			DeferCleanup(cleanup)
+			gitServerCleanup = cleanup
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name:      "source-hydrator",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "source-hydrator",
+					Namespace: ns.Name,
+				},
 				Spec: argov1beta1api.ArgoCDSpec{
 					InitialSSHKnownHosts: argov1beta1api.SSHHostsSpec{
 						ExcludeDefaultHosts: true,
@@ -327,7 +340,7 @@ patches:
 			By("pushing dry source before creating the Application")
 			cleanup, err := repo.Clone(gitserverFixture.TransportSSH)
 			Expect(err).NotTo(HaveOccurred())
-			DeferCleanup(cleanup)
+			gitRepoCleanup = cleanup
 			dryCommit := gitserverFixture.Commit{
 				Branch: "dry",
 				Files:  kustomizeDrySourceFiles,
@@ -336,7 +349,7 @@ patches:
 
 			By("creating a test Argo CD Application")
 			app := &argocdv1alpha1.Application{
-				Name: "hydrated", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "hydrated", Namespace: ns.Name},
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Project: "default",
 					Destination: argocdv1alpha1.ApplicationDestination{
@@ -379,8 +392,10 @@ patches:
 
 			By("verifying prod overlay patch was applied to the synced ConfigMap")
 			syncedCM := &corev1.ConfigMap{
-				Name:      "source-hydrator-test",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "source-hydrator-test",
+					Namespace: ns.Name,
+				},
 			}
 			Expect(syncedCM).Should(configmapFixture.HaveStringDataKeyValue("foo", "prod"))
 
@@ -395,16 +410,16 @@ patches:
 		})
 
 		It("hydrate helm to another directory via https", Label("openshift"), func() {
-			var nsCleanup func()
 			ns, nsCleanup = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(nsCleanup)
 
 			server, cleanup := gitserverFixture.StartServer(ctx, k8sClient, ns)
-			DeferCleanup(cleanup)
+			gitServerCleanup = cleanup
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name:      "source-hydrator-helm",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "source-hydrator-helm",
+					Namespace: ns.Name,
+				},
 				Spec: argov1beta1api.ArgoCDSpec{
 					TLS: argov1beta1api.ArgoCDTLSSpec{
 						InitialCerts: map[string]string{
@@ -432,7 +447,7 @@ patches:
 			By("pushing dry source before creating the Application")
 			cleanup, err := repo.Clone(gitserverFixture.TransportHTTPS)
 			Expect(err).NotTo(HaveOccurred())
-			DeferCleanup(cleanup)
+			gitRepoCleanup = cleanup
 			dryCommit := gitserverFixture.Commit{
 				Branch: "main",
 				Files:  helmDrySourceFiles,
@@ -441,7 +456,7 @@ patches:
 
 			By("creating a test Argo CD Application")
 			app := &argocdv1alpha1.Application{
-				Name: "hydrated-helm", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "hydrated-helm", Namespace: ns.Name},
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Project: "default",
 					Destination: argocdv1alpha1.ApplicationDestination{
@@ -490,8 +505,10 @@ patches:
 
 			By("verifying helm parameter was applied to the synced ConfigMap")
 			syncedCM := &corev1.ConfigMap{
-				Name:      "source-hydrator-helm-test",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "source-hydrator-helm-test",
+					Namespace: ns.Name,
+				},
 			}
 			Expect(syncedCM).Should(configmapFixture.HaveStringDataKeyValue("foo", "helm"))
 

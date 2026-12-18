@@ -31,6 +31,7 @@ import (
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -114,17 +115,21 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			// Eventually(openshiftGitopsArgoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			appControllerRole := &rbacv1.Role{
-				Name:      argocdInstance.Name + "-argocd-application-controller",
-				Namespace: testNS.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      argocdInstance.Name + "-argocd-application-controller",
+					Namespace: testNS.Name,
+				},
 			}
 
 			By("verifying openshift-gitops application-controller Role is created in the managed namespace")
 			Eventually(appControllerRole).Should(k8sFixture.ExistByName())
 
 			aggregateClusterRole := &rbacv1.ClusterRole{
-				Name: "test-1-113-sample",
-				Labels: map[string]string{
-					"rbac.authorization.k8s.io/aggregate-to-admin": "true",
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "test-1-113-sample",
+					Labels: map[string]string{
+						"rbac.authorization.k8s.io/aggregate-to-admin": "true",
+					},
 				},
 				Rules: []rbacv1.PolicyRule{aggregatedControllerRoleRule},
 			}
@@ -165,8 +170,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Eventually(openshiftGitopsArgoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			appControllerRole := &rbacv1.Role{
-				Name:      "openshift-gitops-argocd-application-controller",
-				Namespace: testNS.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "openshift-gitops-argocd-application-controller",
+					Namespace: testNS.Name,
+				},
 			}
 
 			By("verifying openshift-gitops application-controller Role is created in the managed namespace")
@@ -177,9 +184,11 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				Verbs:           []string{"get"},
 			}
 			aggregateClusterRole := &rbacv1.ClusterRole{
-				Name: "test-1-113-nonresource",
-				Labels: map[string]string{
-					"rbac.authorization.k8s.io/aggregate-to-admin": "true",
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "test-1-113-nonresource",
+					Labels: map[string]string{
+						"rbac.authorization.k8s.io/aggregate-to-admin": "true",
+					},
 				},
 				Rules: []rbacv1.PolicyRule{aggregatedControllerRoleRule, nonResourceRule},
 			}

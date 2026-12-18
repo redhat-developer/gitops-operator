@@ -31,6 +31,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes/scheme"
@@ -54,11 +55,15 @@ const (
 
 func newClient(s *runtime.Scheme, namespace, name string, disableMetrics *bool) client.Client {
 	ns := corev1.Namespace{
-		Name: namespace,
+		ObjectMeta: v1.ObjectMeta{
+			Name: namespace,
+		},
 	}
 	argocd := argoapp.ArgoCD{
-		Name:      name,
-		Namespace: namespace,
+		ObjectMeta: v1.ObjectMeta{
+			Name:      name,
+			Namespace: namespace,
+		},
 		Spec: argoapp.ArgoCDSpec{
 			Monitoring: argoapp.ArgoCDMonitoringSpec{
 				DisableMetrics: disableMetrics,
@@ -442,13 +447,17 @@ func TestReconciler_add_dashboard(t *testing.T) {
 
 	// Need to create openshift-config-managed namespace for dashboards
 	ns := corev1.Namespace{
-		Name: dashboardNamespace,
+		ObjectMeta: v1.ObjectMeta{
+			Name: dashboardNamespace,
+		},
 	}
 
 	// Need to create one configmap to test update existing versus create
 	cm := corev1.ConfigMap{
-		Name:      "gitops-overview",
-		Namespace: dashboardNamespace,
+		ObjectMeta: v1.ObjectMeta{
+			Name:      "gitops-overview",
+			Namespace: dashboardNamespace,
+		},
 	}
 
 	testCases := []struct {

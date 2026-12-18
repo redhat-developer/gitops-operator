@@ -9,6 +9,7 @@ import (
 
 	"github.com/argoproj/argo-cd/v3/util/glob"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes"
 
@@ -63,7 +64,7 @@ func (r *ReconcileArgoCD) reconcileNamespaceManagement(argocd *argoproj.ArgoCD) 
 
 		if matchesNamespaceManagementRules(allowedNsPatterns, namespace) {
 			managedNamespaces = append(managedNamespaces, corev1.Namespace{
-				Name: namespace,
+				ObjectMeta: metav1.ObjectMeta{Name: namespace},
 			})
 		} else {
 			message = namespaceNotPermittedMessage(namespace, argocd, deniedNsPatterns)
@@ -75,7 +76,7 @@ func (r *ReconcileArgoCD) reconcileNamespaceManagement(argocd *argoproj.ArgoCD) 
 
 	// Always include the ArgoCD namespace
 	managedNamespaces = append(managedNamespaces, corev1.Namespace{
-		Name: argocd.Namespace,
+		ObjectMeta: metav1.ObjectMeta{Name: argocd.Namespace},
 	})
 
 	// Initializing to avoid panics

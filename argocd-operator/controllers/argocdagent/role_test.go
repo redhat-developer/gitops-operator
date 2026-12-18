@@ -21,6 +21,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	v1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -97,10 +98,12 @@ func TestReconcilePrincipalRole_RoleExists_PrincipalDisabled(t *testing.T) {
 
 	// Create existing Role
 	existingRole := &v1.Role{
-		Name:      generateAgentResourceName(cr.Name, testCompName),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Rules:     buildPolicyRuleForRole(),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testCompName),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Rules: buildPolicyRuleForRole(),
 	}
 
 	resObjs := []client.Object{cr, existingRole}
@@ -128,10 +131,12 @@ func TestReconcilePrincipalRole_RoleExists_PrincipalEnabled_SameRules(t *testing
 
 	expectedRules := buildPolicyRuleForRole()
 	existingRole := &v1.Role{
-		Name:      generateAgentResourceName(cr.Name, testCompName),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Rules:     expectedRules,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testCompName),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Rules: expectedRules,
 	}
 
 	resObjs := []client.Object{cr, existingRole}
@@ -160,9 +165,11 @@ func TestReconcilePrincipalRole_RoleExists_PrincipalEnabled_DifferentRules(t *te
 
 	// Create existing Role with different rules
 	existingRole := &v1.Role{
-		Name:      generateAgentResourceName(cr.Name, testCompName),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testCompName),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
 		Rules: []v1.PolicyRule{
 			{
 				APIGroups: []string{"apps"},
@@ -200,10 +207,12 @@ func TestReconcilePrincipalRole_RoleExists_PrincipalNotSet(t *testing.T) {
 
 	// Create existing Role
 	existingRole := &v1.Role{
-		Name:      generateAgentResourceName(cr.Name, testCompName),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Rules:     buildPolicyRuleForRole(),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testCompName),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Rules: buildPolicyRuleForRole(),
 	}
 
 	resObjs := []client.Object{cr, existingRole}
@@ -289,9 +298,11 @@ func TestReconcilePrincipalClusterRoles_ClusterRoleExists_PrincipalDisabled(t *t
 
 	// Create existing ClusterRole
 	existingClusterRole := &v1.ClusterRole{
-		Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, testCompName),
-		Labels: buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Rules:  buildPolicyRuleForClusterRole(),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, testCompName),
+			Labels: buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Rules: buildPolicyRuleForClusterRole(),
 	}
 
 	resObjs := []client.Object{cr, existingClusterRole}
@@ -319,9 +330,11 @@ func TestReconcilePrincipalClusterRoles_ClusterRoleExists_PrincipalEnabled_SameR
 
 	expectedRules := buildPolicyRuleForClusterRole()
 	existingClusterRole := &v1.ClusterRole{
-		Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, testCompName),
-		Labels: buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Rules:  expectedRules,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, testCompName),
+			Labels: buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Rules: expectedRules,
 	}
 
 	resObjs := []client.Object{cr, existingClusterRole}
@@ -350,8 +363,10 @@ func TestReconcilePrincipalClusterRoles_ClusterRoleExists_PrincipalEnabled_Diffe
 
 	// Create existing ClusterRole with different rules
 	existingClusterRole := &v1.ClusterRole{
-		Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, testCompName),
-		Labels: buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, testCompName),
+			Labels: buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
 		Rules: []v1.PolicyRule{
 			{
 				APIGroups: []string{"apps"},
@@ -388,9 +403,11 @@ func TestReconcilePrincipalClusterRoles_ClusterRoleExists_PrincipalNotSet(t *tes
 
 	// Create existing ClusterRole
 	existingClusterRole := &v1.ClusterRole{
-		Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, testCompName),
-		Labels: buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Rules:  buildPolicyRuleForClusterRole(),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, testCompName),
+			Labels: buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Rules: buildPolicyRuleForClusterRole(),
 	}
 
 	resObjs := []client.Object{cr, existingClusterRole}

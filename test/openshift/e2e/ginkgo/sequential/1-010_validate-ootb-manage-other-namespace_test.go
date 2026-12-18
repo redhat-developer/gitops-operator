@@ -31,6 +31,7 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -38,8 +39,7 @@ import (
 var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 	Context("1-010_validate-ootb-manage-other-namespace", func() {
-		// Cannot be parallelized: it verifies that the default openshift-gitops instance can manage another
-		// namespace out of the box, through the managed-by label.
+		// TODO: check if this test can use a new ArgoCD instance instead of the default openshift-gitops instance
 
 		var (
 			ctx                context.Context
@@ -74,17 +74,17 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("verifying that new roles/rolebindings have be created in the new namespace, that allow the Argo CD instance to manage it")
 
 			argoCDServerRole := &rbacv1.Role{
-				Name: "openshift-gitops-argocd-server", Namespace: nsTest_1_10_custom.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-argocd-server", Namespace: nsTest_1_10_custom.Name},
 			}
 			Eventually(argoCDServerRole).Should(k8sFixture.ExistByName())
 
 			argoCDAppControllerRole := &rbacv1.Role{
-				Name: "openshift-gitops-argocd-application-controller", Namespace: nsTest_1_10_custom.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-argocd-application-controller", Namespace: nsTest_1_10_custom.Name},
 			}
 			Eventually(argoCDAppControllerRole).Should(k8sFixture.ExistByName())
 
 			argoCDServerRB := &rbacv1.RoleBinding{
-				Name: "openshift-gitops-argocd-server", Namespace: nsTest_1_10_custom.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-argocd-server", Namespace: nsTest_1_10_custom.Name},
 			}
 			Eventually(argoCDServerRB).Should(k8sFixture.ExistByName())
 			Expect(argoCDServerRB.RoleRef).To(Equal(rbacv1.RoleRef{
@@ -99,7 +99,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			}}))
 
 			argoCDAppControllerRB := &rbacv1.RoleBinding{
-				Name: "openshift-gitops-argocd-application-controller", Namespace: nsTest_1_10_custom.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-argocd-application-controller", Namespace: nsTest_1_10_custom.Name},
 			}
 			Eventually(argoCDAppControllerRB).Should(k8sFixture.ExistByName())
 
@@ -109,7 +109,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating a new Argo CD application in openshift-gitops ns, targeting the new namespace")
 			app = &argocdv1alpha1.Application{
-				Name: "test-1-10-custom", Namespace: openshiftgitopsArgoCD.Namespace,
+				ObjectMeta: metav1.ObjectMeta{Name: "test-1-10-custom", Namespace: openshiftgitopsArgoCD.Namespace},
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Source: &argocdv1alpha1.ApplicationSource{
 						Path:           "test/examples/nginx",
@@ -145,12 +145,12 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			rolesToCheck := []string{"argocd-argocd-server", "argocd-argocd-application-controller"}
 
 			for _, roleToCheck := range rolesToCheck {
-				role := &rbacv1.Role{Name: roleToCheck, Namespace: nsTest_1_10_custom.Name}
+				role := &rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: roleToCheck, Namespace: nsTest_1_10_custom.Name}}
 				Eventually(role).Should(k8sFixture.NotExistByName())
 				Consistently(role).Should(k8sFixture.NotExistByName())
 			}
 
-			rbToCheck := &rbacv1.RoleBinding{Name: "argocd-argocd-server", Namespace: nsTest_1_10_custom.Name}
+			rbToCheck := &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-server", Namespace: nsTest_1_10_custom.Name}}
 			Eventually(rbToCheck).Should(k8sFixture.NotExistByName())
 			Consistently(rbToCheck).Should(k8sFixture.NotExistByName())
 

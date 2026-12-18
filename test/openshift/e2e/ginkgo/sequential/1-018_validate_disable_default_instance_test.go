@@ -37,8 +37,7 @@ import (
 var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 	Context("1-018_validate_disable_default_instance", func() {
-		// Cannot be parallelized: it deletes and disables the default openshift-gitops instance, and modifies
-		// the operator Subscription.
+		// TODO: check if this test can use a new ArgoCD instance instead of the default openshift-gitops instance
 
 		BeforeEach(func() {
 			fixture.EnsureSequentialCleanSlate()
@@ -63,14 +62,16 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			for _, deplName := range deploymentsToVerify {
 				depl := &appsv1.Deployment{
-					Name: deplName, Namespace: "openshift-gitops",
+					ObjectMeta: metav1.ObjectMeta{Name: deplName, Namespace: "openshift-gitops"},
 				}
 				Eventually(depl).Should(k8sFixture.ExistByName())
 			}
 
 			ss := &appsv1.StatefulSet{
-				Name:      "openshift-gitops-application-controller",
-				Namespace: "openshift-gitops",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "openshift-gitops-application-controller",
+					Namespace: "openshift-gitops",
+				},
 			}
 			Eventually(ss).Should(k8sFixture.ExistByName())
 
@@ -81,8 +82,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying ArgoCD CR gets recreated automatically by the operator")
 			openshiftGitopsArgoCD = &v1beta1.ArgoCD{
-				Name:      "openshift-gitops",
-				Namespace: "openshift-gitops",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "openshift-gitops",
+					Namespace: "openshift-gitops",
+				},
 			}
 			Eventually(openshiftGitopsArgoCD, "3m", "5s").Should(k8sFixture.ExistByName())
 			Eventually(openshiftGitopsArgoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
@@ -90,7 +93,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("verifying deployments and statefulset are recreated and become ready")
 			for _, deplName := range deploymentsToVerify {
 				depl := &appsv1.Deployment{
-					Name: deplName, Namespace: "openshift-gitops",
+					ObjectMeta: metav1.ObjectMeta{Name: deplName, Namespace: "openshift-gitops"},
 				}
 				Eventually(depl, "3m", "5s").Should(k8sFixture.ExistByName())
 				Eventually(depl, "5m", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
@@ -129,50 +132,62 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying ArgoCD CR no longer exists")
 			openshiftGitopsArgoCD = &v1beta1.ArgoCD{
-				Name:      "openshift-gitops",
-				Namespace: "openshift-gitops",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "openshift-gitops",
+					Namespace: "openshift-gitops",
+				},
 			}
 			Eventually(openshiftGitopsArgoCD).Should(k8sFixture.NotExistByName())
 
 			By("verifying Argo CD gitops service Deployment no longer exists")
 			gitopsServerDepl := &appsv1.Deployment{
-				Name:      "openshift-gitops-server",
-				Namespace: "openshift-gitops",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "openshift-gitops-server",
+					Namespace: "openshift-gitops",
+				},
 			}
 			Eventually(gitopsServerDepl).Should(k8sFixture.NotExistByName())
 
 			By("verifying the backend 'cluster' Deployment still exists, since it is independent of the default Argo CD instance")
 			backendDepl := &appsv1.Deployment{
-				Name:      "cluster",
-				Namespace: "openshift-gitops",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "cluster",
+					Namespace: "openshift-gitops",
+				},
 			}
 			Eventually(backendDepl).Should(k8sFixture.NotExistByName())
 
 			backendSvc := &corev1.Service{
-				Name:      "cluster",
-				Namespace: "openshift-gitops",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "cluster",
+					Namespace: "openshift-gitops",
+				},
 			}
 			Eventually(backendSvc).Should(k8sFixture.NotExistByName())
 
 			backendSA := &corev1.ServiceAccount{
-				Name:      "gitops-service-cluster",
-				Namespace: "openshift-gitops",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "gitops-service-cluster",
+					Namespace: "openshift-gitops",
+				},
 			}
 			Eventually(backendSA).Should(k8sFixture.NotExistByName())
 
 			backendCR := &rbacv1.ClusterRole{
-				Name: "gitops-service-cluster",
+				ObjectMeta: metav1.ObjectMeta{Name: "gitops-service-cluster"},
 			}
 			Eventually(backendCR).Should(k8sFixture.NotExistByName())
 
 			backendCRB := &rbacv1.ClusterRoleBinding{
-				Name: "gitops-service-cluster",
+				ObjectMeta: metav1.ObjectMeta{Name: "gitops-service-cluster"},
 			}
 			Eventually(backendCRB).Should(k8sFixture.NotExistByName())
 
 			By("verifying openshift-gitops namespace still exists, as the operator must not delete a namespace that may contain resources it did not create")
 			openshiftGitopsNS := &corev1.Namespace{
-				Name: "openshift-gitops",
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "openshift-gitops",
+				},
 			}
 			Consistently(openshiftGitopsNS, "15s", "5s").Should(k8sFixture.ExistByName())
 
@@ -201,7 +216,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			for _, deplToVerify := range deploymentsToVerify {
 
 				depl := &appsv1.Deployment{
-					Name: deplToVerify, Namespace: openshiftGitopsArgoCD.Namespace,
+					ObjectMeta: metav1.ObjectMeta{Name: deplToVerify, Namespace: openshiftGitopsArgoCD.Namespace},
 				}
 				Eventually(depl).Should(k8sFixture.ExistByName())
 
@@ -210,8 +225,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			}
 
 			ss := &appsv1.StatefulSet{
-				Name:      "openshift-gitops-application-controller",
-				Namespace: openshiftGitopsArgoCD.Namespace,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "openshift-gitops-application-controller",
+					Namespace: openshiftGitopsArgoCD.Namespace,
+				},
 			}
 			Eventually(ss).Should(k8sFixture.ExistByName())
 			Eventually(ss).Should(statefulsetFixture.HaveReplicas(1))

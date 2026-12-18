@@ -26,6 +26,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	testclient "k8s.io/client-go/kubernetes/fake"
+	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
@@ -378,7 +379,7 @@ func TestReconcileArgoCD_Idled_RedisHA(t *testing.T) {
 func TestReconcileArgoCD_Idled_CommitServerDeployment(t *testing.T) {
 	logf.SetLogger(ZapLogger(true))
 	a := makeTestArgoCD(func(a *argoproj.ArgoCD) {
-		a.Spec.SourceHydrator.Enabled = new(true)
+		a.Spec.SourceHydrator.Enabled = ptr.To(true)
 	})
 
 	resObjs := []client.Object{a}

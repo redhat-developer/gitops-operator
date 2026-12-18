@@ -31,6 +31,7 @@ import (
 	autoscalingv1 "k8s.io/api/autoscaling/v1"
 	autoscalingv2 "k8s.io/api/autoscaling/v2"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -59,7 +60,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Replicas: new(int32(2)),
@@ -73,7 +74,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying Argo CD Server component Deployment has expected values from ArgoCD CR")
 
-			serverDepl := &appsv1.Deployment{Name: "example-argocd-server", Namespace: ns.Name}
+			serverDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-server", Namespace: ns.Name}}
 			Eventually(serverDepl).Should(k8sFixture.ExistByName())
 			Expect(*serverDepl.Spec.Replicas).To(Equal(int32(2)))
 
@@ -130,7 +131,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying that the values set on ArgoCD CR are eventually set on the example-argocd-server HPA")
 			hpa := &autoscalingv2.HorizontalPodAutoscaler{
-				Name: "example-argocd-server", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-server", Namespace: ns.Name},
 			}
 			Eventually(func() bool {
 				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(hpa), hpa); err != nil {

@@ -28,6 +28,7 @@ import (
 	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argocd"
 	"github.com/redhat-developer/gitops-operator/controllers/util"
 	"gotest.tools/assert"
+	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes/scheme"
@@ -44,16 +45,20 @@ const (
 
 var (
 	argoCDRoute = &routev1.Route{
-		Name:      argocdRouteName,
-		Namespace: argocdNS,
+		ObjectMeta: v1.ObjectMeta{
+			Name:      argocdRouteName,
+			Namespace: argocdNS,
+		},
 		Spec: routev1.RouteSpec{
 			Host: "test.com",
 		},
 	}
 
 	consoleLink = &console.ConsoleLink{
-		Name:      consoleLinkName,
-		Namespace: argocdNS,
+		ObjectMeta: v1.ObjectMeta{
+			Name:      consoleLinkName,
+			Namespace: argocdNS,
+		},
 	}
 )
 

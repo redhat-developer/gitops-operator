@@ -27,6 +27,8 @@ import (
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	networkingv1 "k8s.io/api/networking/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -60,11 +62,11 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		It("reconciles server and gRPC Ingress creation, updates, and deletion", Label("xks"), func() {
 
 			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(cleanupFunc)
+			defer cleanupFunc()
 
 			By("creating Argo CD with server and gRPC ingress enabled (server.insecure unset)")
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Ingress: argov1beta1api.ArgoCDIngressSpec{Enabled: true},
@@ -75,8 +77,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
-			serverIngress := &networkingv1.Ingress{Name: "example-argocd-server", Namespace: ns.Name}
-			grpcIngress := &networkingv1.Ingress{Name: "example-argocd-grpc", Namespace: ns.Name}
+			serverIngress := &networkingv1.Ingress{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-server", Namespace: ns.Name}}
+			grpcIngress := &networkingv1.Ingress{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-grpc", Namespace: ns.Name}}
 			Eventually(serverIngress).Should(k8sFixture.ExistByName())
 			Eventually(grpcIngress).Should(k8sFixture.ExistByName())
 
@@ -98,7 +100,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			argocdFixture.Update(argoCD, func(a *argov1beta1api.ArgoCD) {
 				a.Spec.Server.Insecure = true
 				a.Spec.Server.Ingress.Annotations = map[string]string{"example.com/custom": "yes"}
-				a.Spec.Server.Ingress.IngressClassName = new("nginx")
+				a.Spec.Server.Ingress.IngressClassName = ptr.To("nginx")
 				a.Spec.Server.Ingress.Path = "/argo"
 			})
 
@@ -107,7 +109,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				g.Expect(i).ToNot(BeNil())
 				g.Expect(i.Spec.Rules[0].HTTP.Paths[0].Backend.Service.Port.Name).To(Equal("http"))
 				g.Expect(i.Spec.Rules[0].HTTP.Paths[0].Path).To(Equal("/argo"))
-				g.Expect(i.Spec.IngressClassName).To(Equal(new("nginx")))
+				g.Expect(i.Spec.IngressClassName).To(Equal(ptr.To("nginx")))
 				g.Expect(i.Annotations).To(HaveKeyWithValue("example.com/custom", "yes"))
 				g.Expect(i.Annotations).To(HaveKeyWithValue(backendProtocolKey, "HTTP"), "defaults must survive custom annotations")
 				g.Expect(i.Annotations).To(HaveKeyWithValue("cert-manager.io/issuer", "external"), "foreign annotations must be kept")
@@ -115,13 +117,13 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("updating the gRPC ingress through the CR")
 			argocdFixture.Update(argoCD, func(a *argov1beta1api.ArgoCD) {
-				a.Spec.Server.GRPC.Ingress.IngressClassName = new("nginx")
+				a.Spec.Server.GRPC.Ingress.IngressClassName = ptr.To("nginx")
 				a.Spec.Server.GRPC.Ingress.Annotations = map[string]string{"example.com/grpc": "yes"}
 			})
 			Eventually(func(g Gomega) {
 				i := getIngress(grpcIngress.Name, ns.Name)
 				g.Expect(i).ToNot(BeNil())
-				g.Expect(i.Spec.IngressClassName).To(Equal(new("nginx")))
+				g.Expect(i.Spec.IngressClassName).To(Equal(ptr.To("nginx")))
 				g.Expect(i.Annotations).To(HaveKeyWithValue("example.com/grpc", "yes"))
 				g.Expect(i.Annotations).To(HaveKeyWithValue(backendProtocolKey, "GRPC"))
 			}, "2m", "2s").Should(Succeed())
@@ -138,25 +140,27 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		It("does not modify or delete an Ingress it does not own", Label("xks"), func() {
 
 			ns, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			DeferCleanup(cleanupFunc)
+			defer cleanupFunc()
 
 			By("creating a user-owned Ingress with the name the operator would use")
 			pathType := networkingv1.PathTypeImplementationSpecific
 			userIngress := &networkingv1.Ingress{
-				Name:        "example-argocd-server",
-				Namespace:   ns.Name,
-				Annotations: map[string]string{"owner": "user"},
+				ObjectMeta: metav1.ObjectMeta{
+					Name:        "example-argocd-server",
+					Namespace:   ns.Name,
+					Annotations: map[string]string{"owner": "user"},
+				},
 				Spec: networkingv1.IngressSpec{
 					Rules: []networkingv1.IngressRule{{
 						Host: "user.example.com",
-						HTTP: &networkingv1.HTTPIngressRuleValue{
+						IngressRuleValue: networkingv1.IngressRuleValue{HTTP: &networkingv1.HTTPIngressRuleValue{
 							Paths: []networkingv1.HTTPIngressPath{{
 								Path:     "/",
 								PathType: &pathType,
 								Backend: networkingv1.IngressBackend{Service: &networkingv1.IngressServiceBackend{
 									Name: "user-svc", Port: networkingv1.ServiceBackendPort{Number: 80}}},
 							}},
-						},
+						}},
 					}},
 				},
 			}
@@ -164,7 +168,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating Argo CD with server ingress enabled")
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{Ingress: argov1beta1api.ArgoCDIngressSpec{Enabled: true}},
 				},

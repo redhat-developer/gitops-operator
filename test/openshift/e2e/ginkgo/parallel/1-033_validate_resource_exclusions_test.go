@@ -28,6 +28,7 @@ import (
 	configmapFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/configmap"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -55,8 +56,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: ns.Name,
-				Spec: argov1beta1api.ArgoCDSpec{},
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Spec:       argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
@@ -72,7 +73,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
     -  DaemonSet`
 			})
 
-			argocdConfigMap := &corev1.ConfigMap{Name: "argocd-cm", Namespace: ns.Name}
+			argocdConfigMap := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "argocd-cm", Namespace: ns.Name}}
 
 			By("verifying ConfigMap has same resource exclusion value as specified in ArgoCD CR")
 			Eventually(argocdConfigMap).Should(configmapFixture.HaveStringDataKeyValue("resource.exclusions", `- apiGroups:
@@ -92,15 +93,15 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: ns.Name,
-				Spec: argov1beta1api.ArgoCDSpec{},
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Spec:       argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
 			By("waiting for ArgoCD CR to be reconciled and the instance to be ready")
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
-			argocdConfigMap := &corev1.ConfigMap{Name: "argocd-cm", Namespace: ns.Name}
+			argocdConfigMap := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "argocd-cm", Namespace: ns.Name}}
 
 			By("verifying default resource exclusions are present in ConfigMap")
 			Eventually(argocdConfigMap).Should(configmapFixture.HaveNonEmptyDataKey("resource.exclusions"))
@@ -205,8 +206,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: ns.Name,
-				Spec: argov1beta1api.ArgoCDSpec{},
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Spec:       argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
@@ -230,7 +231,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
     - ClusterPolicy`
 			})
 
-			argocdConfigMap := &corev1.ConfigMap{Name: "argocd-cm", Namespace: ns.Name}
+			argocdConfigMap := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "argocd-cm", Namespace: ns.Name}}
 
 			By("verifying ConfigMap has same resource exclusion value as specified in ArgoCD CR")
 			Eventually(argocdConfigMap).Should(configmapFixture.HaveStringDataKeyValue("resource.exclusions", `- apiGroups:
@@ -275,8 +276,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: ns.Name,
-				Spec: argov1beta1api.ArgoCDSpec{},
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Spec:       argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
@@ -293,7 +294,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
     - TaskRun`
 			})
 
-			argocdConfigMap := &corev1.ConfigMap{Name: "argocd-cm", Namespace: ns.Name}
+			argocdConfigMap := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "argocd-cm", Namespace: ns.Name}}
 
 			By("verifying initial resource exclusions are applied")
 			Eventually(argocdConfigMap).Should(configmapFixture.HaveStringDataKeyValue("resource.exclusions", `- apiGroups:
@@ -365,8 +366,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: ns.Name,
-				Spec: argov1beta1api.ArgoCDSpec{},
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Spec:       argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
@@ -411,7 +412,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
     - CiliumEndpointSlice`
 			})
 
-			argocdConfigMap := &corev1.ConfigMap{Name: "argocd-cm", Namespace: ns.Name}
+			argocdConfigMap := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "argocd-cm", Namespace: ns.Name}}
 
 			By("verifying comprehensive resource exclusions are applied correctly")
 			Eventually(argocdConfigMap).Should(configmapFixture.HaveStringDataKeyValue("resource.exclusions", `- apiGroups:
@@ -514,8 +515,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: ns.Name,
-				Spec: argov1beta1api.ArgoCDSpec{},
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Spec:       argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
@@ -532,7 +533,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
     - TaskRun`
 			})
 
-			argocdConfigMap := &corev1.ConfigMap{Name: "argocd-cm", Namespace: ns.Name}
+			argocdConfigMap := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "argocd-cm", Namespace: ns.Name}}
 
 			By("verifying initial resource exclusions are applied")
 			Eventually(argocdConfigMap).Should(configmapFixture.HaveStringDataKeyValue("resource.exclusions", `- apiGroups:

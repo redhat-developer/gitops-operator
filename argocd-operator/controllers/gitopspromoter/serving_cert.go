@@ -136,9 +136,11 @@ func ReconcilePromoterAPIServerServingCertSecret(client client.Client, cr *argop
 
 func buildAPIServerServingCertSecret(cr *argoproj.ArgoCD) *corev1.Secret {
 	return &corev1.Secret{
-		Name:      DefaultAPIServerServingCertSecretName,
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForPromoterResources(string(argoproj.PromoterComponentTypeAPIServer), cr),
-		Type:      corev1.SecretTypeOpaque,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      DefaultAPIServerServingCertSecretName,
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForPromoterResources(string(argoproj.PromoterComponentTypeAPIServer), cr),
+		},
+		Type: corev1.SecretTypeOpaque,
 	}
 }

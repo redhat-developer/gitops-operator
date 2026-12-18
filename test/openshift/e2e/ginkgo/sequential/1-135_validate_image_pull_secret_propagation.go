@@ -23,6 +23,7 @@ import (
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -53,11 +54,13 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 		newLabeledPullSecret := func(name, ns string) *corev1.Secret {
 			return &corev1.Secret{
-				Name:      name,
-				Namespace: ns,
-				Labels:    map[string]string{common.ArgoCDImagePullSecretPropagateLabel: "true"},
-				Type:      corev1.SecretTypeDockerConfigJson,
-				Data:      dockerCfg,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      name,
+					Namespace: ns,
+					Labels:    map[string]string{common.ArgoCDImagePullSecretPropagateLabel: "true"},
+				},
+				Type: corev1.SecretTypeDockerConfigJson,
+				Data: dockerCfg,
 			}
 		}
 
@@ -105,7 +108,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating the ArgoCD instance")
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd", Namespace: ns,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 			defer func() {
@@ -141,7 +144,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			argocdNS, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
 			DeferCleanup(cleanupFunc)
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd", Namespace: argocdNS.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: argocdNS.Name},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
@@ -170,7 +173,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			argocdNS, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
 			DeferCleanup(cleanupFunc)
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd", Namespace: argocdNS.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: argocdNS.Name},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
@@ -195,7 +198,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			argocdNS, cleanupFunc := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
 			DeferCleanup(cleanupFunc)
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd", Namespace: argocdNS.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: argocdNS.Name},
 			}
 			argoCD.Spec = argov1beta1api.ArgoCDSpec{
 				Controller: argov1beta1api.ArgoCDApplicationControllerSpec{
@@ -262,7 +265,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			argocdNS, argocdNSCleanup := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
 			DeferCleanup(argocdNSCleanup)
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd", Namespace: argocdNS.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: argocdNS.Name},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
@@ -290,7 +293,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			argocdNS, argocdNSCleanup := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
 			DeferCleanup(argocdNSCleanup)
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd", Namespace: argocdNS.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: argocdNS.Name},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
@@ -318,7 +321,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			argocdNS, argocdNSCleanup := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
 			DeferCleanup(argocdNSCleanup)
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd", Namespace: argocdNS.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: argocdNS.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					HA: argov1beta1api.ArgoCDHASpec{Enabled: true},
 				},
@@ -340,7 +343,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			argocdNS, argocdNSCleanup := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
 			DeferCleanup(argocdNSCleanup)
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd", Namespace: argocdNS.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: argocdNS.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					SSO: &argov1beta1api.ArgoCDSSOSpec{
 						Provider: argov1beta1api.SSOProviderTypeDex,
@@ -363,7 +366,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			argocdNS, argocdNSCleanup := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
 			DeferCleanup(argocdNSCleanup)
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd", Namespace: argocdNS.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: argocdNS.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					SSO: &argov1beta1api.ArgoCDSSOSpec{
 						Provider: argov1beta1api.SSOProviderTypeDex,

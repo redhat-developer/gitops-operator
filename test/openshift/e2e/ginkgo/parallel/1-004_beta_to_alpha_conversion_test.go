@@ -28,6 +28,7 @@ import (
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -60,8 +61,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("creating Argo CD with dex and server values via v1beta1 API")
 
 			argoCDBeta1 := &argov1beta1api.ArgoCD{
-				Name:      "argocd",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd",
+					Namespace: ns.Name,
+				},
 				Spec: argov1beta1api.ArgoCDSpec{
 					SSO: &argov1beta1api.ArgoCDSSOSpec{
 						Provider: argov1beta1api.SSOProviderTypeDex,
@@ -79,8 +82,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, argoCDBeta1)).To(Succeed())
 
 			argoCDAlpha1 := &argov1alpha1api.ArgoCD{
-				Name:      "argocd",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd",
+					Namespace: ns.Name,
+				},
 			}
 			Expect(argoCDAlpha1).Should(k8sFixture.ExistByName())
 
@@ -102,8 +107,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(argoCDAlpha1.Spec.Server.Route.Enabled).To(BeTrue())
 
 			dexDeployment := &appsv1.Deployment{
-				Name:      "argocd-dex-server",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd-dex-server",
+					Namespace: ns.Name,
+				},
 			}
 			Eventually(dexDeployment).Should(k8sFixture.ExistByName())
 			Eventually(dexDeployment, "3m", "5s").Should(deploymentFixture.HaveReadyReplicas(1))

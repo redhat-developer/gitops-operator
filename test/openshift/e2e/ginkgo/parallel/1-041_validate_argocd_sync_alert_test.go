@@ -7,6 +7,7 @@ import (
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
 	argocdFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/argocd"
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/utils/ptr"
 )
@@ -29,8 +30,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying PrometheusRule gitops-operator-argocd-alerts exists and has expected values")
 			alertRule := &monitoringv1.PrometheusRule{
-				Name:      "gitops-operator-argocd-alerts",
-				Namespace: "openshift-gitops",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "gitops-operator-argocd-alerts",
+					Namespace: "openshift-gitops",
+				},
 			}
 			Eventually(alertRule).Should(k8sFixture.ExistByName())
 

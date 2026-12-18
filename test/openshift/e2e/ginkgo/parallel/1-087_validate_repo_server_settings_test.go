@@ -28,6 +28,7 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -53,7 +54,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("creating simple Argo CD instance in " + ns.Name)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{
@@ -77,7 +78,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("waiting for ArgoCD CR to be reconciled and the instance to be ready")
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
-			depl := &appsv1.Deployment{Name: "example-argocd-repo-server", Namespace: ns.Name}
+			depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-repo-server", Namespace: ns.Name}}
 
 			By("verifying expected ArgoCD .spec.repo values are set on Repo server Deployment")
 			Eventually(func() bool {
@@ -102,7 +103,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			Eventually(depl, "60s", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
 
-			serviceAccount := &corev1.ServiceAccount{Name: "modified-default", Namespace: ns.Name}
+			serviceAccount := &corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "modified-default", Namespace: ns.Name}}
 			Expect(k8sClient.Create(ctx, serviceAccount)).To(Succeed())
 
 			By("setting different values, 'mountSAToken: true' and 'serviceAccount: modified-default', values on ArgoCD CR .spec.repo")

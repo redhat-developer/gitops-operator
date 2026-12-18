@@ -23,8 +23,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying openshift-gitops ServiceMonitor exists and has expected values")
 			openshiftGitOpsSM := &monitoringv1.ServiceMonitor{
-				Name:      "openshift-gitops",
-				Namespace: "openshift-gitops",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "openshift-gitops",
+					Namespace: "openshift-gitops",
+				},
 			}
 			Eventually(openshiftGitOpsSM).Should(k8sFixture.ExistByName())
 			Expect(openshiftGitOpsSM.Spec).Should(Equal(monitoringv1.ServiceMonitorSpec{
@@ -43,8 +45,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying openshift-gitops-repo-server ServiceMonitor exists and has expected values")
 			openshiftGitOpsRepoServerSM := &monitoringv1.ServiceMonitor{
-				Name:      "openshift-gitops-repo-server",
-				Namespace: "openshift-gitops",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "openshift-gitops-repo-server",
+					Namespace: "openshift-gitops",
+				},
 			}
 			Eventually(openshiftGitOpsRepoServerSM).Should(k8sFixture.ExistByName())
 			Expect(openshiftGitOpsRepoServerSM.Spec).Should(Equal(monitoringv1.ServiceMonitorSpec{
@@ -63,8 +67,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying openshift-gitops-server ServiceMonitor exists and has expected values")
 			openshiftGitOpsServerSM := &monitoringv1.ServiceMonitor{
-				Name:      "openshift-gitops-server",
-				Namespace: "openshift-gitops",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "openshift-gitops-server",
+					Namespace: "openshift-gitops",
+				},
 			}
 			Eventually(openshiftGitOpsServerSM).Should(k8sFixture.ExistByName())
 			Expect(openshiftGitOpsServerSM.Spec).Should(Equal(monitoringv1.ServiceMonitorSpec{
@@ -83,8 +89,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying PrometheusRule gitops-operator-argocd-alerts exists and has expected values")
 			alertRule := &monitoringv1.PrometheusRule{
-				Name:      "gitops-operator-argocd-alerts",
-				Namespace: "openshift-gitops",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "gitops-operator-argocd-alerts",
+					Namespace: "openshift-gitops",
+				},
 			}
 			Eventually(alertRule).Should(k8sFixture.ExistByName())
 

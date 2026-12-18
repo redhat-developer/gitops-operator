@@ -33,6 +33,7 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -62,7 +63,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating simple namespace-scoped Argo CD")
 			argoCDInRandomNS := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: randomNS.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: randomNS.Name},
 			}
 			Expect(k8sClient.Create(ctx, argoCDInRandomNS)).To(Succeed())
 
@@ -76,8 +77,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying that Argo CD eventually includes this other namespace in its Secret list of managed namespaces")
 			defaultClusterConfigSecret := &corev1.Secret{
-				Name:      "argocd-default-cluster-config",
-				Namespace: argoCDInRandomNS.Namespace,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd-default-cluster-config",
+					Namespace: argoCDInRandomNS.Namespace,
+				},
 			}
 			Eventually(defaultClusterConfigSecret, "90s", "5s").Should(k8sFixture.ExistByName())
 
@@ -85,9 +88,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				secretFixture.HaveStringDataKeyValue("namespaces", argoCDInRandomNS.Namespace+","+nsTest_1_9_custom.Name))
 
 			By("wait until dest ns has controller rbac before we create the app")
-			Eventually(&rbacv1.Role{Name: "argocd-argocd-application-controller", Namespace: nsTest_1_9_custom.Name}).Should(k8sFixture.ExistByName())
+			Eventually(&rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-application-controller", Namespace: nsTest_1_9_custom.Name}}).Should(k8sFixture.ExistByName())
 			Eventually(func() bool {
-				rb := &rbacv1.RoleBinding{Name: "argocd-argocd-application-controller", Namespace: nsTest_1_9_custom.Name}
+				rb := &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-application-controller", Namespace: nsTest_1_9_custom.Name}}
 				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(rb), rb); err != nil {
 					return false
 				}
@@ -101,7 +104,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating Argo CD Application targeting the other namespace")
 			app := &argocdv1alpha1.Application{
-				Name: "test-1-9-custom", Namespace: argoCDInRandomNS.Namespace,
+				ObjectMeta: metav1.ObjectMeta{Name: "test-1-9-custom", Namespace: argoCDInRandomNS.Namespace},
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Source: &argocdv1alpha1.ApplicationSource{
 						Path:           "test/examples/nginx",
@@ -137,12 +140,12 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			rolesToCheck := []string{"argocd-argocd-server", "argocd-argocd-application-controller", "argocd-argocd-redis-ha"}
 
 			for _, roleToCheck := range rolesToCheck {
-				role := &rbacv1.Role{Name: roleToCheck, Namespace: nsTest_1_9_custom.Name}
+				role := &rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: roleToCheck, Namespace: nsTest_1_9_custom.Name}}
 				Eventually(role).Should(k8sFixture.NotExistByName())
 				Consistently(role).Should(k8sFixture.NotExistByName())
 			}
 
-			rbToCheck := &rbacv1.RoleBinding{Name: "argocd-argocd-server", Namespace: nsTest_1_9_custom.Name}
+			rbToCheck := &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-server", Namespace: nsTest_1_9_custom.Name}}
 			Eventually(rbToCheck).Should(k8sFixture.NotExistByName())
 			Consistently(rbToCheck).Should(k8sFixture.NotExistByName())
 		})

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"k8s.io/utils/ptr"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
@@ -23,7 +24,7 @@ func TestShouldDeployCommitServer(t *testing.T) {
 				ObjectMeta: meta,
 				Spec: argoproj.ArgoCDSpec{
 					ApplicationSet: &argoproj.ArgoCDApplicationSet{
-						Enabled: new(true),
+						Enabled: ptr.To(true),
 					},
 				},
 			},
@@ -47,7 +48,7 @@ func TestShouldDeployCommitServer(t *testing.T) {
 				ObjectMeta: meta,
 				Spec: argoproj.ArgoCDSpec{
 					SourceHydrator: argoproj.ArgoCDSourceHydratorSpec{
-						Enabled: new(false),
+						Enabled: ptr.To(false),
 					},
 				},
 			},
@@ -59,7 +60,7 @@ func TestShouldDeployCommitServer(t *testing.T) {
 				ObjectMeta: meta,
 				Spec: argoproj.ArgoCDSpec{
 					SourceHydrator: argoproj.ArgoCDSourceHydratorSpec{
-						Enabled: new(true),
+						Enabled: ptr.To(true),
 					},
 				},
 			},

@@ -21,6 +21,7 @@ import (
 	"github.com/go-logr/logr"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -37,7 +38,7 @@ func TestReconcileAgentParamsConfigMap_RejectsOptionsMissingTheComponentLabel(t 
 	require.NoError(t, scheme.AddToScheme(sch))
 	require.NoError(t, argoproj.AddToScheme(sch))
 
-	cr := &argoproj.ArgoCD{Name: "argocd", Namespace: "argocd"}
+	cr := &argoproj.ArgoCD{ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: "argocd"}}
 	cl := fake.NewClientBuilder().WithScheme(sch).WithObjects(cr).Build()
 	log := logr.Discard()
 

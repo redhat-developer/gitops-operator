@@ -105,8 +105,10 @@ func (r *ReconcileArgoCD) reconcileNotificationsController(cr *argoproj.ArgoCD) 
 func (r *ReconcileArgoCD) reconcileNotificationsConfigurationCR(cr *argoproj.ArgoCD) error {
 
 	defaultNotificationsConfigurationCR := &v1alpha1.NotificationsConfiguration{
-		Name:      DefaultNotificationsConfigurationInstanceName,
-		Namespace: cr.Namespace,
+		ObjectMeta: v1.ObjectMeta{
+			Name:      DefaultNotificationsConfigurationInstanceName,
+			Namespace: cr.Namespace,
+		},
 		Spec: v1alpha1.NotificationsConfigurationSpec{
 			Context:   getDefaultNotificationsContext(),
 			Triggers:  getDefaultNotificationsTriggers(),
@@ -547,15 +549,21 @@ func (r *ReconcileArgoCD) reconcileNotificationsDeployment(cr *argoproj.ArgoCD, 
 	podSpec.Volumes = []corev1.Volume{
 		{
 			Name: "tls-certs",
-			ConfigMap: &corev1.ConfigMapVolumeSource{
-				Name: common.ArgoCDTLSCertsConfigMapName,
+			VolumeSource: corev1.VolumeSource{
+				ConfigMap: &corev1.ConfigMapVolumeSource{
+					LocalObjectReference: corev1.LocalObjectReference{
+						Name: common.ArgoCDTLSCertsConfigMapName,
+					},
+				},
 			},
 		},
 		{
 			Name: "argocd-repo-server-tls",
-			Secret: &corev1.SecretVolumeSource{
-				SecretName: common.ArgoCDRepoServerTLSSecretName,
-				Optional:   new(true),
+			VolumeSource: corev1.VolumeSource{
+				Secret: &corev1.SecretVolumeSource{
+					SecretName: common.ArgoCDRepoServerTLSSecretName,
+					Optional:   new(true),
+				},
 			},
 		},
 	}
@@ -568,9 +576,11 @@ func (r *ReconcileArgoCD) reconcileNotificationsDeployment(cr *argoproj.ArgoCD, 
 		Env:             notificationEnv,
 		Resources:       getNotificationsResources(cr),
 		LivenessProbe: &corev1.Probe{
-			TCPSocket: &corev1.TCPSocketAction{
-				Port: intstr.IntOrString{
-					IntVal: int32(9001),
+			ProbeHandler: corev1.ProbeHandler{
+				TCPSocket: &corev1.TCPSocketAction{
+					Port: intstr.IntOrString{
+						IntVal: int32(9001),
+					},
 				},
 			},
 		},
@@ -788,10 +798,12 @@ func (r *ReconcileArgoCD) reconcileNotificationsSourceNamespacesResources(cr *ar
 
 		// role & rolebinding for notifications controller in source namespace
 		role := rbacv1.Role{
-			Name:      getResourceNameForNotificationsSourceNamespaces(cr),
-			Namespace: sourceNamespace,
-			Labels:    argoutil.LabelsForCluster(cr),
-			Rules:     policyRuleForNotificationsController(),
+			ObjectMeta: v1.ObjectMeta{
+				Name:      getResourceNameForNotificationsSourceNamespaces(cr),
+				Namespace: sourceNamespace,
+				Labels:    argoutil.LabelsForCluster(cr),
+			},
+			Rules: policyRuleForNotificationsController(),
 		}
 		err = r.reconcileSourceNamespaceRole(role, cr)
 		if err != nil {
@@ -799,10 +811,12 @@ func (r *ReconcileArgoCD) reconcileNotificationsSourceNamespacesResources(cr *ar
 		}
 
 		roleBinding := rbacv1.RoleBinding{
-			Name:        getResourceNameForNotificationsSourceNamespaces(cr),
-			Labels:      argoutil.LabelsForCluster(cr),
-			Annotations: argoutil.AnnotationsForCluster(cr),
-			Namespace:   sourceNamespace,
+			ObjectMeta: v1.ObjectMeta{
+				Name:        getResourceNameForNotificationsSourceNamespaces(cr),
+				Labels:      argoutil.LabelsForCluster(cr),
+				Annotations: argoutil.AnnotationsForCluster(cr),
+				Namespace:   sourceNamespace,
+			},
 			RoleRef: rbacv1.RoleRef{
 				APIGroup: rbacv1.GroupName,
 				Kind:     "Role",
@@ -854,8 +868,10 @@ func (r *ReconcileArgoCD) reconcileSourceNamespaceNotificationsConfigurationCR(c
 		}
 		// Not found in source namespace, create it with propagated/default spec
 		newCfg := &v1alpha1.NotificationsConfiguration{
-			Name:      DefaultNotificationsConfigurationInstanceName,
-			Namespace: sourceNamespace,
+			ObjectMeta: v1.ObjectMeta{
+				Name:      DefaultNotificationsConfigurationInstanceName,
+				Namespace: sourceNamespace,
+			},
 		}
 		argoutil.LogResourceCreation(log, sourceNotifCfg, "creating NotificationsConfiguration for namespace")
 		return r.Create(context.TODO(), newCfg)
@@ -956,7 +972,7 @@ func (r *ReconcileArgoCD) removeUnmanagedNotificationsSourceNamespaceResources(c
 
 		// Retrieve the namespace object in the 'managed application source namespaces' list
 		ns_namespace := &corev1.Namespace{
-			Name: ns,
+			ObjectMeta: v1.ObjectMeta{Name: ns},
 		}
 		if err := r.Get(context.Background(), client.ObjectKeyFromObject(ns_namespace), ns_namespace); err != nil {
 			if apierrors.IsNotFound(err) {

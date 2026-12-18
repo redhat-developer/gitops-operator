@@ -197,7 +197,7 @@ func TestReconcileArgoCD_reconcileRedisHAConfigMap(t *testing.T) {
 	exists, err = argoutil.IsObjectFound(cl, cr.Namespace, common.ArgoCDRedisHAConfigMapName, existingCMAfter)
 	assert.Nil(t, err)
 	assert.True(t, exists)
-	assert.Equal(t, argoutil.GetRedisHAProxyConfig(cr, false, tlsprofile.TLSConfigProfile{}, false), existingCMAfter.Data["haproxy.cfg"])
+	assert.Equal(t, argoutil.GetRedisHAProxyConfig(cr, false, tlsprofile.TLSConfigProfile{}), existingCMAfter.Data["haproxy.cfg"])
 
 	// Disable HA and ensure ConfigMap is deleted
 	cr.Spec.HA.Enabled = false
@@ -406,8 +406,10 @@ func TestReconcileArgoCD_reconcileEmptyArgoConfigMap(t *testing.T) {
 
 	// An empty Argo CD Configmap
 	emptyArgoConfigmap := &corev1.ConfigMap{
-		Name:      common.ArgoCDConfigMapName,
-		Namespace: a.Namespace,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      common.ArgoCDConfigMapName,
+			Namespace: a.Namespace,
+		},
 	}
 	argoutil.AddTrackedByOperatorLabel(&emptyArgoConfigmap.ObjectMeta)
 
@@ -509,8 +511,8 @@ func TestReconcileArgoCD_reconcileArgoConfigMap_withDexConnector(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			sa := &corev1.ServiceAccount{
-				Kind: "ServiceAccount", APIVersion: "v1",
-				Name: "argocd-argocd-dex-server", Namespace: "argocd",
+				TypeMeta:   metav1.TypeMeta{Kind: "ServiceAccount", APIVersion: "v1"},
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-dex-server", Namespace: "argocd"},
 				Secrets: []corev1.ObjectReference{{
 					Name: "token",
 				}},
@@ -649,8 +651,8 @@ func TestReconcileArgoCD_reconcileArgoConfigMap_dexConfigDeletedwhenDexDisabled(
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			sa := &corev1.ServiceAccount{
-				Kind: "ServiceAccount", APIVersion: "v1",
-				Name: "argocd-argocd-dex-server", Namespace: "argocd",
+				TypeMeta:   metav1.TypeMeta{Kind: "ServiceAccount", APIVersion: "v1"},
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-dex-server", Namespace: "argocd"},
 				Secrets: []corev1.ObjectReference{{
 					Name: "token",
 				}},
@@ -934,9 +936,11 @@ func TestReconcileArgoCD_reconcileArgoConfigMap_trackingMethodIsDeclarative(t *t
 			}
 
 			existingCM := &corev1.ConfigMap{
-				Name:      common.ArgoCDConfigMapName,
-				Namespace: testNamespace,
-				Data:      existingData,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      common.ArgoCDConfigMapName,
+					Namespace: testNamespace,
+				},
+				Data: existingData,
 			}
 
 			resObjs := []client.Object{a, existingCM}
@@ -1759,9 +1763,11 @@ func TestReconcileArgoCD_RBACPolicyWithLogsPermissions(t *testing.T) {
 	a := makeTestArgoCD()
 
 	argocdCM := &corev1.ConfigMap{
-		Name:      common.ArgoCDConfigMapName,
-		Namespace: a.Namespace,
-		Data:      map[string]string{},
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      common.ArgoCDConfigMapName,
+			Namespace: a.Namespace,
+		},
+		Data: map[string]string{},
 	}
 
 	resObjs := []client.Object{a, argocdCM}
@@ -1926,8 +1932,10 @@ func TestReconcileArgoCD_RemovesLegacyLogEnforceFlag(t *testing.T) {
 	cr := makeTestArgoCD()
 
 	cm := &corev1.ConfigMap{
-		Name:      common.ArgoCDConfigMapName,
-		Namespace: cr.Namespace,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      common.ArgoCDConfigMapName,
+			Namespace: cr.Namespace,
+		},
 		Data: map[string]string{
 			"server.rbac.log.enforce.enable": "true",
 		},
@@ -2039,7 +2047,7 @@ func TestReconcileArgoCD_reconcileArgoCmdParamsConfigMap_tokenRefStrictDefault(t
 				SourceNamespaces: []string{"foo"},
 			},
 			extraNamespaces: []client.Object{
-				&corev1.Namespace{Name: "foo"},
+				&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "foo"}},
 			},
 			expectStrictValue: "true",
 		},
@@ -2049,7 +2057,7 @@ func TestReconcileArgoCD_reconcileArgoCmdParamsConfigMap_tokenRefStrictDefault(t
 				SourceNamespaces: []string{"team-*"},
 			},
 			extraNamespaces: []client.Object{
-				&corev1.Namespace{Name: "team-a"},
+				&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-a"}},
 			},
 			expectStrictValue: "true",
 		},
@@ -2059,7 +2067,7 @@ func TestReconcileArgoCD_reconcileArgoCmdParamsConfigMap_tokenRefStrictDefault(t
 				SourceNamespaces: []string{},
 			},
 			extraNamespaces: []client.Object{
-				&corev1.Namespace{Name: "foo"},
+				&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "foo"}},
 			},
 			expectStrictValue: "false",
 		},
@@ -2075,7 +2083,7 @@ func TestReconcileArgoCD_reconcileArgoCmdParamsConfigMap_tokenRefStrictDefault(t
 				SourceNamespaces: []string{"bar"},
 			},
 			extraNamespaces: []client.Object{
-				&corev1.Namespace{Name: "foo"},
+				&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "foo"}},
 			},
 			expectStrictValue: "false",
 		},
@@ -2085,7 +2093,7 @@ func TestReconcileArgoCD_reconcileArgoCmdParamsConfigMap_tokenRefStrictDefault(t
 				SourceNamespaces: []string{"foo"},
 			},
 			extraNamespaces: []client.Object{
-				&corev1.Namespace{Name: "foo"},
+				&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "foo"}},
 			},
 			cmdParams: map[string]string{
 				key: "false",
@@ -2098,7 +2106,7 @@ func TestReconcileArgoCD_reconcileArgoCmdParamsConfigMap_tokenRefStrictDefault(t
 				SourceNamespaces: []string{},
 			},
 			extraNamespaces: []client.Object{
-				&corev1.Namespace{Name: "foo"},
+				&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "foo"}},
 			},
 			cmdParams: map[string]string{
 				key: "true",
@@ -2209,8 +2217,10 @@ func TestReconcileArgoCD_reconcileArgoConfigMap_sensitiveAnnotations(t *testing.
 		// Pre-create the ConfigMap without the sensitive key, simulating an
 		// existing deployment being upgraded to an operator version that adds this key.
 		existingCM := &corev1.ConfigMap{
-			Name:      common.ArgoCDConfigMapName,
-			Namespace: a.Namespace,
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      common.ArgoCDConfigMapName,
+				Namespace: a.Namespace,
+			},
 			Data: map[string]string{
 				"admin.enabled": "true",
 			},
@@ -2331,8 +2341,10 @@ func TestReconcileArgoCD_reconcileCAConfigMap(t *testing.T) {
 
 		// ConfigMap has only a stale tls.crt and an unrelated user key; ca.crt is absent.
 		oldCM := &corev1.ConfigMap{
-			Name:      getCAConfigMapName(a),
-			Namespace: a.Namespace,
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      getCAConfigMapName(a),
+				Namespace: a.Namespace,
+			},
 			Data: map[string]string{
 				common.ArgoCDKeyTLSCert: "stale-tls",
 				"someOtherKey":          "someValue",
@@ -2371,8 +2383,10 @@ func TestReconcileArgoCD_reconcileCAConfigMap(t *testing.T) {
 
 		// Pre-populate the ConfigMap with the exact values from the secret so reconcile is a no-op.
 		existingCM := &corev1.ConfigMap{
-			Name:      getCAConfigMapName(a),
-			Namespace: a.Namespace,
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      getCAConfigMapName(a),
+				Namespace: a.Namespace,
+			},
 			Data: map[string]string{
 				common.ArgoCDKeyTLSCert:   string(caSecret.Data[corev1.TLSCertKey]),
 				common.ArgoCDKeyTLSCACert: string(caSecret.Data[corev1.ServiceAccountRootCAKey]),
@@ -2416,8 +2430,10 @@ func TestReconcileArgoCD_reconcileCAConfigMap(t *testing.T) {
 
 		// ConfigMap still holds data from the old secret (stale) plus an unrelated user key.
 		staleCM := &corev1.ConfigMap{
-			Name:      getCAConfigMapName(a),
-			Namespace: a.Namespace,
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      getCAConfigMapName(a),
+				Namespace: a.Namespace,
+			},
 			Data: map[string]string{
 				common.ArgoCDKeyTLSCert:   "old-tls-cert-data",
 				common.ArgoCDKeyTLSCACert: "old-ca-cert-data",

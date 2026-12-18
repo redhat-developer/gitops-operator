@@ -29,6 +29,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -55,7 +56,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Resources: &corev1.ResourceRequirements{
@@ -120,7 +121,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			deployments := []string{"argocd-server", "argocd-repo-server"}
 			for _, deployment := range deployments {
-				depl := &appsv1.Deployment{Name: deployment, Namespace: ns.Name}
+				depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: deployment, Namespace: ns.Name}}
 
 				By("verifying the Deployment " + depl.Name + " has expected CPU limit")
 
@@ -133,7 +134,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				}, "60s", "1s").Should(BeTrue())
 			}
 
-			statefulSet := &appsv1.StatefulSet{Name: "argocd-application-controller", Namespace: ns.Name}
+			statefulSet := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "argocd-application-controller", Namespace: ns.Name}}
 			By("verifying the StatefulSet " + statefulSet.Name + " has expected CPU limit")
 			Eventually(statefulSet).Should(k8sFixture.ExistByName())
 			Eventually(func() bool {
@@ -153,8 +154,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: ns.Name,
-				Spec: argov1beta1api.ArgoCDSpec{},
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Spec:       argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 

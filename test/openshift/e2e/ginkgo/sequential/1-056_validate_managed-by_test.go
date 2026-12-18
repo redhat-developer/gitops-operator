@@ -13,6 +13,7 @@ import (
 	statefulsetFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/statefulset"
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -45,7 +46,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating simple Argo CD instance in test-1-56-target NS")
 			argoCD_test156Target := &argov1beta1api.ArgoCD{
-				Name: "example-argocd", Namespace: "test-1-56-target",
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: "test-1-56-target"},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{
@@ -59,25 +60,25 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("verifying Argo CD instance is started and expected resources exist")
 			Eventually(argoCD_test156Target, "5m", "5s").Should(argocdFixture.BeAvailable())
 
-			redisDepl := &appsv1.Deployment{Name: "example-argocd-redis", Namespace: test156TargetNS.Name}
+			redisDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-redis", Namespace: test156TargetNS.Name}}
 			Eventually(redisDepl, "60s", "5s").Should(
 				And(
 					deploymentFixture.HaveReadyReplicas(1),
 					deploymentFixture.HaveReplicas(1)))
 
-			repoDepl := &appsv1.Deployment{Name: "example-argocd-repo-server", Namespace: test156TargetNS.Name}
+			repoDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-repo-server", Namespace: test156TargetNS.Name}}
 			Eventually(repoDepl, "60s", "5s").Should(
 				And(
 					deploymentFixture.HaveReadyReplicas(1),
 					deploymentFixture.HaveReplicas(1)))
 
-			serverDepl := &appsv1.Deployment{Name: "example-argocd-server", Namespace: test156TargetNS.Name}
+			serverDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-server", Namespace: test156TargetNS.Name}}
 			Eventually(serverDepl, "60s", "5s").Should(
 				And(
 					deploymentFixture.HaveReadyReplicas(1),
 					deploymentFixture.HaveReplicas(1)))
 
-			appControllerSS := &appsv1.StatefulSet{Name: "example-argocd-application-controller", Namespace: test156TargetNS.Name}
+			appControllerSS := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-application-controller", Namespace: test156TargetNS.Name}}
 			Eventually(appControllerSS, "60s", "5s").Should(
 				And(
 					statefulsetFixture.HaveReadyReplicas(1),
@@ -102,7 +103,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				test156Custom2NS := fixture.CreateManagedNamespace("test-1-56-custom-2", test156Target2NS.Name)
 
 				argoCD_test156Target2 := &argov1beta1api.ArgoCD{
-					Name: "example-argocd-2", Namespace: "test-1-56-target-2",
+					ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-2", Namespace: "test-1-56-target-2"},
 					Spec: argov1beta1api.ArgoCDSpec{
 						Server: argov1beta1api.ArgoCDServerSpec{
 							Route: argov1beta1api.ArgoCDRouteSpec{
@@ -116,25 +117,25 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				By("verifying new Argo CD is available along with the expected resources, in the new Namespace")
 				Eventually(argoCD_test156Target2, "7m", "5s").Should(argocdFixture.BeAvailable())
 
-				redisDepl2 := &appsv1.Deployment{Name: "example-argocd-2-redis", Namespace: test156Target2NS.Name}
+				redisDepl2 := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-2-redis", Namespace: test156Target2NS.Name}}
 				Eventually(redisDepl2, "60s", "5s").Should(
 					And(
 						deploymentFixture.HaveReadyReplicas(1),
 						deploymentFixture.HaveReplicas(1)))
 
-				repoDepl2 := &appsv1.Deployment{Name: "example-argocd-2-repo-server", Namespace: test156Target2NS.Name}
+				repoDepl2 := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-2-repo-server", Namespace: test156Target2NS.Name}}
 				Eventually(repoDepl2, "60s", "5s").Should(
 					And(
 						deploymentFixture.HaveReadyReplicas(1),
 						deploymentFixture.HaveReplicas(1)))
 
-				serverDepl2 := &appsv1.Deployment{Name: "example-argocd-2-server", Namespace: test156Target2NS.Name}
+				serverDepl2 := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-2-server", Namespace: test156Target2NS.Name}}
 				Eventually(serverDepl2, "60s", "5s").Should(
 					And(
 						deploymentFixture.HaveReadyReplicas(1),
 						deploymentFixture.HaveReplicas(1)))
 
-				appControllerSS2 := &appsv1.StatefulSet{Name: "example-argocd-2-application-controller", Namespace: test156Target2NS.Name}
+				appControllerSS2 := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-2-application-controller", Namespace: test156Target2NS.Name}}
 				Eventually(appControllerSS2, "60s", "5s").Should(
 					And(
 						statefulsetFixture.HaveReadyReplicas(1),

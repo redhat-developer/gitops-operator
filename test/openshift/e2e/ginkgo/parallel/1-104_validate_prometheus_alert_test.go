@@ -30,8 +30,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			}
 
 			sm := &monitoringv1.ServiceMonitor{
-				Name:      "openshift-gitops-operator-metrics-monitor",
-				Namespace: "openshift-gitops-operator",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "openshift-gitops-operator-metrics-monitor",
+					Namespace: "openshift-gitops-operator",
+				},
 			}
 			Eventually(sm).Should(k8sFixture.ExistByName())
 			serverName := "openshift-gitops-operator-metrics-service.openshift-gitops-operator.svc"
@@ -41,18 +43,30 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				Path:     "/metrics",
 				Port:     "metrics",
 				Scheme:   &scheme,
-				BearerTokenSecret: &corev1.SecretKeySelector{ //nolint:staticcheck // actual ServiceMonitor manifest (config/prometheus/monitor.yaml) still uses the deprecated bearerTokenSecret field
-					Name: "openshift-gitops-operator-metrics-monitor-bearer-token",
-					Key:  "token",
-				},
-				TLSConfig: &monitoringv1.TLSConfig{
-					CA: monitoringv1.SecretOrConfigMap{
-						ConfigMap: &corev1.ConfigMapKeySelector{
-							Name: "openshift-gitops-operator-metrics-monitor-ca-bundle",
-							Key:  "service-ca.crt",
+				HTTPConfigWithProxyAndTLSFiles: monitoringv1.HTTPConfigWithProxyAndTLSFiles{
+					HTTPConfigWithTLSFiles: monitoringv1.HTTPConfigWithTLSFiles{
+						HTTPConfigWithoutTLS: monitoringv1.HTTPConfigWithoutTLS{
+							BearerTokenSecret: &corev1.SecretKeySelector{ //nolint:staticcheck // actual ServiceMonitor manifest (config/prometheus/monitor.yaml) still uses the deprecated bearerTokenSecret field
+								LocalObjectReference: corev1.LocalObjectReference{
+									Name: "openshift-gitops-operator-metrics-monitor-bearer-token",
+								},
+								Key: "token",
+							},
+						},
+						TLSConfig: &monitoringv1.TLSConfig{
+							SafeTLSConfig: monitoringv1.SafeTLSConfig{
+								CA: monitoringv1.SecretOrConfigMap{
+									ConfigMap: &corev1.ConfigMapKeySelector{
+										LocalObjectReference: corev1.LocalObjectReference{
+											Name: "openshift-gitops-operator-metrics-monitor-ca-bundle",
+										},
+										Key: "service-ca.crt",
+									},
+								},
+								ServerName: &serverName,
+							},
 						},
 					},
-					ServerName: &serverName,
 				},
 			}}))
 

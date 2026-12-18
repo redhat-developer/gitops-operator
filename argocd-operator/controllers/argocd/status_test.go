@@ -13,6 +13,7 @@ import (
 	routev1 "github.com/openshift/api/route/v1"
 	"github.com/stretchr/testify/assert"
 	networkingv1 "k8s.io/api/networking/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	testclient "k8s.io/client-go/kubernetes/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -148,10 +149,12 @@ func TestReconcileArgoCD_reconcileStatusHost(t *testing.T) {
 			})
 
 			route := &routev1.Route{
-				Name:      testArgoCDName + "-server",
-				Namespace: testNamespace,
-				Labels: map[string]string{
-					"app.kubernetes.io/name": testArgoCDName + "-server",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      testArgoCDName + "-server",
+					Namespace: testNamespace,
+					Labels: map[string]string{
+						"app.kubernetes.io/name": testArgoCDName + "-server",
+					},
 				},
 				Spec: routev1.RouteSpec{
 					Host: "argocd",
@@ -172,8 +175,10 @@ func TestReconcileArgoCD_reconcileStatusHost(t *testing.T) {
 			}
 
 			ingress := &networkingv1.Ingress{
-				Name:      testArgoCDName + "-server",
-				Namespace: testNamespace,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      testArgoCDName + "-server",
+					Namespace: testNamespace,
+				},
 				Status: networkingv1.IngressStatus{
 					LoadBalancer: networkingv1.IngressLoadBalancerStatus{
 						Ingress: []networkingv1.IngressLoadBalancerIngress{

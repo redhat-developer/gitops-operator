@@ -79,8 +79,10 @@ func TestEnsureAutoTLSAnnotation(t *testing.T) {
 		argoutil.SetRouteAPIFound(true)
 		svc := newService(a)
 		secret := &corev1.Secret{
-			Name:      "some-secret",
-			Namespace: svc.Namespace,
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "some-secret",
+				Namespace: svc.Namespace,
+			},
 		}
 		err := fakeClient.Create(context.Background(), secret)
 		assert.NoError(t, err)
@@ -100,13 +102,15 @@ func TestEnsureAutoTLSAnnotation(t *testing.T) {
 		svc := newService(a)
 		svc.Name = "argocd-server"
 		sec := &corev1.Secret{
-			Name:      common.ArgoCDServerTLSSecretName,
-			Namespace: svc.Namespace,
-			Annotations: map[string]string{
-				common.AnnotationOpenShiftOriginatingServiceName: svc.Name,
-			},
-			OwnerReferences: []metav1.OwnerReference{
-				{Name: svc.Name, Kind: "Service"},
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      common.ArgoCDServerTLSSecretName,
+				Namespace: svc.Namespace,
+				Annotations: map[string]string{
+					common.AnnotationOpenShiftOriginatingServiceName: svc.Name,
+				},
+				OwnerReferences: []metav1.OwnerReference{
+					{Name: svc.Name, Kind: "Service"},
+				},
 			},
 		}
 		err := fakeClient.Create(context.Background(), sec)

@@ -1,5 +1,4 @@
 import { expect, Page } from '@playwright/test';
-import { usePerspective } from './perspective';
 import { dismissConsoleTour } from './tour';
 import { consoleUrl } from './url';
 
@@ -25,21 +24,12 @@ export class MetricsPage {
   }
 
   async openAdmin() {
-    await this.prepare('administrator');
-    await this.open('/monitoring/query-browser', /\/monitoring\/query-browser/);
+    await this.open('/monitoring/query-browser', /query-browser/);
   }
 
   async openDeveloper(namespace: string) {
     const ns = encodeURIComponent(namespace);
-    //query browser only mounts in the developer perspective
-    await this.prepare('developer');
     await this.open(`/dev-monitoring/ns/${ns}/metrics`, /\/metrics/);
-  }
-
-  private async prepare(which: 'administrator' | 'developer') {
-    await this.page.goto(consoleUrl('/'), { waitUntil: 'domcontentloaded', timeout: 60000 });
-    await dismissConsoleTour(this.page);
-    await usePerspective(this.page, which);
   }
 
   async runQuery(expression: string) {
@@ -61,9 +51,9 @@ export class MetricsPage {
     await this.page.goto(consoleUrl(path), { waitUntil: 'domcontentloaded', timeout: 60000 });
     await dismissConsoleTour(this.page);
     await expect(this.page).toHaveURL(url, { timeout: TIMEOUTS.load });
-    //refresh and actions are inside the h1 so the name is longer than metrics
+    //admin uses an h1, developer keeps Metrics as a tab under Observe
     const metricsTitle = this.page
-      .getByRole('heading', { name: /^metrics\b/i })
+      .getByRole('heading', { name: /^metrics$/i })
       .or(this.page.getByRole('tab', { name: /^metrics$/i }));
     await expect(metricsTitle).toBeVisible({ timeout: TIMEOUTS.load });
     await expect(this.runQueriesButton.first()).toBeVisible({ timeout: TIMEOUTS.load });

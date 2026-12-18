@@ -178,8 +178,8 @@ func TestReconcileImageUpdater_CreateRoleBinding(t *testing.T) {
 	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, runtimeObjs)
 	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
-	role := &rbacv1.Role{Name: "role-name"}
-	sa := &v1.ServiceAccount{Name: "sa-name"}
+	role := &rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "role-name"}}
+	sa := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa-name"}}
 
 	err := r.reconcileImageUpdaterRoleBinding(a, role, sa)
 	assert.NoError(t, err)
@@ -220,8 +220,8 @@ func TestReconcileImageUpdater_CreateClusterRoleBinding(t *testing.T) {
 	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, runtimeObjs)
 	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
-	role := &rbacv1.ClusterRole{Name: "cluster-role-name"}
-	sa := &v1.ServiceAccount{Name: "sa-name"}
+	role := &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: "cluster-role-name"}}
+	sa := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa-name"}}
 
 	err := r.reconcileImageUpdaterClusterRoleBinding(a, role, sa)
 	assert.NoError(t, err)
@@ -321,20 +321,24 @@ func TestReconcileImageUpdater_CreateDeployments(t *testing.T) {
 		},
 		Resources: v1.ResourceRequirements{},
 		LivenessProbe: &v1.Probe{
-			HTTPGet: &v1.HTTPGetAction{
-				Path: "/healthz",
-				Port: intstr.IntOrString{
-					IntVal: int32(8081),
+			ProbeHandler: v1.ProbeHandler{
+				HTTPGet: &v1.HTTPGetAction{
+					Path: "/healthz",
+					Port: intstr.IntOrString{
+						IntVal: int32(8081),
+					},
 				},
 			},
 			InitialDelaySeconds: 15,
 			PeriodSeconds:       20,
 		},
 		ReadinessProbe: &v1.Probe{
-			HTTPGet: &v1.HTTPGetAction{
-				Path: "/readyz",
-				Port: intstr.IntOrString{
-					IntVal: int32(8081),
+			ProbeHandler: v1.ProbeHandler{
+				HTTPGet: &v1.HTTPGetAction{
+					Path: "/readyz",
+					Port: intstr.IntOrString{
+						IntVal: int32(8081),
+					},
 				},
 			},
 			InitialDelaySeconds: 5,
@@ -349,51 +353,71 @@ func TestReconcileImageUpdater_CreateDeployments(t *testing.T) {
 	volumes := []v1.Volume{
 		{
 			Name: "tls-certs",
-			ConfigMap: &v1.ConfigMapVolumeSource{
-				Name: "argocd-tls-certs-cm",
+			VolumeSource: v1.VolumeSource{
+				ConfigMap: &v1.ConfigMapVolumeSource{
+					LocalObjectReference: v1.LocalObjectReference{
+						Name: "argocd-tls-certs-cm",
+					},
+				},
 			},
 		},
 		{
 			Name: "image-updater-conf",
-			ConfigMap: &v1.ConfigMapVolumeSource{
-				Optional: new(true),
-				Name:     ArgocdImageUpdaterConfigCM,
-				Items: []v1.KeyToPath{
-					{
-						Key:  "registries.conf",
-						Path: "registries.conf",
+			VolumeSource: v1.VolumeSource{
+				ConfigMap: &v1.ConfigMapVolumeSource{
+					Optional: new(true),
+					LocalObjectReference: v1.LocalObjectReference{
+						Name: ArgocdImageUpdaterConfigCM,
 					},
-					{
-						Key:  "git.commit-message-template",
-						Path: "commit.template",
+					Items: []v1.KeyToPath{
+						{
+							Key:  "registries.conf",
+							Path: "registries.conf",
+						},
+						{
+							Key:  "git.commit-message-template",
+							Path: "commit.template",
+						},
 					},
 				},
 			},
 		},
 		{
 			Name: "ssh-known-hosts",
-			ConfigMap: &v1.ConfigMapVolumeSource{
-				Optional: new(true),
-				Name:     "argocd-ssh-known-hosts-cm",
+			VolumeSource: v1.VolumeSource{
+				ConfigMap: &v1.ConfigMapVolumeSource{
+					Optional: new(true),
+					LocalObjectReference: v1.LocalObjectReference{
+						Name: "argocd-ssh-known-hosts-cm",
+					},
+				},
 			},
 		},
 		{
 			Name: "ssh-config",
-			ConfigMap: &v1.ConfigMapVolumeSource{
-				Optional: new(true),
-				Name:     ArgocdImageUpdaterSSHConfigCM,
+			VolumeSource: v1.VolumeSource{
+				ConfigMap: &v1.ConfigMapVolumeSource{
+					Optional: new(true),
+					LocalObjectReference: v1.LocalObjectReference{
+						Name: ArgocdImageUpdaterSSHConfigCM,
+					},
+				},
 			},
 		},
 		{
 			Name: "ssh-signing-key",
-			Secret: &v1.SecretVolumeSource{
-				SecretName: "ssh-git-creds",
-				Optional:   new(true),
+			VolumeSource: v1.VolumeSource{
+				Secret: &v1.SecretVolumeSource{
+					SecretName: "ssh-git-creds",
+					Optional:   new(true),
+				},
 			},
 		},
 		{
-			Name:     "tmp",
-			EmptyDir: &v1.EmptyDirVolumeSource{},
+			Name: "tmp",
+			VolumeSource: v1.VolumeSource{
+				EmptyDir: &v1.EmptyDirVolumeSource{},
+			},
 		},
 	}
 
@@ -467,8 +491,10 @@ func TestReconcileImageUpdater_CreateConfigMap(t *testing.T) {
 
 	imageUpdaterConfigMaps := []*v1.ConfigMap{
 		{
-			Name:      ArgocdImageUpdaterConfigCM,
-			Namespace: a.Namespace,
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      ArgocdImageUpdaterConfigCM,
+				Namespace: a.Namespace,
+			},
 		},
 	}
 
@@ -517,7 +543,7 @@ func TestDeleteImageUpdaterClusterRBAC(t *testing.T) {
 
 		if clusterRole != nil {
 			assert.NoError(t, r.reconcileImageUpdaterClusterRoleBinding(a, clusterRole, &v1.ServiceAccount{
-				Name: "sa", Namespace: a.Namespace,
+				ObjectMeta: metav1.ObjectMeta{Name: "sa", Namespace: a.Namespace},
 			}))
 		}
 
@@ -636,12 +662,14 @@ func TestReconcileImageUpdater_RoleBindingForNamespace(t *testing.T) {
 	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, runtimeObjs)
 	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
-	role := &rbacv1.Role{
+	role := &rbacv1.Role{ObjectMeta: metav1.ObjectMeta{
 		Name:      getRoleNameForApplicationSourceNamespaces(targetNS, a),
-		Namespace: targetNS}
-	sa := &v1.ServiceAccount{
+		Namespace: targetNS,
+	}}
+	sa := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{
 		Name:      "sa-name",
-		Namespace: a.Namespace}
+		Namespace: a.Namespace,
+	}}
 
 	err := r.reconcileImageUpdaterRoleBindingForNamespace(targetNS, a, role, sa)
 	assert.NoError(t, err)
@@ -824,9 +852,10 @@ func TestReconcileImageUpdaterRBAC_WatchScope(t *testing.T) {
 
 			resObjs := []client.Object{a}
 			for _, ns := range tt.clusterNamespaces {
-				resObjs = append(resObjs, &v1.Namespace{
+				resObjs = append(resObjs, &v1.Namespace{ObjectMeta: metav1.ObjectMeta{
 					Name:   ns,
-					Labels: map[string]string{common.ArgoCDManagedByLabel: a.Namespace}})
+					Labels: map[string]string{common.ArgoCDManagedByLabel: a.Namespace},
+				}})
 			}
 			subresObjs := []client.Object{a}
 			runtimeObjs := []runtime.Object{}
@@ -837,11 +866,11 @@ func TestReconcileImageUpdaterRBAC_WatchScope(t *testing.T) {
 			if len(tt.managedNamespaces) > 0 {
 				r.ManagedNamespaces = &v1.NamespaceList{}
 				for _, ns := range tt.managedNamespaces {
-					r.ManagedNamespaces.Items = append(r.ManagedNamespaces.Items, v1.Namespace{Name: ns})
+					r.ManagedNamespaces.Items = append(r.ManagedNamespaces.Items, v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: ns}})
 				}
 			}
 
-			sa := &v1.ServiceAccount{Name: "sa", Namespace: a.Namespace}
+			sa := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa", Namespace: a.Namespace}}
 
 			ws, expanded := testResolveWatchNamespaces(t, r, a)
 			_, err := r.reconcileImageUpdaterRBAC(a, sa, ws, expanded)
@@ -996,7 +1025,7 @@ func TestPruneImageUpdaterNamespaceRBAC(t *testing.T) {
 	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
 	rules := policyRuleForRoleManagerRoleForImageUpdaterController()
-	sa := &v1.ServiceAccount{Name: "sa", Namespace: a.Namespace}
+	sa := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa", Namespace: a.Namespace}}
 
 	// Create roles and bindings in ns1, ns2, ns3.
 	for _, ns := range []string{"ns1", "ns2", "ns3"} {
@@ -1091,8 +1120,8 @@ func TestPruneImageUpdaterNamespaceRBAC_ScopedByOwnerNamespace(t *testing.T) {
 	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
 	rules := policyRuleForRoleManagerRoleForImageUpdaterController()
-	saA := &v1.ServiceAccount{Name: "sa", Namespace: instanceA.Namespace}
-	saB := &v1.ServiceAccount{Name: "sa", Namespace: instanceB.Namespace}
+	saA := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa", Namespace: instanceA.Namespace}}
+	saB := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa", Namespace: instanceB.Namespace}}
 
 	// Each instance watches its own distinct target namespace.
 	roleA, err := r.reconcileImageUpdaterRoleForNamespace("ns-for-a", instanceA, rules)
@@ -1146,8 +1175,8 @@ func TestPruneImageUpdaterNamespaceRBAC_RoleRetryableAfterRoleBindingDeleted(t *
 	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
 	rules := policyRuleForRoleManagerRoleForImageUpdaterController()
-	saA := &v1.ServiceAccount{Name: "sa", Namespace: instanceA.Namespace}
-	saB := &v1.ServiceAccount{Name: "sa", Namespace: instanceB.Namespace}
+	saA := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa", Namespace: instanceA.Namespace}}
+	saB := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa", Namespace: instanceB.Namespace}}
 
 	roleA, err := r.reconcileImageUpdaterRoleForNamespace("ns-for-a", instanceA, rules)
 	require.NoError(t, err)
@@ -1223,8 +1252,8 @@ func TestPruneImageUpdaterNamespaceRBAC_LegacyRoleRetryAfterFailedDelete(t *test
 	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
 	rules := policyRuleForRoleManagerRoleForImageUpdaterController()
-	saA := &v1.ServiceAccount{Name: "sa", Namespace: instanceA.Namespace}
-	saB := &v1.ServiceAccount{Name: "sa", Namespace: instanceB.Namespace}
+	saA := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa", Namespace: instanceA.Namespace}}
+	saB := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa", Namespace: instanceB.Namespace}}
 
 	roleA, err := r.reconcileImageUpdaterRoleForNamespace("ns-for-a", instanceA, rules)
 	require.NoError(t, err)
@@ -1292,9 +1321,9 @@ func TestReconcileImageUpdaterRBAC_PrunesStaleNamespaces(t *testing.T) {
 
 	resObjs := []client.Object{
 		a,
-		&v1.Namespace{Name: "ns1", Labels: map[string]string{common.ArgoCDManagedByLabel: a.Namespace}},
-		&v1.Namespace{Name: "ns2", Labels: map[string]string{common.ArgoCDManagedByLabel: a.Namespace}},
-		&v1.Namespace{Name: "other", Labels: map[string]string{common.ArgoCDManagedByLabel: a.Namespace}}, // decoy: keeps patterns from matching the full cluster
+		&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "ns1", Labels: map[string]string{common.ArgoCDManagedByLabel: a.Namespace}}},
+		&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "ns2", Labels: map[string]string{common.ArgoCDManagedByLabel: a.Namespace}}},
+		&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "other", Labels: map[string]string{common.ArgoCDManagedByLabel: a.Namespace}}}, // decoy: keeps patterns from matching the full cluster
 	}
 	subresObjs := []client.Object{a}
 	runtimeObjs := []runtime.Object{}
@@ -1302,7 +1331,7 @@ func TestReconcileImageUpdaterRBAC_PrunesStaleNamespaces(t *testing.T) {
 	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, runtimeObjs)
 	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
-	sa := &v1.ServiceAccount{Name: "sa", Namespace: a.Namespace}
+	sa := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa", Namespace: a.Namespace}}
 
 	// First reconcile: both namespaces get roles.
 	ws, expanded := testResolveWatchNamespaces(t, r, a)
@@ -1367,9 +1396,9 @@ func TestReconcileImageUpdaterRBAC_RevokesStaleNamespacesWhenScopeRejected(t *te
 
 	resObjs := []client.Object{
 		a,
-		&v1.Namespace{Name: "ns1", Labels: map[string]string{common.ArgoCDManagedByLabel: a.Namespace}},
-		&v1.Namespace{Name: "ns2", Labels: map[string]string{common.ArgoCDManagedByLabel: a.Namespace}},
-		&v1.Namespace{Name: "other", Labels: map[string]string{common.ArgoCDManagedByLabel: a.Namespace}}, // decoy: keeps the pattern from matching every managed namespace
+		&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "ns1", Labels: map[string]string{common.ArgoCDManagedByLabel: a.Namespace}}},
+		&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "ns2", Labels: map[string]string{common.ArgoCDManagedByLabel: a.Namespace}}},
+		&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "other", Labels: map[string]string{common.ArgoCDManagedByLabel: a.Namespace}}}, // decoy: keeps the pattern from matching every managed namespace
 	}
 	subresObjs := []client.Object{a}
 	runtimeObjs := []runtime.Object{}
@@ -1377,7 +1406,7 @@ func TestReconcileImageUpdaterRBAC_RevokesStaleNamespacesWhenScopeRejected(t *te
 	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, runtimeObjs)
 	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
-	sa := &v1.ServiceAccount{Name: "sa", Namespace: a.Namespace}
+	sa := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa", Namespace: a.Namespace}}
 
 	// First reconcile while cluster-scoped: both namespaces get manager Roles/RoleBindings.
 	ws, expanded := testResolveWatchNamespaces(t, r, a)
@@ -1438,7 +1467,7 @@ func TestReconcileImageUpdaterRBAC_RevokesClusterRBACWhenScopeRejected(t *testin
 	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, []runtime.Object{})
 	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
-	sa := &v1.ServiceAccount{Name: "sa", Namespace: a.Namespace}
+	sa := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa", Namespace: a.Namespace}}
 	clusterRBACName := GenerateUniqueResourceName(common.ArgoCDImageUpdaterControllerComponent, a)
 
 	// First reconcile while cluster-scoped: ClusterRole/ClusterRoleBinding get created.
@@ -1485,8 +1514,8 @@ func TestReconcileImageUpdaterControllerEnabled_RevokesRBACOnInvalidWatchNamespa
 	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, []runtime.Object{})
 	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
-	saA := &v1.ServiceAccount{Name: "sa", Namespace: instanceA.Namespace}
-	saB := &v1.ServiceAccount{Name: "sa", Namespace: instanceB.Namespace}
+	saA := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa", Namespace: instanceA.Namespace}}
+	saB := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa", Namespace: instanceB.Namespace}}
 	clusterRBACNameA := GenerateUniqueResourceName(common.ArgoCDImageUpdaterControllerComponent, instanceA)
 
 	// Grant instance A cluster-wide RBAC under a previously valid "*" configuration, and grant
@@ -1604,15 +1633,16 @@ func TestReconcileImageUpdaterDeployment_WatchNamespacesExpanded(t *testing.T) {
 
 			resObjs := []client.Object{a}
 			for _, ns := range tt.clusterNS {
-				resObjs = append(resObjs, &v1.Namespace{
+				resObjs = append(resObjs, &v1.Namespace{ObjectMeta: metav1.ObjectMeta{
 					Name:   ns,
-					Labels: map[string]string{common.ArgoCDManagedByLabel: a.Namespace}})
+					Labels: map[string]string{common.ArgoCDManagedByLabel: a.Namespace},
+				}})
 			}
 			sch := makeTestReconcilerScheme(argoproj.AddToScheme)
 			cl := makeTestReconcilerClient(sch, resObjs, resObjs, []runtime.Object{})
 			r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
-			sa := &v1.ServiceAccount{Name: "sa", Namespace: a.Namespace}
+			sa := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa", Namespace: a.Namespace}}
 			ws, expanded := testResolveWatchNamespaces(t, r, a)
 			assert.NoError(t, r.reconcileImageUpdaterDeployment(a, sa, ws, expanded))
 
@@ -1705,9 +1735,9 @@ func TestReconcileImageUpdaterControllerEnabled_DeploymentEnvMatchesGrantedRBAC(
 				a.Spec.ImageUpdater.Enabled = true
 				a.Spec.ImageUpdater.Env = []v1.EnvVar{{Name: "IMAGE_UPDATER_WATCH_NAMESPACES", Value: tt.watchNamespaces}}
 			})
-			resObjs := []client.Object{a, &v1.Namespace{Name: a.Namespace}}
+			resObjs := []client.Object{a, &v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: a.Namespace}}}
 			for _, ns := range []string{"team-a", "team-b"} {
-				nsObj := &v1.Namespace{Name: ns, Labels: map[string]string{}}
+				nsObj := &v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: ns, Labels: map[string]string{}}}
 				if slices.Contains(tt.consented, ns) {
 					nsObj.Labels[common.ArgoCDManagedByLabel] = a.Namespace
 				}
@@ -1801,7 +1831,7 @@ func TestFilterImageUpdaterConsentedNamespaces(t *testing.T) {
 			if tt.managedNamespaces != nil {
 				r.ManagedNamespaces = &v1.NamespaceList{}
 				for _, ns := range tt.managedNamespaces {
-					r.ManagedNamespaces.Items = append(r.ManagedNamespaces.Items, v1.Namespace{Name: ns})
+					r.ManagedNamespaces.Items = append(r.ManagedNamespaces.Items, v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: ns}})
 				}
 			}
 			a := makeTestArgoCD(func(a *argoproj.ArgoCD) {})
@@ -2028,13 +2058,13 @@ func TestExpandImageUpdaterWatchNamespaces(t *testing.T) {
 			// cr.Namespace is a real Namespace in any actual cluster, so it must exist as a
 			// real object here too for expandImageUpdaterWatchNamespaces (which now lists
 			// every Namespace in the cluster) to be able to match it.
-			resObjs := []client.Object{a, &v1.Namespace{Name: a.Namespace}}
+			resObjs := []client.Object{a, &v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: a.Namespace}}}
 			terminatingSet := make(map[string]struct{})
 			for _, ns := range tt.terminatingNS {
 				terminatingSet[ns] = struct{}{}
 			}
 			for _, ns := range tt.clusterNS {
-				nsObj := &v1.Namespace{Name: ns}
+				nsObj := &v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: ns}}
 				if _, isTerminating := terminatingSet[ns]; isTerminating {
 					// Mark namespace as terminating by setting DeletionTimestamp and Finalizers
 					// (fake client requires finalizers when DeletionTimestamp is set)
@@ -2082,8 +2112,8 @@ func TestReconcileImageUpdaterRBAC_PreservesCRNamespaceInWatchList(t *testing.T)
 		a,
 		// cr.Namespace is a real Namespace in any actual cluster, so it must exist as a real
 		// object here too for expandImageUpdaterWatchNamespaces to be able to match it.
-		&v1.Namespace{Name: a.Namespace},
-		&v1.Namespace{Name: "team-b"},
+		&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: a.Namespace}},
+		&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-b"}},
 	}
 	subresObjs := []client.Object{a}
 	sch := makeTestReconcilerScheme(argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme)
@@ -2093,7 +2123,7 @@ func TestReconcileImageUpdaterRBAC_PreservesCRNamespaceInWatchList(t *testing.T)
 	ws, expanded := testResolveWatchNamespaces(t, r, a)
 	assert.Equal(t, []string{testNamespace, "team-b"}, expanded, "cr.Namespace must be preserved when explicitly listed, not silently dropped")
 
-	sa := &v1.ServiceAccount{Name: "sa", Namespace: a.Namespace}
+	sa := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa", Namespace: a.Namespace}}
 	_, err := r.reconcileImageUpdaterRBAC(a, sa, ws, expanded)
 	require.NoError(t, err)
 
@@ -2237,7 +2267,7 @@ func TestReconcileImageUpdaterDeployment_TLSArgs(t *testing.T) {
 			_ = argoproj.AddToScheme(scheme)
 			cr := makeTestArgoCD()
 			cr.Spec.ImageUpdater.Enabled = true
-			sa := &v1.ServiceAccount{Name: "test-sa", Namespace: cr.Namespace}
+			sa := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "test-sa", Namespace: cr.Namespace}}
 			client := fake.NewClientBuilder().WithScheme(scheme).WithObjects(cr, sa).Build()
 			r := &ReconcileArgoCD{
 				Client:                  client,
@@ -2272,7 +2302,7 @@ func TestReconcileImageUpdaterDeployment_DisabledWithUnsupportedCurves(t *testin
 
 	cr := makeTestArgoCD()
 	cr.Spec.ImageUpdater.Enabled = false
-	sa := &v1.ServiceAccount{Name: "test-sa", Namespace: cr.Namespace}
+	sa := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "test-sa", Namespace: cr.Namespace}}
 	existing := newDeploymentWithSuffix(common.ArgoCDImageUpdaterControllerComponent, "controller", cr)
 	client := fake.NewClientBuilder().WithScheme(scheme).WithObjects(cr, sa, existing).Build()
 	r := &ReconcileArgoCD{

@@ -45,8 +45,8 @@ func CreateNewArgoCDInstance(name, namespace string) *argov1beta1api.ArgoCD {
 	k8sClient, _ := utils.GetE2ETestKubeClient()
 
 	argoCD := &argov1beta1api.ArgoCD{
-		Name: name, Namespace: namespace,
-		Spec: argov1beta1api.ArgoCDSpec{},
+		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
+		Spec:       argov1beta1api.ArgoCDSpec{},
 	}
 	Expect(k8sClient.Create(context.Background(), argoCD)).To(Succeed())
 
@@ -58,7 +58,7 @@ func GetOpenShiftGitOpsNSArgoCD() (*argov1beta1api.ArgoCD, error) {
 	k8sClient, _ := utils.GetE2ETestKubeClient()
 
 	argoCD := argov1beta1api.ArgoCD{
-		Name: "openshift-gitops", Namespace: "openshift-gitops",
+		ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops", Namespace: "openshift-gitops"},
 	}
 
 	err := k8sClient.Get(context.Background(), client.ObjectKeyFromObject(&argoCD), &argoCD)

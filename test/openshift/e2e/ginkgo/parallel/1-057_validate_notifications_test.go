@@ -63,7 +63,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Notifications: argov1beta1api.ArgoCDNotifications{
 						Enabled: true,
@@ -75,8 +75,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("creating Service/Deployment that will receive SMTP and write to file")
 
 			service := &corev1.Service{
-				Name:      "smtp4dev",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "smtp4dev",
+					Namespace: ns.Name,
+				},
 				Spec: corev1.ServiceSpec{
 					Selector: map[string]string{
 						"app": "smtp4dev",
@@ -90,10 +92,12 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, service)).To(Succeed())
 
 			depl := &appsv1.Deployment{
-				Name:      "smtp4dev",
-				Namespace: ns.Name,
-				Labels: map[string]string{
-					"app": "smtp4dev",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "smtp4dev",
+					Namespace: ns.Name,
+					Labels: map[string]string{
+						"app": "smtp4dev",
+					},
 				},
 				Spec: appsv1.DeploymentSpec{
 					Replicas: new(int32(1)),
@@ -145,13 +149,13 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			deploymentsShouldExist := []string{"argocd-redis", "argocd-server", "argocd-repo-server", "argocd-notifications-controller", "smtp4dev"}
 			for _, depl := range deploymentsShouldExist {
-				depl := &appsv1.Deployment{Name: depl, Namespace: ns.Name}
+				depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: depl, Namespace: ns.Name}}
 				Eventually(depl).Should(k8sFixture.ExistByName())
 				Eventually(depl).Should(deplFixture.HaveReplicas(1))
 				Eventually(depl, "3m", "5s").Should(deplFixture.HaveReadyReplicas(1), depl.Name+" was not ready")
 			}
 
-			statefulSet := &appsv1.StatefulSet{Name: "argocd-application-controller", Namespace: ns.Name}
+			statefulSet := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "argocd-application-controller", Namespace: ns.Name}}
 			Eventually(statefulSet).Should(k8sFixture.ExistByName())
 			Eventually(statefulSet).Should(ssFixture.HaveReplicas(1))
 			Eventually(statefulSet, "3m", "5s").Should(ssFixture.HaveReadyReplicas(1))
@@ -159,8 +163,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("modifying NotificationsConfiguration to send email to smtp4dev pod")
 
 			notificationsConfiguration := &argov1alpha1api.NotificationsConfiguration{
-				Name:      "default-notifications-configuration",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "default-notifications-configuration",
+					Namespace: ns.Name,
+				},
 			}
 			k8sFixture.Update(notificationsConfiguration, func(o client.Object) {
 				ncObj, ok := o.(*argov1alpha1api.NotificationsConfiguration)
@@ -171,7 +177,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			})
 
 			By("waiting for operator to reconcile our change to NotificationsConfiguration CR by checking argocd-notifications-cm has expected value")
-			notificationConfigMap := &corev1.ConfigMap{Name: "argocd-notifications-cm", Namespace: ns.Name}
+			notificationConfigMap := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "argocd-notifications-cm", Namespace: ns.Name}}
 			Eventually(notificationConfigMap).Should(k8sFixture.ExistByName())
 			Eventually(notificationConfigMap).Should(
 				configmapFixture.HaveStringDataKeyValue("service.email.gmail", "{host: smtp4dev, port: 2525, from: fake@email.com }"))
@@ -181,10 +187,12 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating Applications with notification annotation")
 			app := &appv1alpha1.Application{
-				Name:      "my-app-3",
-				Namespace: ns.Name,
-				Annotations: map[string]string{
-					"notifications.argoproj.io/subscribe.on-created.gmail": "jdfake@email.com",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "my-app-3",
+					Namespace: ns.Name,
+					Annotations: map[string]string{
+						"notifications.argoproj.io/subscribe.on-created.gmail": "jdfake@email.com",
+					},
 				},
 				Spec: appv1alpha1.ApplicationSpec{
 					Project: "default",

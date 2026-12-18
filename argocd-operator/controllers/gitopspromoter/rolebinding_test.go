@@ -20,6 +20,7 @@ import (
 
 	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -39,8 +40,10 @@ func makeExistingClusterBinding(name, roleName string, cr *argoproj.ArgoCD) rbac
 	sa := makeExistingServiceAccount(cr)
 
 	return rbacv1.ClusterRoleBinding{
-		Name:   name,
-		Labels: makeLabelsForClusterRoleBinding(cr),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:   name,
+			Labels: makeLabelsForClusterRoleBinding(cr),
+		},
 		RoleRef: rbacv1.RoleRef{
 			APIGroup: rbacv1.GroupName,
 			Name:     roleName,
@@ -60,9 +63,11 @@ func makeExisintgRoleBinding(name, roleName string, cr *argoproj.ArgoCD) rbacv1.
 	sa := makeExistingServiceAccount(cr)
 
 	return rbacv1.RoleBinding{
-		Name:      name,
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForPromoterResources(testCompName, cr),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      name,
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForPromoterResources(testCompName, cr),
+		},
 		RoleRef: rbacv1.RoleRef{
 			APIGroup: rbacv1.GroupName,
 			Name:     roleName,

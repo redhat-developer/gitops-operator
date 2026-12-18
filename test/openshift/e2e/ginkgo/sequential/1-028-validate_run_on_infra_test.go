@@ -18,6 +18,7 @@ import (
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -39,7 +40,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("enabling run on infra on GitOpsService CR")
 			gitopsService := &gitopsoperatorv1alpha1.GitopsService{
-				Name: "cluster",
+				ObjectMeta: metav1.ObjectMeta{Name: "cluster"},
 			}
 			Expect(gitopsService).To(k8sFixture.ExistByName())
 			gitopsserviceFixture.Update(gitopsService, func(gs *gitopsoperatorv1alpha1.GitopsService) {
@@ -56,31 +57,31 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			}()
 
 			By("verifying the openshift-gitops namespace has the infra node-selector annotation")
-			openshiftGitopsNS := &corev1.Namespace{Name: "openshift-gitops"}
+			openshiftGitopsNS := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops"}}
 			Eventually(openshiftGitopsNS).Should(namespaceFixture.HaveAnnotation(common.InfraNodeSelectorAnnotation, common.InfraNodeSelectorAnnotationValue))
 
 			By("verifying the openshift-gitops resources have tolerations applied")
-			clusterDepl := &appsv1.Deployment{Name: "cluster", Namespace: "openshift-gitops"}
+			clusterDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "cluster", Namespace: "openshift-gitops"}}
 			Eventually(clusterDepl).Should(deploymentFixture.HaveTolerations([]corev1.Toleration{
 				{Key: "infra", Effect: "NoSchedule", Value: "reserved"}}))
 
-			serverDepl := &appsv1.Deployment{Name: "openshift-gitops-server", Namespace: "openshift-gitops"}
+			serverDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-server", Namespace: "openshift-gitops"}}
 			Eventually(serverDepl).Should(deploymentFixture.HaveTolerations([]corev1.Toleration{
 				{Key: "infra", Effect: "NoSchedule", Value: "reserved"}}))
 
-			repoServerDepl := &appsv1.Deployment{Name: "openshift-gitops-repo-server", Namespace: "openshift-gitops"}
+			repoServerDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-repo-server", Namespace: "openshift-gitops"}}
 			Eventually(repoServerDepl).Should(deploymentFixture.HaveTolerations([]corev1.Toleration{
 				{Key: "infra", Effect: "NoSchedule", Value: "reserved"}}))
 
-			dexServerDepl := &appsv1.Deployment{Name: "openshift-gitops-dex-server", Namespace: "openshift-gitops"}
+			dexServerDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-dex-server", Namespace: "openshift-gitops"}}
 			Eventually(dexServerDepl).Should(deploymentFixture.HaveTolerations([]corev1.Toleration{
 				{Key: "infra", Effect: "NoSchedule", Value: "reserved"}}))
 
-			redisServerDepl := &appsv1.Deployment{Name: "openshift-gitops-redis", Namespace: "openshift-gitops"}
+			redisServerDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-redis", Namespace: "openshift-gitops"}}
 			Eventually(redisServerDepl).Should(deploymentFixture.HaveTolerations([]corev1.Toleration{
 				{Key: "infra", Effect: "NoSchedule", Value: "reserved"}}))
 
-			appControllerSS := &appsv1.StatefulSet{Name: "openshift-gitops-application-controller", Namespace: "openshift-gitops"}
+			appControllerSS := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-application-controller", Namespace: "openshift-gitops"}}
 			Eventually(appControllerSS).Should(statefulsetFixture.HaveTolerations([]corev1.Toleration{
 				{Key: "infra", Effect: "NoSchedule", Value: "reserved"}}))
 
@@ -88,8 +89,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			randomNamespace := fixture.CreateRandomE2ETestNamespace()
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: randomNamespace.Name,
-				Spec: argov1beta1api.ArgoCDSpec{},
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: randomNamespace.Name},
+				Spec:       argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
@@ -98,26 +99,26 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			// verifyNotPresentInNamespace verifies that the various Argo CD resources in the namespace do not have 'run on infra' set
 			verifyNotPresentInNamespace := func(ns string) {
 
-				nsObj := &corev1.Namespace{Name: ns}
+				nsObj := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: ns}}
 				Eventually(nsObj).Should(namespaceFixture.NotHaveAnnotation(common.InfraNodeSelectorAnnotation))
 
-				serverDepl = &appsv1.Deployment{Name: "argocd-server", Namespace: ns}
+				serverDepl = &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-server", Namespace: ns}}
 				Eventually(serverDepl).ShouldNot(deploymentFixture.HaveTolerations([]corev1.Toleration{
 					{Key: "infra", Effect: "NoSchedule", Value: "reserved"}}))
 
-				repoServer := &appsv1.Deployment{Name: "argocd-repo-server", Namespace: ns}
+				repoServer := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-repo-server", Namespace: ns}}
 				Eventually(repoServer).ShouldNot(deploymentFixture.HaveTolerations([]corev1.Toleration{
 					{Key: "infra", Effect: "NoSchedule", Value: "reserved"}}))
 
-				dexServer := &appsv1.Deployment{Name: "argocd-dex-server", Namespace: ns}
+				dexServer := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-dex-server", Namespace: ns}}
 				Eventually(dexServer).ShouldNot(deploymentFixture.HaveTolerations([]corev1.Toleration{
 					{Key: "infra", Effect: "NoSchedule", Value: "reserved"}}))
 
-				redisDepl := &appsv1.Deployment{Name: "argocd-redis", Namespace: ns}
+				redisDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-redis", Namespace: ns}}
 				Eventually(redisDepl).ShouldNot(deploymentFixture.HaveTolerations([]corev1.Toleration{
 					{Key: "infra", Effect: "NoSchedule", Value: "reserved"}}))
 
-				appControllerSS = &appsv1.StatefulSet{Name: "argocd-application-controller", Namespace: ns}
+				appControllerSS = &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "argocd-application-controller", Namespace: ns}}
 				Eventually(appControllerSS).ShouldNot(statefulsetFixture.HaveTolerations([]corev1.Toleration{
 					{Key: "infra", Effect: "NoSchedule", Value: "reserved"}}))
 
@@ -130,7 +131,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("disabling run on infra on GitOpsService CR")
 
 			gitopsService = &gitopsoperatorv1alpha1.GitopsService{
-				Name: "cluster",
+				ObjectMeta: metav1.ObjectMeta{Name: "cluster"},
 			}
 			Expect(gitopsService).To(k8sFixture.ExistByName())
 
@@ -144,38 +145,38 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying that the resources in openshift-gitops no longer have run on infra tolerations set")
 
-			clusterDepl = &appsv1.Deployment{Name: "cluster", Namespace: "openshift-gitops"}
+			clusterDepl = &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "cluster", Namespace: "openshift-gitops"}}
 			Eventually(clusterDepl).ShouldNot(deploymentFixture.HaveTolerations([]corev1.Toleration{
 				{Key: "infra", Effect: "NoSchedule", Value: "reserved"}}),
 			)
 
-			serverDepl = &appsv1.Deployment{Name: "openshift-gitops-server", Namespace: "openshift-gitops"}
+			serverDepl = &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-server", Namespace: "openshift-gitops"}}
 			Eventually(serverDepl).ShouldNot(deploymentFixture.HaveTolerations([]corev1.Toleration{
 				{Key: "infra", Effect: "NoSchedule", Value: "reserved"}}),
 			)
 
-			repoServerDepl = &appsv1.Deployment{Name: "openshift-gitops-repo-server", Namespace: "openshift-gitops"}
+			repoServerDepl = &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-repo-server", Namespace: "openshift-gitops"}}
 			Eventually(repoServerDepl).ShouldNot(deploymentFixture.HaveTolerations([]corev1.Toleration{
 				{Key: "infra", Effect: "NoSchedule", Value: "reserved"}}),
 			)
 
-			dexServerDepl = &appsv1.Deployment{Name: "openshift-gitops-dex-server", Namespace: "openshift-gitops"}
+			dexServerDepl = &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-dex-server", Namespace: "openshift-gitops"}}
 			Eventually(dexServerDepl).ShouldNot(deploymentFixture.HaveTolerations([]corev1.Toleration{
 				{Key: "infra", Effect: "NoSchedule", Value: "reserved"}}),
 			)
 
-			redisServerDepl = &appsv1.Deployment{Name: "openshift-gitops-redis", Namespace: "openshift-gitops"}
+			redisServerDepl = &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-redis", Namespace: "openshift-gitops"}}
 			Eventually(redisServerDepl).ShouldNot(deploymentFixture.HaveTolerations([]corev1.Toleration{
 				{Key: "infra", Effect: "NoSchedule", Value: "reserved"}}),
 			)
 
-			appControllerSS = &appsv1.StatefulSet{Name: "openshift-gitops-application-controller", Namespace: "openshift-gitops"}
+			appControllerSS = &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-application-controller", Namespace: "openshift-gitops"}}
 			Eventually(appControllerSS).ShouldNot(statefulsetFixture.HaveTolerations([]corev1.Toleration{
 				{Key: "infra", Effect: "NoSchedule", Value: "reserved"}}),
 			)
 
 			// This is required, otherwise StatefulSet will be stuck for every subsequent test. This was ported from kuttl (but we delete the SS rather than updating its replicas)
-			appControllerSS = &appsv1.StatefulSet{Name: "openshift-gitops-application-controller", Namespace: "openshift-gitops"}
+			appControllerSS = &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-application-controller", Namespace: "openshift-gitops"}}
 
 			Expect(k8sClient.Delete(ctx, appControllerSS)).To(Succeed())
 			Eventually(appControllerSS).Should(k8sFixture.ExistByName())

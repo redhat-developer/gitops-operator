@@ -21,6 +21,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes/scheme"
@@ -42,8 +43,10 @@ type argoCDOpt func(*argoproj.ArgoCD)
 
 func makeTestArgoCD(opts ...argoCDOpt) *argoproj.ArgoCD {
 	a := &argoproj.ArgoCD{
-		Name:      testArgoCDName,
-		Namespace: testNamespace,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      testArgoCDName,
+			Namespace: testNamespace,
+		},
 	}
 	for _, o := range opts {
 		o(a)
@@ -144,9 +147,11 @@ func TestReconcileAgentServiceAccount_ServiceAccountExists_AgentDisabled(t *test
 
 	// Create existing ServiceAccount
 	existingSA := &corev1.ServiceAccount{
-		Name:      generateAgentResourceName(cr.Name, testAgentCompName),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testAgentCompName),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
+		},
 	}
 
 	resObjs := []client.Object{cr, existingSA}
@@ -174,9 +179,11 @@ func TestReconcileAgentServiceAccount_ServiceAccountExists_AgentEnabled(t *testi
 
 	// Create existing ServiceAccount
 	existingSA := &corev1.ServiceAccount{
-		Name:      generateAgentResourceName(cr.Name, testAgentCompName),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testAgentCompName),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
+		},
 	}
 
 	resObjs := []client.Object{cr, existingSA}
@@ -207,9 +214,11 @@ func TestReconcileAgentServiceAccount_ServiceAccountExists_AgentNotSet(t *testin
 
 	// Create existing ServiceAccount
 	existingSA := &corev1.ServiceAccount{
-		Name:      generateAgentResourceName(cr.Name, testAgentCompName),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testAgentCompName),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
+		},
 	}
 
 	resObjs := []client.Object{cr, existingSA}

@@ -10,6 +10,7 @@ import (
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	rbacv1 "k8s.io/api/rbac/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -37,13 +38,15 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating cluster-scoped Argo Rollouts instance in openshift-gitops RolloutManager")
 			rm := &rolloutmanagerv1alpha1.RolloutManager{
-				Name:      "example-rollout-manager",
-				Namespace: namespace.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "example-rollout-manager",
+					Namespace: namespace.Name,
+				},
 			}
 			Expect(k8sClient.Create(ctx, rm)).To(Succeed())
 
 			By("verifying Rollouts ClusterRole contains expected policy rules")
-			clusterRole := &rbacv1.ClusterRole{Name: "argo-rollouts"}
+			clusterRole := &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: "argo-rollouts"}}
 			Eventually(clusterRole, "1m", "5s").Should(k8sFixture.ExistByName())
 			Expect(clusterRole).To(
 				And(

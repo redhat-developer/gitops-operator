@@ -32,6 +32,7 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -85,8 +86,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			ns, nsCleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: ns.Name,
-				Spec: argov1beta1api.ArgoCDSpec{},
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Spec:       argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
@@ -97,7 +98,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			janeNs, janeNsCleanupFunc = fixture.CreateManagedNamespaceWithCleanupFunc("jane", ns.Name)
 
 			configMapJaneNs = &corev1.ConfigMap{
-				Name: "my-config-map-2", Namespace: janeNs.Name, Finalizers: []string{"some.random/finalizer"},
+				ObjectMeta: metav1.ObjectMeta{Name: "my-config-map-2", Namespace: janeNs.Name, Finalizers: []string{"some.random/finalizer"}},
 			}
 			Expect(k8sClient.Create(ctx, configMapJaneNs)).To(Succeed())
 
@@ -151,7 +152,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("creating a test Argo CD Application targeting john NS")
 
 			app := &argocdv1alpha1.Application{
-				Name: "my-app", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "my-app", Namespace: ns.Name},
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Source: &argocdv1alpha1.ApplicationSource{
 						Path:           "test/examples/kustomize-guestbook",

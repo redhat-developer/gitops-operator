@@ -329,7 +329,7 @@ func (r *ReconcileArgoCD) imageUpdaterWatchNSMapper(ctx context.Context, o clien
 		}
 		if glob.MatchStringInList(patterns, namespaceName, glob.REGEXP) {
 			result = append(result, reconcile.Request{
-				Name: argocd.Name, Namespace: argocd.Namespace,
+				NamespacedName: client.ObjectKey{Name: argocd.Name, Namespace: argocd.Namespace},
 			})
 		}
 	}
@@ -351,8 +351,10 @@ func (r *ReconcileArgoCD) nmMapper(ctx context.Context, o client.Object) []recon
 	// Reconcile each ArgoCD instance
 	for _, argocd := range argocdList.Items {
 		result = append(result, reconcile.Request{
-			Name:      argocd.Name,
-			Namespace: argocd.Namespace,
+			NamespacedName: client.ObjectKey{
+				Name:      argocd.Name,
+				Namespace: argocd.Namespace,
+			},
 		})
 	}
 
@@ -373,8 +375,10 @@ func (r *ReconcileArgoCD) imagePullSecretMapper(ctx context.Context, o client.Ob
 
 	for _, argocd := range argocdList.Items {
 		result = append(result, reconcile.Request{
-			Name:      argocd.Name,
-			Namespace: argocd.Namespace,
+			NamespacedName: client.ObjectKey{
+				Name:      argocd.Name,
+				Namespace: argocd.Namespace,
+			},
 		})
 	}
 

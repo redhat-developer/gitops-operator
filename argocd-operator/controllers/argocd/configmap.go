@@ -25,6 +25,7 @@ import (
 	"gopkg.in/yaml.v2"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
@@ -291,9 +292,11 @@ func getInitialTLSCerts(cr *argoproj.ArgoCD) map[string]string {
 // newConfigMap returns a new ConfigMap instance for the given ArgoCD.
 func newConfigMap(cr *argoproj.ArgoCD) *corev1.ConfigMap {
 	cm := &corev1.ConfigMap{
-		Name:      cr.Name,
-		Namespace: cr.Namespace,
-		Labels:    argoutil.LabelsForCluster(cr),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      cr.Name,
+			Namespace: cr.Namespace,
+			Labels:    argoutil.LabelsForCluster(cr),
+		},
 	}
 	argoutil.AddTrackedByOperatorLabel(&cm.ObjectMeta)
 	return cm
@@ -637,8 +640,10 @@ func (r *ReconcileArgoCD) reconcileArgoConfigMap(cr *argoproj.ArgoCD) error {
 			if webTerminalFlagChanged {
 				log.Info("Web terminal enabled setting changed, triggering ArgoCD server rollout")
 				apiDepl := &appsv1.Deployment{
-					Name:      nameWithSuffix("server", cr),
-					Namespace: cr.Namespace,
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      nameWithSuffix("server", cr),
+						Namespace: cr.Namespace,
+					},
 				}
 				if err := r.triggerRollout(apiDepl, "webTerminalEnabled.changed"); err != nil {
 					return err
@@ -848,11 +853,11 @@ func (r *ReconcileArgoCD) reconcileRedisHAConfigMap(cr *argoproj.ArgoCD, useTLSF
 	ctx := context.TODO()
 	desired := newConfigMapWithName(common.ArgoCDRedisHAConfigMapName, cr)
 	desired.Data = map[string]string{
-		"haproxy.cfg":     argoutil.GetRedisHAProxyConfig(cr, useTLSForRedis, r.CentralTLSConfigProfile, argoutil.IsHostFipsEnabled(r.FipsConfigChecker, "Redis HAProxy")),
+		"haproxy.cfg":     argoutil.GetRedisHAProxyConfig(cr, useTLSForRedis, r.CentralTLSConfigProfile),
 		"haproxy_init.sh": argoutil.GetRedisHAProxyScript(cr),
 		"init.sh":         argoutil.GetRedisInitScript(cr, useTLSForRedis),
-		"redis.conf":      argoutil.GetRedisConf(useTLSForRedis, r.CentralTLSConfigProfile, argoutil.IsHostFipsEnabled(r.FipsConfigChecker, "Redis")),
-		"sentinel.conf":   argoutil.GetRedisSentinelConf(useTLSForRedis, r.CentralTLSConfigProfile, argoutil.IsHostFipsEnabled(r.FipsConfigChecker, "Redis Sentinel")),
+		"redis.conf":      argoutil.GetRedisConf(useTLSForRedis),
+		"sentinel.conf":   argoutil.GetRedisSentinelConf(useTLSForRedis),
 	}
 	existing := &corev1.ConfigMap{}
 	exists, err := argoutil.IsObjectFound(r.Client, cr.Namespace, desired.Name, existing)

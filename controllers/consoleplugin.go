@@ -114,16 +114,22 @@ func getPluginPodSpec(crImagePullPolicy corev1.PullPolicy, isPF5 bool) corev1.Po
 		Volumes: []corev1.Volume{
 			{
 				Name: pluginServingCertName,
-				Secret: &corev1.SecretVolumeSource{
-					SecretName:  pluginServingCertName,
-					DefaultMode: new(int32(420)),
+				VolumeSource: corev1.VolumeSource{
+					Secret: &corev1.SecretVolumeSource{
+						SecretName:  pluginServingCertName,
+						DefaultMode: new(int32(420)),
+					},
 				},
 			},
 			{
 				Name: httpdConfigMapName,
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					Name:        httpdConfigMapName,
-					DefaultMode: new(int32(420)),
+				VolumeSource: corev1.VolumeSource{
+					ConfigMap: &corev1.ConfigMapVolumeSource{
+						LocalObjectReference: corev1.LocalObjectReference{
+							Name: httpdConfigMapName,
+						},
+						DefaultMode: new(int32(420)),
+					},
 				},
 			},
 		},
@@ -142,21 +148,25 @@ func getPluginPodSpec(crImagePullPolicy corev1.PullPolicy, isPF5 bool) corev1.Po
 func pluginDeployment(namespace string, crImagePullPolicy corev1.PullPolicy, isPF5 bool) *appsv1.Deployment {
 	podSpec := getPluginPodSpec(crImagePullPolicy, isPF5)
 	template := corev1.PodTemplateSpec{
-		Labels: map[string]string{
-			kubeAppLabelApp: gitopsPluginName,
+		ObjectMeta: metav1.ObjectMeta{
+			Labels: map[string]string{
+				kubeAppLabelApp: gitopsPluginName,
+			},
 		},
 		Spec: podSpec,
 	}
 	var replicas int32 = 1
 	return &appsv1.Deployment{
-		Name:      gitopsPluginName,
-		Namespace: namespace,
-		Labels: map[string]string{
-			kubeAppLabelApp:              gitopsPluginName,
-			kubeAppLabelComponent:        gitopsPluginName,
-			kubeAppLabelInstance:         gitopsPluginName,
-			kubeAppLabelPartOf:           gitopsPluginName,
-			kubeAppLabelRuntimeNamespace: namespace,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      gitopsPluginName,
+			Namespace: namespace,
+			Labels: map[string]string{
+				kubeAppLabelApp:              gitopsPluginName,
+				kubeAppLabelComponent:        gitopsPluginName,
+				kubeAppLabelInstance:         gitopsPluginName,
+				kubeAppLabelPartOf:           gitopsPluginName,
+				kubeAppLabelRuntimeNamespace: namespace,
+			},
 		},
 		Spec: appsv1.DeploymentSpec{
 			Replicas: &replicas,
@@ -172,7 +182,9 @@ func pluginDeployment(namespace string, crImagePullPolicy corev1.PullPolicy, isP
 
 func consolePlugin(namespace string) *consolev1.ConsolePlugin {
 	return &consolev1.ConsolePlugin{
-		Name: gitopsPluginName,
+		ObjectMeta: metav1.ObjectMeta{
+			Name: gitopsPluginName,
+		},
 		Spec: consolev1.ConsolePluginSpec{
 			DisplayName: displayName,
 			Backend: consolev1.ConsolePluginBackend{
@@ -205,16 +217,18 @@ func pluginService(namespace string) *corev1.Service {
 	}
 
 	svc := &corev1.Service{
-		Name:      gitopsPluginName,
-		Namespace: namespace,
-		Labels: map[string]string{
-			kubeAppLabelApp:       gitopsPluginName,
-			kubeAppLabelComponent: gitopsPluginName,
-			kubeAppLabelInstance:  gitopsPluginName,
-			kubeAppLabelPartOf:    gitopsPluginName,
-		},
-		Annotations: map[string]string{
-			"service.beta.openshift.io/serving-cert-secret-name": pluginServingCertName,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      gitopsPluginName,
+			Namespace: namespace,
+			Labels: map[string]string{
+				kubeAppLabelApp:       gitopsPluginName,
+				kubeAppLabelComponent: gitopsPluginName,
+				kubeAppLabelInstance:  gitopsPluginName,
+				kubeAppLabelPartOf:    gitopsPluginName,
+			},
+			Annotations: map[string]string{
+				"service.beta.openshift.io/serving-cert-secret-name": pluginServingCertName,
+			},
 		},
 		Spec: spec,
 	}
@@ -234,6 +248,21 @@ func securityContextForPlugin() *corev1.SecurityContext {
 			Type: corev1.SeccompProfileTypeRuntimeDefault,
 		},
 	}
+}
+
+// isFipsEnabled reports whether the operator host is running in FIPS mode.
+// Logs an error and returns false when the checker is unset or cannot be read.
+func (r *ReconcileGitopsService) isFipsEnabled() bool {
+	if r.FipsConfigChecker == nil {
+		logs.Error(fmt.Errorf("FIPS config checker is not configured"), "FIPS config checker cannot be nil")
+		return false
+	}
+	enabled, err := r.FipsConfigChecker.IsFipsEnabled()
+	if err != nil {
+		logs.Error(err, "unable to determine FIPS mode; skipping FIPS TLS group filtering for gitops-plugin httpd")
+		return false
+	}
+	return enabled
 }
 
 // buildHttpdConfig generates httpd.conf with dynamic TLS settings
@@ -261,7 +290,7 @@ ServerRoot "/etc/httpd"
 	if minVersionTLS != "VersionTLS13" && strings.Join(r.CentralTLSProfile.Ciphers, ":") != "" {
 		httpdConfigBase += fmt.Sprintf("\n\tSSLCipherSuite %s", strings.Join(r.CentralTLSProfile.Ciphers, ":"))
 	}
-	if groups := argocdutil.MapOpenShiftTLSGroupsToOpenSSL(r.CentralTLSProfile.CurvePreferences, "gitops-plugin httpd", argocdutil.IsHostFipsEnabled(r.FipsConfigChecker, "gitops-plugin httpd")); groups != "" {
+	if groups := argocdutil.MapOpenShiftTLSGroupsToOpenSSL(r.CentralTLSProfile.CurvePreferences, "gitops-plugin httpd", r.isFipsEnabled()); groups != "" {
 		httpdConfigBase += fmt.Sprintf("\n\tSSLOpenSSLConfCmd Groups %s", groups)
 	}
 	// Close VirtualHost
@@ -274,11 +303,13 @@ func (r *ReconcileGitopsService) pluginConfigMap(namespace string) *corev1.Confi
 	httpdConfig := r.buildHttpdConfig()
 
 	cm := &corev1.ConfigMap{
-		Name:      httpdConfigMapName,
-		Namespace: namespace,
-		Labels: map[string]string{
-			kubeAppLabelApp:    gitopsPluginName,
-			kubeAppLabelPartOf: gitopsPluginName,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      httpdConfigMapName,
+			Namespace: namespace,
+			Labels: map[string]string{
+				kubeAppLabelApp:    gitopsPluginName,
+				kubeAppLabelPartOf: gitopsPluginName,
+			},
 		},
 		Data: map[string]string{
 			"httpd.conf": httpdConfig,
@@ -621,7 +652,7 @@ func (r *ReconcileGitopsService) ensurePluginNamespace(ctx context.Context) erro
 
 	logs.WithValues().Info("Creating plugin namespace", "Name", r.PluginNamespace)
 	pluginNS := &corev1.Namespace{
-		Name: r.PluginNamespace,
+		ObjectMeta: metav1.ObjectMeta{Name: r.PluginNamespace},
 	}
 	if err := r.Client.Create(ctx, pluginNS); err != nil && !errors.IsAlreadyExists(err) {
 		return fmt.Errorf("failed to create plugin namespace %s: %w", r.PluginNamespace, err)

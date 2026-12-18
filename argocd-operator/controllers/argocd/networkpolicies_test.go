@@ -489,8 +489,10 @@ func TestArgoCDRepoServerNetworkPolicyUpdatesExisting(t *testing.T) {
 
 	// Create an existing NP with wrong spec
 	existing := &networkingv1.NetworkPolicy{
-		Name:      nameWithSuffix(ArgoCDRepoServerNetworkPolicy, a),
-		Namespace: a.Namespace,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      nameWithSuffix(ArgoCDRepoServerNetworkPolicy, a),
+			Namespace: a.Namespace,
+		},
 		Spec: networkingv1.NetworkPolicySpec{
 			PodSelector: metav1.LabelSelector{
 				MatchLabels: map[string]string{

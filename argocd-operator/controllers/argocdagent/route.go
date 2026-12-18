@@ -21,6 +21,7 @@ import (
 
 	routev1 "github.com/openshift/api/route/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
@@ -118,9 +119,11 @@ func ReconcilePrincipalRoute(client client.Client, compName string, cr *argoproj
 // buildRoute creates a base Route object for the ArgoCD agent principal.
 func buildRoute(compName string, cr *argoproj.ArgoCD) *routev1.Route {
 	return &routev1.Route{
-		Name:      generateAgentResourceName(cr.Name, compName),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, compName),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, compName),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, compName),
+		},
 	}
 }
 

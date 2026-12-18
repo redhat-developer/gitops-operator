@@ -83,11 +83,13 @@ func ReconcilePromoterControllerConfiguration(client client.Client, compName str
 // buildControllerConfiguration builds the full default ControllerConfiguration
 func buildControllerConfiguration(compName string, cr *argoproj.ArgoCD) *promoter.ControllerConfiguration {
 	return &promoter.ControllerConfiguration{
-		// At the current moment, the controller fetches a configuration with the hard coded name of promoter-controller-configuration
-		// https://github.com/argoproj-labs/gitops-promoter/blob/1f41d319c802c593ac91247ffe30b822680cfdd5/internal/settings/manager.go#L17
-		Name:      "promoter-controller-configuration",
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForPromoterResources(compName, cr),
+		ObjectMeta: metav1.ObjectMeta{
+			// At the current moment, the controller fetches a configuration with the hard coded name of promoter-controller-configuration
+			// https://github.com/argoproj-labs/gitops-promoter/blob/1f41d319c802c593ac91247ffe30b822680cfdd5/internal/settings/manager.go#L17
+			Name:      "promoter-controller-configuration",
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForPromoterResources(compName, cr),
+		},
 		Spec: promoter.ControllerConfigurationSpec{
 			PromotionStrategy: promoter.PromotionStrategyConfiguration{
 				WorkQueue: buildDefaultWorkQueueSettings(10),

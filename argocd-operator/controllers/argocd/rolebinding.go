@@ -10,6 +10,7 @@ import (
 	v1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
 	"k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
@@ -22,9 +23,11 @@ import (
 // newClusterRoleBinding returns a new ClusterRoleBinding instance.
 func newClusterRoleBinding(cr *argoproj.ArgoCD) *v1.ClusterRoleBinding {
 	return &v1.ClusterRoleBinding{
-		Name:        cr.Name,
-		Labels:      argoutil.LabelsForCluster(cr),
-		Annotations: argoutil.AnnotationsForCluster(cr),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:        cr.Name,
+			Labels:      argoutil.LabelsForCluster(cr),
+			Annotations: argoutil.AnnotationsForCluster(cr),
+		},
 	}
 }
 
@@ -43,20 +46,24 @@ func newClusterRoleBindingWithname(name string, cr *argoproj.ArgoCD) *v1.Cluster
 // newRoleBinding returns a new RoleBinding instance.
 func newRoleBinding(cr *argoproj.ArgoCD) *v1.RoleBinding {
 	return &v1.RoleBinding{
-		Name:        cr.Name,
-		Labels:      argoutil.LabelsForCluster(cr),
-		Annotations: argoutil.AnnotationsForCluster(cr),
-		Namespace:   cr.Namespace,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:        cr.Name,
+			Labels:      argoutil.LabelsForCluster(cr),
+			Annotations: argoutil.AnnotationsForCluster(cr),
+			Namespace:   cr.Namespace,
+		},
 	}
 }
 
 // newRoleBindingForSupportNamespaces returns a new RoleBinding instance.
 func newRoleBindingForSupportNamespaces(cr *argoproj.ArgoCD, namespace string) *v1.RoleBinding {
 	return &v1.RoleBinding{
-		Name:        getRoleBindingNameForSourceNamespaces(cr.Name, namespace),
-		Labels:      argoutil.LabelsForCluster(cr),
-		Annotations: argoutil.AnnotationsForCluster(cr),
-		Namespace:   namespace,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:        getRoleBindingNameForSourceNamespaces(cr.Name, namespace),
+			Labels:      argoutil.LabelsForCluster(cr),
+			Annotations: argoutil.AnnotationsForCluster(cr),
+			Namespace:   namespace,
+		},
 	}
 }
 

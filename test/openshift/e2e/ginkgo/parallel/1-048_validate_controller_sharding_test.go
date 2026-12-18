@@ -32,6 +32,7 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -59,8 +60,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: ns.Name,
-				Spec: argov1beta1api.ArgoCDSpec{},
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Spec:       argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
@@ -77,7 +78,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("checking all 3 replica pods exist")
 			for podCount := 0; podCount <= 2; podCount++ {
-				pod := &corev1.Pod{Name: fmt.Sprintf("argocd-application-controller-%d", podCount), Namespace: ns.Name}
+				pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: fmt.Sprintf("argocd-application-controller-%d", podCount), Namespace: ns.Name}}
 				Eventually(pod).Should(k8sFixture.ExistByName())
 			}
 
@@ -85,7 +86,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying REPLICAS env var is set in app controller StatefulSet")
 
-			statefulSet := &appsv1.StatefulSet{Name: "argocd-application-controller", Namespace: ns.Name}
+			statefulSet := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "argocd-application-controller", Namespace: ns.Name}}
 			Eventually(statefulSet).Should(k8sFixture.ExistByName())
 			env := argoutil.EnvGet(statefulSet.Spec.Template.Spec.Containers[0].Env, "ARGOCD_CONTROLLER_REPLICAS")
 			Expect(env).NotTo(BeNil(), "StatefulSet should have ARGOCD_CONTROLLER_REPLICAS")
@@ -134,7 +135,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("checking 2nd and 3rd replica pods no longer exist")
 			for podCount := 1; podCount <= 2; podCount++ {
-				pod := &corev1.Pod{Name: fmt.Sprintf("argocd-application-controller-%d", podCount), Namespace: ns.Name}
+				pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: fmt.Sprintf("argocd-application-controller-%d", podCount), Namespace: ns.Name}}
 				Eventually(pod).ShouldNot(k8sFixture.ExistByName())
 			}
 

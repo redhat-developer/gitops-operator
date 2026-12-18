@@ -14,6 +14,7 @@ import (
 	networkingv1 "k8s.io/api/networking/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -120,12 +121,16 @@ func (r *ReconcileArgoCD) reconcileImageUpdaterControllerEnabled(cr *argoproj.Ar
 
 	imageUpdaterConfigMaps := []*corev1.ConfigMap{
 		{
-			Name:      ArgocdImageUpdaterConfigCM,
-			Namespace: cr.Namespace,
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      ArgocdImageUpdaterConfigCM,
+				Namespace: cr.Namespace,
+			},
 		},
 		{
-			Name:      ArgocdImageUpdaterSSHConfigCM,
-			Namespace: cr.Namespace,
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      ArgocdImageUpdaterSSHConfigCM,
+				Namespace: cr.Namespace,
+			},
 		},
 	}
 
@@ -429,12 +434,16 @@ func (r *ReconcileArgoCD) reconcileImageUpdaterControllerDisabled(cr *argoproj.A
 
 	imageUpdaterConfigMaps := []*corev1.ConfigMap{
 		{
-			Name:      ArgocdImageUpdaterConfigCM,
-			Namespace: cr.Namespace,
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      ArgocdImageUpdaterConfigCM,
+				Namespace: cr.Namespace,
+			},
 		},
 		{
-			Name:      ArgocdImageUpdaterSSHConfigCM,
-			Namespace: cr.Namespace,
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      ArgocdImageUpdaterSSHConfigCM,
+				Namespace: cr.Namespace,
+			},
 		},
 	}
 
@@ -840,51 +849,71 @@ func (r *ReconcileArgoCD) reconcileImageUpdaterDeployment(cr *argoproj.ArgoCD, s
 	podSpec.Volumes = []corev1.Volume{
 		{
 			Name: "tls-certs",
-			ConfigMap: &corev1.ConfigMapVolumeSource{
-				Name: common.ArgoCDTLSCertsConfigMapName,
+			VolumeSource: corev1.VolumeSource{
+				ConfigMap: &corev1.ConfigMapVolumeSource{
+					LocalObjectReference: corev1.LocalObjectReference{
+						Name: common.ArgoCDTLSCertsConfigMapName,
+					},
+				},
 			},
 		},
 		{
 			Name: "image-updater-conf",
-			ConfigMap: &corev1.ConfigMapVolumeSource{
-				Optional: new(true),
-				Name:     ArgocdImageUpdaterConfigCM,
-				Items: []corev1.KeyToPath{
-					{
-						Key:  "registries.conf",
-						Path: "registries.conf",
+			VolumeSource: corev1.VolumeSource{
+				ConfigMap: &corev1.ConfigMapVolumeSource{
+					Optional: new(true),
+					LocalObjectReference: corev1.LocalObjectReference{
+						Name: ArgocdImageUpdaterConfigCM,
 					},
-					{
-						Key:  "git.commit-message-template",
-						Path: "commit.template",
+					Items: []corev1.KeyToPath{
+						{
+							Key:  "registries.conf",
+							Path: "registries.conf",
+						},
+						{
+							Key:  "git.commit-message-template",
+							Path: "commit.template",
+						},
 					},
 				},
 			},
 		},
 		{
 			Name: "ssh-known-hosts",
-			ConfigMap: &corev1.ConfigMapVolumeSource{
-				Optional: new(true),
-				Name:     "argocd-ssh-known-hosts-cm",
+			VolumeSource: corev1.VolumeSource{
+				ConfigMap: &corev1.ConfigMapVolumeSource{
+					Optional: new(true),
+					LocalObjectReference: corev1.LocalObjectReference{
+						Name: "argocd-ssh-known-hosts-cm",
+					},
+				},
 			},
 		},
 		{
 			Name: "ssh-config",
-			ConfigMap: &corev1.ConfigMapVolumeSource{
-				Optional: new(true),
-				Name:     ArgocdImageUpdaterSSHConfigCM,
+			VolumeSource: corev1.VolumeSource{
+				ConfigMap: &corev1.ConfigMapVolumeSource{
+					Optional: new(true),
+					LocalObjectReference: corev1.LocalObjectReference{
+						Name: ArgocdImageUpdaterSSHConfigCM,
+					},
+				},
 			},
 		},
 		{
 			Name: "ssh-signing-key",
-			Secret: &corev1.SecretVolumeSource{
-				SecretName: "ssh-git-creds", // #nosec G101 -- this is a Secret resource name, not a credential
-				Optional:   new(true),
+			VolumeSource: corev1.VolumeSource{
+				Secret: &corev1.SecretVolumeSource{
+					SecretName: "ssh-git-creds", // #nosec G101 -- this is a Secret resource name, not a credential
+					Optional:   new(true),
+				},
 			},
 		},
 		{
-			Name:     "tmp",
-			EmptyDir: &corev1.EmptyDirVolumeSource{},
+			Name: "tmp",
+			VolumeSource: corev1.VolumeSource{
+				EmptyDir: &corev1.EmptyDirVolumeSource{},
+			},
 		},
 	}
 
@@ -949,20 +978,24 @@ func (r *ReconcileArgoCD) reconcileImageUpdaterDeployment(cr *argoproj.ArgoCD, s
 		Env:             imageUpdaterEnv,
 		Resources:       getImageUpdaterResources(cr),
 		LivenessProbe: &corev1.Probe{
-			HTTPGet: &corev1.HTTPGetAction{
-				Path: "/healthz",
-				Port: intstr.IntOrString{
-					IntVal: int32(8081),
+			ProbeHandler: corev1.ProbeHandler{
+				HTTPGet: &corev1.HTTPGetAction{
+					Path: "/healthz",
+					Port: intstr.IntOrString{
+						IntVal: int32(8081),
+					},
 				},
 			},
 			InitialDelaySeconds: 15,
 			PeriodSeconds:       20,
 		},
 		ReadinessProbe: &corev1.Probe{
-			HTTPGet: &corev1.HTTPGetAction{
-				Path: "/readyz",
-				Port: intstr.IntOrString{
-					IntVal: int32(8081),
+			ProbeHandler: corev1.ProbeHandler{
+				HTTPGet: &corev1.HTTPGetAction{
+					Path: "/readyz",
+					Port: intstr.IntOrString{
+						IntVal: int32(8081),
+					},
 				},
 			},
 			InitialDelaySeconds: 5,
@@ -1036,7 +1069,7 @@ func normalizeWatchNamespaces(raw string, crNamespace string) (string, error) {
 // which could silently grant cluster-wide RBAC access.
 func splitAndFilterPatterns(raw string) []string {
 	var patterns []string
-	for p := range strings.SplitSeq(raw, ",") {
+	for _, p := range strings.Split(raw, ",") {
 		if t := strings.TrimSpace(p); t != "" {
 			patterns = append(patterns, t)
 		}

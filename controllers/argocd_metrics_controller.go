@@ -200,7 +200,7 @@ func (r *ArgoCDMetricsReconciler) Reconcile(ctx context.Context, request reconci
 			}
 
 			// Delete role to grant read permission to the openshift metrics stack
-			err = r.Client.Delete(context.TODO(), &rbacv1.Role{Namespace: request.Namespace, Name: fmt.Sprintf(readRoleNameFormat, request.Namespace)})
+			err = r.Client.Delete(context.TODO(), &rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Namespace: request.Namespace, Name: fmt.Sprintf(readRoleNameFormat, request.Namespace)}})
 			if err != nil {
 				if !errors.IsNotFound(err) {
 					reqLogger.Error(err, "Error deleting role in ",
@@ -210,7 +210,7 @@ func (r *ArgoCDMetricsReconciler) Reconcile(ctx context.Context, request reconci
 			}
 
 			// Delete role binding to grant read permission to the openshift metrics stack
-			err = r.Client.Delete(context.TODO(), &rbacv1.RoleBinding{Namespace: request.Namespace, Name: fmt.Sprintf(readRoleBindingNameFormat, request.Namespace)})
+			err = r.Client.Delete(context.TODO(), &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Namespace: request.Namespace, Name: fmt.Sprintf(readRoleBindingNameFormat, request.Namespace)}})
 			if err != nil {
 				if !errors.IsNotFound(err) {
 					reqLogger.Error(err, "Error deleting rolebinding in ",
@@ -242,7 +242,7 @@ func (r *ArgoCDMetricsReconciler) Reconcile(ctx context.Context, request reconci
 
 			// Delete alert rules
 			for _, name := range []string{alertRuleName, syncLoopAlertRuleName} {
-				err = r.Client.Delete(context.TODO(), &monitoringv1.PrometheusRule{Namespace: request.Namespace, Name: name})
+				err = r.Client.Delete(context.TODO(), &monitoringv1.PrometheusRule{ObjectMeta: metav1.ObjectMeta{Namespace: request.Namespace, Name: name}})
 				if err != nil {
 					if !errors.IsNotFound(err) {
 						reqLogger.Error(err, "Error deleting prometheus rule",
@@ -361,7 +361,7 @@ func (r *ArgoCDMetricsReconciler) createServiceMonitorIfAbsent(namespace string,
 
 func (r *ArgoCDMetricsReconciler) deleteServiceMonitor(name string, namespace string, reqLogger logr.Logger) error {
 
-	err := r.Client.Delete(context.TODO(), &monitoringv1.ServiceMonitor{Namespace: namespace, Name: name})
+	err := r.Client.Delete(context.TODO(), &monitoringv1.ServiceMonitor{ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: name}})
 	if err != nil {
 		if !errors.IsNotFound(err) {
 			reqLogger.Error(err, "Error deleting servicemonitor",
@@ -648,8 +648,10 @@ func newPrometheusRule(namespace string) *monitoringv1.PrometheusRule {
 // newSyncLoopPrometheusRule defines alerts for sustained application sync rates.
 func newSyncLoopPrometheusRule(namespace string) *monitoringv1.PrometheusRule {
 	return &monitoringv1.PrometheusRule{
-		Name:      syncLoopAlertRuleName,
-		Namespace: namespace,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      syncLoopAlertRuleName,
+			Namespace: namespace,
+		},
 		Spec: monitoringv1.PrometheusRuleSpec{
 			Groups: []monitoringv1.RuleGroup{
 				{

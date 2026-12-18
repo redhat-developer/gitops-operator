@@ -16,6 +16,7 @@ import (
 	routeFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/route"
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/uuid"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -79,7 +80,7 @@ func (s *ArgoCDCLISession) RunArgoCDCLI(args ...string) (string, error) {
 // Route. The default instance has its server Route enabled out of the box, so this only works on OpenShift clusters.
 func (s *ArgoCDCLISession) LogInToDefaultArgoCDInstance() error {
 	return s.LogInToArgoCDInstanceViaRoute(&argov1beta1api.ArgoCD{
-		Name: "openshift-gitops", Namespace: "openshift-gitops",
+		ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops", Namespace: "openshift-gitops"},
 	})
 }
 
@@ -91,7 +92,7 @@ func (s *ArgoCDCLISession) LogInToArgoCDInstanceViaRoute(argoCD *argov1beta1api.
 		return err
 	}
 
-	route := &routev1.Route{Name: argoCD.Name + "-server", Namespace: argoCD.Namespace}
+	route := &routev1.Route{ObjectMeta: metav1.ObjectMeta{Name: argoCD.Name + "-server", Namespace: argoCD.Namespace}}
 
 	Eventually(func() error {
 		return k8sClient.Get(context.Background(), client.ObjectKeyFromObject(route), route)
@@ -100,7 +101,7 @@ func (s *ArgoCDCLISession) LogInToArgoCDInstanceViaRoute(argoCD *argov1beta1api.
 	Eventually(route, "3m", "2s").Should(routeFixture.HaveAdmittedIngress())
 
 	secretName := argoCD.Name + "-cluster"
-	secret := &corev1.Secret{Name: secretName, Namespace: argoCD.Namespace}
+	secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: secretName, Namespace: argoCD.Namespace}}
 	if err := k8sClient.Get(context.Background(), client.ObjectKeyFromObject(secret), secret); err != nil {
 		return fmt.Errorf("unable to locate %q Secret", secretName)
 	}
@@ -130,7 +131,7 @@ func (s *ArgoCDCLISession) LogInToArgoCDInstanceWithoutRoute(instanceName, names
 	}
 
 	secretName := instanceName + "-cluster"
-	secret := &corev1.Secret{Name: secretName, Namespace: namespace}
+	secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: secretName, Namespace: namespace}}
 	if err := k8sClient.Get(context.Background(), client.ObjectKeyFromObject(secret), secret); err != nil {
 		return nil, fmt.Errorf("unable to locate %q Secret", secretName)
 	}

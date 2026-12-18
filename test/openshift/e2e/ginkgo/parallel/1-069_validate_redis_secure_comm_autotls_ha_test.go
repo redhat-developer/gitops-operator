@@ -31,6 +31,7 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -62,7 +63,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			ns := fixture.CreatePerTestNs()
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					HA: argov1beta1api.ArgoCDHASpec{
 						Enabled: true,
@@ -82,7 +83,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 					if depl == "argocd-redis-ha-haproxy" {
 						replicas = 3
 					}
-					depl := &appsv1.Deployment{Name: depl, Namespace: ns.Name}
+					depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: depl, Namespace: ns.Name}}
 					Eventually(depl).Should(k8sFixture.ExistByName())
 					Eventually(depl).Should(deplFixture.HaveReadyReplicas(replicas))
 				}
@@ -95,7 +96,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 						replicas = 3
 					}
 
-					statefulSet := &appsv1.StatefulSet{Name: ss, Namespace: ns.Name}
+					statefulSet := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: ss, Namespace: ns.Name}}
 					Eventually(statefulSet).Should(k8sFixture.ExistByName())
 					Eventually(statefulSet).Should(statefulsetFixture.HaveReplicas(replicas))
 					Eventually(statefulSet).Should(statefulsetFixture.HaveReadyReplicas(replicas))
@@ -116,7 +117,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			expectComponentsAreRunning()
 
 			By("verifying Redis TLS Secret exists and has data")
-			redisTLSSecret := &corev1.Secret{Name: "argocd-operator-redis-tls", Namespace: ns.Name}
+			redisTLSSecret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "argocd-operator-redis-tls", Namespace: ns.Name}}
 			Eventually(redisTLSSecret).Should(k8sFixture.ExistByName())
 
 			Expect(string(redisTLSSecret.Type)).To(Equal("kubernetes.io/tls"))

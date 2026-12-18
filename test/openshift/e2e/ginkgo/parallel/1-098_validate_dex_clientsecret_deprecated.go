@@ -28,6 +28,7 @@ import (
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -55,8 +56,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating ArgoCD CR with dex SSO enabled using openShiftOAuth")
 			argoCD := &argov1beta1api.ArgoCD{
-				Name:      "example-argocd",
-				Namespace: namespace.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "example-argocd",
+					Namespace: namespace.Name,
+				},
 				Spec: argov1beta1api.ArgoCDSpec{
 					SSO: &argov1beta1api.ArgoCDSSOSpec{
 						Provider: argov1beta1api.SSOProviderTypeDex,
@@ -73,8 +76,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying dex server service account exists")
 			dexServiceAccount := &corev1.ServiceAccount{
-				Name:      "example-argocd-argocd-dex-server",
-				Namespace: namespace.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "example-argocd-argocd-dex-server",
+					Namespace: namespace.Name,
+				},
 			}
 			Eventually(dexServiceAccount, "2m", "5s").Should(k8sFixture.ExistByName())
 
@@ -87,8 +92,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 				// Get the Dex token secret and extract the token
 				dexTokenSecret := &corev1.Secret{
-					Name:      dexTokenSecretName,
-					Namespace: namespace.Name,
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      dexTokenSecretName,
+						Namespace: namespace.Name,
+					},
 				}
 				err := k8sClient.Get(ctx, client.ObjectKeyFromObject(dexTokenSecret), dexTokenSecret)
 				if err != nil {
@@ -107,8 +114,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 				// Get the argocd-secret and extract the oidc.dex.clientSecret
 				argoCDSecret := &corev1.Secret{
-					Name:      "argocd-secret",
-					Namespace: namespace.Name,
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      "argocd-secret",
+						Namespace: namespace.Name,
+					},
 				}
 				err = k8sClient.Get(ctx, client.ObjectKeyFromObject(argoCDSecret), argoCDSecret)
 				if err != nil {

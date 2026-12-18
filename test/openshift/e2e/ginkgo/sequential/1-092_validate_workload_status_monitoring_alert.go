@@ -18,6 +18,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -36,7 +37,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			k8sClient, _ = fixtureUtils.GetE2ETestKubeClient()
 			ctx = context.Background()
 
-			nsCluster = &corev1.Namespace{Name: "openshift-gitops"}
+			nsCluster = &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops"}}
 			var cleanupFunc func()
 			nsNamespaced, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
 			DeferCleanup(cleanupFunc)
@@ -55,20 +56,20 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			)
 
 			ruleCluster := &monitoringv1.PrometheusRule{
-				Name: prometheusRuleName, Namespace: nsCluster.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: prometheusRuleName, Namespace: nsCluster.Name},
 			}
 			ruleNamespaced := &monitoringv1.PrometheusRule{
-				Name: prometheusRuleName, Namespace: nsNamespaced.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: prometheusRuleName, Namespace: nsNamespaced.Name},
 			}
 			appSetDeplCluster := &appsv1.Deployment{
-				Name: clusterInstanceName + "-applicationset-controller", Namespace: nsCluster.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: clusterInstanceName + "-applicationset-controller", Namespace: nsCluster.Name},
 			}
 			appSetDeplNamespaced := &appsv1.Deployment{
-				Name: "argocd-applicationset-controller", Namespace: nsNamespaced.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd-applicationset-controller", Namespace: nsNamespaced.Name},
 			}
 			uwmConfigMap := &corev1.ConfigMap{
-				Name: "cluster-monitoring-config", Namespace: "openshift-monitoring",
-				Data: map[string]string{"config.yaml": "enableUserWorkload: true\n"},
+				ObjectMeta: metav1.ObjectMeta{Name: "cluster-monitoring-config", Namespace: "openshift-monitoring"},
+				Data:       map[string]string{"config.yaml": "enableUserWorkload: true\n"},
 			}
 
 			By("labeling the namespace for monitoring")
@@ -101,7 +102,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			DeferCleanup(func() {
 				By("restoring or deleting cluster monitoring config")
 				if cmExisted {
-					revertCM := &corev1.ConfigMap{Name: uwmConfigMap.Name, Namespace: uwmConfigMap.Namespace}
+					revertCM := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: uwmConfigMap.Name, Namespace: uwmConfigMap.Namespace}}
 					configmapFixture.Update(revertCM, func(cm *corev1.ConfigMap) {
 						cm.Data = originalData
 					})
@@ -112,7 +113,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("modifying both ArgoCD instances to enable monitoring and break the AppSet image")
 			argoCDCluster := &argov1beta1api.ArgoCD{
-				Name: clusterInstanceName, Namespace: nsCluster.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: clusterInstanceName, Namespace: nsCluster.Name},
 			}
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(argoCDCluster), argoCDCluster)).To(Succeed())
 
@@ -132,7 +133,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			})
 
 			argoCDNamespaced := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: nsNamespaced.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: nsNamespaced.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					ApplicationSet: &argov1beta1api.ArgoCDApplicationSet{Image: invalidImage},
 					Monitoring:     argov1beta1api.ArgoCDMonitoringSpec{Enabled: true},

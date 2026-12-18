@@ -58,18 +58,22 @@ func verifyPrometheusAPI() error {
 // newPrometheus returns a new Prometheus instance for the given ArgoCD.
 func newPrometheus(cr *argoproj.ArgoCD) *monitoringv1.Prometheus {
 	return &monitoringv1.Prometheus{
-		Name:      cr.Name,
-		Namespace: cr.Namespace,
-		Labels:    argoutil.LabelsForCluster(cr),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      cr.Name,
+			Namespace: cr.Namespace,
+			Labels:    argoutil.LabelsForCluster(cr),
+		},
 	}
 }
 
 // newServiceMonitor returns a new ServiceMonitor instance.
 func newServiceMonitor(cr *argoproj.ArgoCD) *monitoringv1.ServiceMonitor {
 	return &monitoringv1.ServiceMonitor{
-		Name:      cr.Name,
-		Namespace: cr.Namespace,
-		Labels:    argoutil.LabelsForCluster(cr),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      cr.Name,
+			Namespace: cr.Namespace,
+			Labels:    argoutil.LabelsForCluster(cr),
+		},
 	}
 }
 
@@ -396,9 +400,11 @@ func (r *ReconcileArgoCD) reconcilePrometheusRule(cr *argoproj.ArgoCD) error {
 func newPrometheusRule(namespace, alertRuleName string) *monitoringv1.PrometheusRule {
 
 	promRule := &monitoringv1.PrometheusRule{
-		Name:      alertRuleName,
-		Namespace: namespace,
-		Spec:      monitoringv1.PrometheusRuleSpec{},
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      alertRuleName,
+			Namespace: namespace,
+		},
+		Spec: monitoringv1.PrometheusRuleSpec{},
 	}
 	return promRule
 }

@@ -23,6 +23,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	appsv1 "k8s.io/api/apps/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -109,8 +110,8 @@ var _ = Describe("Validate deployment image and version", func() {
 			ns, cleanupFunc := fixture.CreateNamespaceWithCleanupFunc(argocdNamespace)
 
 			argo := &argov1beta1api.ArgoCD{
-				Name: argocdInstanceName, Namespace: argocdNamespace,
-				Spec: argov1beta1api.ArgoCDSpec{ApplicationSet: &argov1beta1api.ArgoCDApplicationSet{Enabled: new(true)}},
+				ObjectMeta: metav1.ObjectMeta{Name: argocdInstanceName, Namespace: argocdNamespace},
+				Spec:       argov1beta1api.ArgoCDSpec{ApplicationSet: &argov1beta1api.ArgoCDApplicationSet{Enabled: new(true)}},
 			}
 			Expect(c.Create(ctx, argo)).To(Succeed())
 			Eventually(argo, "2m", "5s").Should(argocdFixture.BeAvailable())

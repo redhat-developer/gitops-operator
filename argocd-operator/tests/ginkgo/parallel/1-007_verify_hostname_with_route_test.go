@@ -22,6 +22,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	routev1 "github.com/openshift/api/route/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
@@ -56,7 +57,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			defer cleanupFunc()
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "argocd-long-name-for-route-testiiiiiiiiiiiiiiiiiiiiiiiing", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd-long-name-for-route-testiiiiiiiiiiiiiiiiiiiiiiiing", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					ApplicationSet: &argov1beta1api.ArgoCDApplicationSet{
 						WebhookServer: argov1beta1api.WebhookServerSpec{
@@ -71,8 +72,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying Route is created")
 			route := &routev1.Route{
-				Name:      "argocd-long-name-for-route-testiiiiiiiiiiiiiiiiiiiiiiiing-appset",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd-long-name-for-route-testiiiiiiiiiiiiiiiiiiiiiiiing-appset",
+					Namespace: ns.Name,
+				},
 			}
 			Eventually(route).Should(k8sFixture.ExistByName())
 

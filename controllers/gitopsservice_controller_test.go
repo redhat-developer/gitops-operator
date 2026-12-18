@@ -38,6 +38,7 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
 	resourcev1 "k8s.io/apimachinery/pkg/api/resource"
+	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes/scheme"
@@ -243,7 +244,9 @@ func TestReconcileDefaultForArgoCDNodeplacement(t *testing.T) {
 	var err error
 
 	gitopsService := &pipelinesv1alpha1.GitopsService{
-		Name: serviceName,
+		ObjectMeta: v1.ObjectMeta{
+			Name: serviceName,
+		},
 		Spec: pipelinesv1alpha1.GitopsServiceSpec{
 			NodeSelector: map[string]string{
 				"foo": "bar",
@@ -255,8 +258,10 @@ func TestReconcileDefaultForArgoCDNodeplacement(t *testing.T) {
 	reconciler := newReconcileGitOpsService(fakeClient, s)
 
 	existingArgoCD := &argoapp.ArgoCD{
-		Name:      serviceNamespace,
-		Namespace: serviceNamespace,
+		ObjectMeta: v1.ObjectMeta{
+			Name:      serviceNamespace,
+			Namespace: serviceNamespace,
+		},
 		Spec: argoapp.ArgoCDSpec{
 			Server: argoapp.ArgoCDServerSpec{
 				Route: argoapp.ArgoCDRouteSpec{
@@ -722,8 +727,10 @@ func TestReconcile_testArgoCDForOperatorUpgrade(t *testing.T) {
 
 	// Create a basic ArgoCD CR. ArgoCD created by Operator version >= v1.6.0
 	existingArgoCD := &argoapp.ArgoCD{
-		Name:      serviceNamespace,
-		Namespace: serviceNamespace,
+		ObjectMeta: v1.ObjectMeta{
+			Name:      serviceNamespace,
+			Namespace: serviceNamespace,
+		},
 		Spec: argoapp.ArgoCDSpec{
 			Server: argoapp.ArgoCDServerSpec{
 				Route: argoapp.ArgoCDRouteSpec{
@@ -775,15 +782,19 @@ func TestReconcile_VerifyResourceQuotaDeletionForUpgrade(t *testing.T) {
 
 	// Create namespace object for default ArgoCD instance and set resource quota to it.
 	defaultArgoNS := &corev1.Namespace{
-		Name:      serviceNamespace,
-		Namespace: serviceNamespace,
+		ObjectMeta: v1.ObjectMeta{
+			Name:      serviceNamespace,
+			Namespace: serviceNamespace,
+		},
 	}
 	err := fakeClient.Create(context.TODO(), defaultArgoNS)
 	assertNoError(t, err)
 
 	dummyResourceObj := &corev1.ResourceQuota{
-		Name:      fmt.Sprintf("%s-compute-resources", serviceNamespace),
-		Namespace: serviceNamespace,
+		ObjectMeta: v1.ObjectMeta{
+			Name:      fmt.Sprintf("%s-compute-resources", serviceNamespace),
+			Namespace: serviceNamespace,
+		},
 	}
 	err = fakeClient.Create(context.TODO(), dummyResourceObj)
 	assertNoError(t, err)
@@ -834,7 +845,9 @@ func TestReconcile_InfrastructureNode(t *testing.T) {
 	s := scheme.Scheme
 	addKnownTypesToScheme(s)
 	gitopsService := &pipelinesv1alpha1.GitopsService{
-		Name: serviceName,
+		ObjectMeta: v1.ObjectMeta{
+			Name: serviceName,
+		},
 		Spec: pipelinesv1alpha1.GitopsServiceSpec{
 			RunOnInfra:  true,
 			Tolerations: deploymentDefaultTolerations(),
@@ -874,7 +887,9 @@ func TestReconcile_InfrastructureNode_AnnotationRemoved(t *testing.T) {
 	s := scheme.Scheme
 	addKnownTypesToScheme(s)
 	gitopsService := &pipelinesv1alpha1.GitopsService{
-		Name: serviceName,
+		ObjectMeta: v1.ObjectMeta{
+			Name: serviceName,
+		},
 		Spec: pipelinesv1alpha1.GitopsServiceSpec{
 			RunOnInfra: true,
 		},
@@ -961,9 +976,11 @@ func TestReconcile_PSSLabels(t *testing.T) {
 
 	// Create an ArgoCD instance in the user defined namespace
 	testArgoCD := &argoapp.ArgoCD{
-		Name:      "test",
-		Namespace: "test",
-		Spec:      argoapp.ArgoCDSpec{},
+		ObjectMeta: v1.ObjectMeta{
+			Name:      "test",
+			Namespace: "test",
+		},
+		Spec: argoapp.ArgoCDSpec{},
 	}
 	err = fakeClient.Create(context.TODO(), testArgoCD)
 	assertNoError(t, err)
@@ -1161,7 +1178,7 @@ func TestCleanKAMResources_DeploymentExist(t *testing.T) {
 	addKnownTypesToScheme(s)
 
 	kamDeploy := &appsv1.Deployment{
-		Name: kamResourceName, Namespace: serviceNamespace,
+		ObjectMeta: v1.ObjectMeta{Name: kamResourceName, Namespace: serviceNamespace},
 	}
 	fakeClient := fake.NewClientBuilder().WithScheme(s).WithObjects(kamDeploy).Build()
 	reconciler := newReconcileGitOpsService(fakeClient, s)
@@ -1181,7 +1198,7 @@ func TestCleanKAMResources_ServiceExist(t *testing.T) {
 	s := scheme.Scheme
 	addKnownTypesToScheme(s)
 	kamService := &corev1.Service{
-		Name: kamResourceName, Namespace: serviceNamespace,
+		ObjectMeta: v1.ObjectMeta{Name: kamResourceName, Namespace: serviceNamespace},
 	}
 	fakeClient := fake.NewClientBuilder().WithScheme(s).WithObjects(kamService).Build()
 	reconciler := newReconcileGitOpsService(fakeClient, s)
@@ -1203,7 +1220,7 @@ func TestCleanKAMResources_RouteExist(t *testing.T) {
 	s := scheme.Scheme
 	addKnownTypesToScheme(s)
 	kamRoute := &routev1.Route{
-		Name: kamResourceName, Namespace: serviceNamespace,
+		ObjectMeta: v1.ObjectMeta{Name: kamResourceName, Namespace: serviceNamespace},
 	}
 	fakeClient := fake.NewClientBuilder().WithScheme(s).WithObjects(kamRoute).Build()
 	reconciler := newReconcileGitOpsService(fakeClient, s)
@@ -1225,13 +1242,13 @@ func TestCleanKAMResources_AllResourcesExist(t *testing.T) {
 	s := scheme.Scheme
 	addKnownTypesToScheme(s)
 	kamDeploy := &appsv1.Deployment{
-		Name: kamResourceName, Namespace: serviceNamespace,
+		ObjectMeta: v1.ObjectMeta{Name: kamResourceName, Namespace: serviceNamespace},
 	}
 	kamService := &corev1.Service{
-		Name: kamResourceName, Namespace: serviceNamespace,
+		ObjectMeta: v1.ObjectMeta{Name: kamResourceName, Namespace: serviceNamespace},
 	}
 	kamRoute := &routev1.Route{
-		Name: kamResourceName, Namespace: serviceNamespace,
+		ObjectMeta: v1.ObjectMeta{Name: kamResourceName, Namespace: serviceNamespace},
 	}
 	fakeClient := fake.NewClientBuilder().WithScheme(s).WithObjects(kamDeploy, kamService, kamRoute).Build()
 	reconciler := newReconcileGitOpsService(fakeClient, s)
@@ -1256,7 +1273,7 @@ func TestCleanKAMResources_Idempotent(t *testing.T) {
 	s := scheme.Scheme
 	addKnownTypesToScheme(s)
 	kamDeploy := &appsv1.Deployment{
-		Name: kamResourceName, Namespace: serviceNamespace,
+		ObjectMeta: v1.ObjectMeta{Name: kamResourceName, Namespace: serviceNamespace},
 	}
 	fakeClient := fake.NewClientBuilder().WithScheme(s).WithObjects(kamDeploy).Build()
 	reconciler := newReconcileGitOpsService(fakeClient, s)
@@ -1289,8 +1306,10 @@ func newReconcileGitOpsService(client client.Client, scheme *runtime.Scheme) *Re
 
 func newRequest(namespace, name string) reconcile.Request {
 	return reconcile.Request{
-		Name:      name,
-		Namespace: namespace,
+		NamespacedName: types.NamespacedName{
+			Name:      name,
+			Namespace: namespace,
+		},
 	}
 }
 

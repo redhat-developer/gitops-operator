@@ -29,6 +29,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -56,8 +57,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating Argo CD with spec.applicationSet set to an empty object")
 			argocdCR := &argov1beta1api.ArgoCD{
-				Name:      crName,
-				Namespace: testNS.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      crName,
+					Namespace: testNS.Name,
+				},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Controller: argov1beta1api.ArgoCDApplicationControllerSpec{
 						Enabled: new(true),
@@ -79,27 +82,27 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying ApplicationSet controller resources exist")
 			depl := &appsv1.Deployment{
-				Name: appsetWorkloadName, Namespace: testNS.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: appsetWorkloadName, Namespace: testNS.Name},
 			}
 			Eventually(depl, "5m", "5s").Should(k8sFixture.ExistByName())
 
 			sa := &corev1.ServiceAccount{
-				Name: appsetWorkloadName, Namespace: testNS.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: appsetWorkloadName, Namespace: testNS.Name},
 			}
 			Eventually(sa, "5m", "5s").Should(k8sFixture.ExistByName())
 
 			role := &rbacv1.Role{
-				Name: appsetWorkloadName, Namespace: testNS.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: appsetWorkloadName, Namespace: testNS.Name},
 			}
 			Eventually(role, "5m", "5s").Should(k8sFixture.ExistByName())
 
 			rb := &rbacv1.RoleBinding{
-				Name: appsetWorkloadName, Namespace: testNS.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: appsetWorkloadName, Namespace: testNS.Name},
 			}
 			Eventually(rb, "5m", "5s").Should(k8sFixture.ExistByName())
 
 			svc := &corev1.Service{
-				Name: appsetWorkloadName, Namespace: testNS.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: appsetWorkloadName, Namespace: testNS.Name},
 			}
 			Eventually(svc, "5m", "5s").Should(k8sFixture.ExistByName())
 

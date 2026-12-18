@@ -121,8 +121,10 @@ type argoCDOpt func(*argoproj.ArgoCD)
 
 func makeTestArgoCD(opts ...argoCDOpt) *argoproj.ArgoCD {
 	a := &argoproj.ArgoCD{
-		Name:      testArgoCDName,
-		Namespace: testNamespace,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      testArgoCDName,
+			Namespace: testNamespace,
+		},
 	}
 	for _, o := range opts {
 		o(a)
@@ -132,8 +134,10 @@ func makeTestArgoCD(opts ...argoCDOpt) *argoproj.ArgoCD {
 
 func makeTestArgoCDInNamespace(ns string, opts ...argoCDOpt) *argoproj.ArgoCD {
 	a := &argoproj.ArgoCD{
-		Name:      testArgoCDName,
-		Namespace: ns,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      testArgoCDName,
+			Namespace: ns,
+		},
 	}
 	for _, o := range opts {
 		o(a)
@@ -143,8 +147,10 @@ func makeTestArgoCDInNamespace(ns string, opts ...argoCDOpt) *argoproj.ArgoCD {
 
 func makeTestArgoCDWithResources(opts ...argoCDOpt) *argoproj.ArgoCD {
 	a := &argoproj.ArgoCD{
-		Name:      testArgoCDName,
-		Namespace: testNamespace,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      testArgoCDName,
+			Namespace: testNamespace,
+		},
 		Spec: argoproj.ArgoCDSpec{
 			ApplicationSet: &argoproj.ArgoCDApplicationSet{
 				Resources: makeTestApplicationSetResources(),
@@ -171,17 +177,21 @@ func makeTestArgoCDWithResources(opts ...argoCDOpt) *argoproj.ArgoCD {
 
 func makeTestClusterRole() *v1.ClusterRole {
 	return &v1.ClusterRole{
-		Name:      testApplicationController,
-		Namespace: testNamespace,
-		Rules:     makeTestPolicyRules(),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      testApplicationController,
+			Namespace: testNamespace,
+		},
+		Rules: makeTestPolicyRules(),
 	}
 }
 
 func makeTestDeployment() *appsv1.Deployment {
 	var replicas int32 = 1
 	return &appsv1.Deployment{
-		Name:      testApplicationController,
-		Namespace: testNamespace,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      testApplicationController,
+			Namespace: testNamespace,
+		},
 		Spec: appsv1.DeploymentSpec{
 			Replicas: &replicas,
 			Selector: &metav1.LabelSelector{
@@ -296,7 +306,7 @@ func makeTestDexResources() *corev1.ResourceRequirements {
 }
 
 func createNamespace(r *ReconcileArgoCD, n string, managedBy string) error {
-	ns := &corev1.Namespace{Name: n}
+	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: n}}
 	if managedBy != "" {
 		ns.Labels = map[string]string{common.ArgoCDManagedByLabel: managedBy}
 	}
@@ -310,7 +320,7 @@ func createNamespace(r *ReconcileArgoCD, n string, managedBy string) error {
 }
 
 func createNamespaceManagedByClusterArgoCDLabel(r *ReconcileArgoCD, n string, managedBy string) error {
-	ns := &corev1.Namespace{Name: n}
+	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: n}}
 	if managedBy != "" {
 		ns.Labels = map[string]string{common.ArgoCDManagedByClusterArgoCDLabel: managedBy}
 	}

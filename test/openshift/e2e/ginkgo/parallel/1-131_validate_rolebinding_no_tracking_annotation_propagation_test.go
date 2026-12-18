@@ -22,6 +22,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	rbacv1 "k8s.io/api/rbac/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
@@ -68,11 +69,13 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating an ArgoCD instance carrying tracking annotations, as if deployed by a central Argo CD")
 			argoCD := &argov1beta1api.ArgoCD{
-				Name:      "appteam",
-				Namespace: argoCDNS.Name,
-				Annotations: map[string]string{
-					trackingIDAnnotation:     "central-gitops:argoproj.io/ArgoCD:central/appteam",
-					installationIDAnnotation: "central-argocd",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "appteam",
+					Namespace: argoCDNS.Name,
+					Annotations: map[string]string{
+						trackingIDAnnotation:     "central-gitops:argoproj.io/ArgoCD:central/appteam",
+						installationIDAnnotation: "central-argocd",
+					},
 				},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
@@ -82,7 +85,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("verifying the operator created the expected RoleBindings in the managed namespace")
 			for _, rbName := range rbNames {
 				roleBinding := &rbacv1.RoleBinding{
-					Name: rbName, Namespace: managedNS.Name,
+					ObjectMeta: metav1.ObjectMeta{Name: rbName, Namespace: managedNS.Name},
 				}
 				Eventually(roleBinding, "60s", "5s").Should(k8sFixture.ExistByName())
 			}
@@ -90,7 +93,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("verifying the RoleBindings did NOT inherit the Argo CD tracking annotations from the CR")
 			for _, rbName := range rbNames {
 				roleBinding := &rbacv1.RoleBinding{
-					Name: rbName, Namespace: managedNS.Name,
+					ObjectMeta: metav1.ObjectMeta{Name: rbName, Namespace: managedNS.Name},
 				}
 				// The operator's own default annotation should be present
 				Eventually(roleBinding).Should(k8sFixture.HaveAnnotationWithValue(common.AnnotationName, argoCD.Name))
@@ -102,7 +105,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("verifying the RoleBindings in the Argo CD's own namespace also did NOT inherit the tracking annotations")
 			for _, rbName := range rbNames {
 				roleBinding := &rbacv1.RoleBinding{
-					Name: rbName, Namespace: argoCDNS.Name,
+					ObjectMeta: metav1.ObjectMeta{Name: rbName, Namespace: argoCDNS.Name},
 				}
 				Eventually(roleBinding, "60s", "5s").Should(k8sFixture.ExistByName())
 				Eventually(roleBinding).Should(k8sFixture.HaveAnnotationWithValue(common.AnnotationName, argoCD.Name))

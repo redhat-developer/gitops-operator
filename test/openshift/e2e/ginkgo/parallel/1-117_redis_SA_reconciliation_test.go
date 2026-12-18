@@ -30,6 +30,7 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -58,16 +59,18 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(ns).Should(namespaceFixture.HavePhase(corev1.NamespaceActive))
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "argocd-example", Namespace: ns.Name,
-				Spec: argov1beta1api.ArgoCDSpec{},
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd-example", Namespace: ns.Name},
+				Spec:       argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("waiting for redis deployment to become ready and verifying it has the correct service account name")
 			depl := &appsv1.Deployment{
-				Name:      "argocd-example-redis",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd-example-redis",
+					Namespace: ns.Name,
+				},
 			}
 			Eventually(depl).Should(k8sFixture.ExistByName())
 			Expect(depl.Spec.Template.Spec.ServiceAccountName).Should(Equal("argocd-example-argocd-redis"))

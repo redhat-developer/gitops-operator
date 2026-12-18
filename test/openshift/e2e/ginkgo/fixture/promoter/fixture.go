@@ -13,6 +13,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	apiregistrationv1 "k8s.io/kube-aggregator/pkg/apis/apiregistration/v1"
 
 	certutilFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/certutil"
@@ -50,8 +51,10 @@ func CreateAPIServerTLSSecrets(cfg PromoterAPIServerTLSSecretConfig) {
 
 	caKey, caCert, caCertPEM := certutilFixture.GenerateCertificateAuthority(caSubject)
 	caBundleSecret := &corev1.Secret{
-		Name:      cfg.CABundleSecretName,
-		Namespace: cfg.PromoterNamespace,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      cfg.CABundleSecretName,
+			Namespace: cfg.PromoterNamespace,
+		},
 		Data: map[string][]byte{
 			cfg.CABundleSecretKey: caCertPEM,
 		},
@@ -69,9 +72,11 @@ func CreateAPIServerTLSSecrets(cfg PromoterAPIServerTLSSecretConfig) {
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 	})
 	apiServerTLSSecret := &corev1.Secret{
-		Name:      cfg.APIServerCertSecretName,
-		Namespace: cfg.PromoterNamespace,
-		Type:      corev1.SecretTypeTLS,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      cfg.APIServerCertSecretName,
+			Namespace: cfg.PromoterNamespace,
+		},
+		Type: corev1.SecretTypeTLS,
 		Data: map[string][]byte{
 			"tls.crt": apiServerCertPEM,
 			"tls.key": apiServerKeyPEM,
@@ -109,7 +114,9 @@ func VerifyExpectedResourcesExist(resources VerifyExpectedResourcesExistParams) 
 			continue
 		}
 		clusterRole := &rbacv1.ClusterRole{
-			Name: clusterRoleName,
+			ObjectMeta: metav1.ObjectMeta{
+				Name: clusterRoleName,
+			},
 		}
 		Eventually(clusterRole).Should(k8sFixture.ExistByName())
 	}
@@ -119,7 +126,9 @@ func VerifyExpectedResourcesExist(resources VerifyExpectedResourcesExistParams) 
 			continue
 		}
 		clusterRoleBinding := &rbacv1.ClusterRoleBinding{
-			Name: clusterRoleBindingName,
+			ObjectMeta: metav1.ObjectMeta{
+				Name: clusterRoleBindingName,
+			},
 		}
 		Eventually(clusterRoleBinding).Should(k8sFixture.ExistByName())
 	}
@@ -157,7 +166,9 @@ func VerifyExpectedResourcesDontExist(resources VerifyExpectedResourcesExistPara
 			continue
 		}
 		clusterRole := &rbacv1.ClusterRole{
-			Name: clusterRoleName,
+			ObjectMeta: metav1.ObjectMeta{
+				Name: clusterRoleName,
+			},
 		}
 		Eventually(clusterRole).Should(k8sFixture.NotExistByName())
 	}
@@ -167,7 +178,9 @@ func VerifyExpectedResourcesDontExist(resources VerifyExpectedResourcesExistPara
 			continue
 		}
 		clusterRoleBinding := &rbacv1.ClusterRoleBinding{
-			Name: clusterRoleBindingName,
+			ObjectMeta: metav1.ObjectMeta{
+				Name: clusterRoleBindingName,
+			},
 		}
 		Eventually(clusterRoleBinding).Should(k8sFixture.NotExistByName())
 	}

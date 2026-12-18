@@ -100,7 +100,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			argoCD := argoCDSpec(image, imageVersion, ns, argov1beta1api.ArgoCDRepoSpec{
 				SystemCATrust: &argov1beta1api.ArgoCDSystemCATrustSpec{
 					Secrets: []corev1.SecretProjection{
-						{Name: "no-such-secret"},
+						{LocalObjectReference: corev1.LocalObjectReference{Name: "no-such-secret"}},
 					},
 				},
 			})
@@ -163,10 +163,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			cmCert := createCmFromCert(ns, getCACert("github.com"))
 			Expect(k8sClient.Create(ctx, cmCert)).To(Succeed())
-			DeferCleanup(func() { _ = k8sClient.Delete(ctx, cmCert) })
+			defer func() { _ = k8sClient.Delete(ctx, cmCert) }()
 			secretCert := createSecretFromCert(ns, getCACert("github.io"))
 			Expect(k8sClient.Create(ctx, secretCert)).To(Succeed())
-			DeferCleanup(func() { _ = k8sClient.Delete(ctx, secretCert) })
+			defer func() { _ = k8sClient.Delete(ctx, secretCert) }()
 
 			pluginCm, pluginContainer, pluginVolumes := createGitPullingPlugin(ns)
 			Expect(k8sClient.Create(ctx, pluginCm)).To(Succeed())
@@ -177,10 +177,14 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 					DropImageCertificates: true, // So we can test against upstream sites that would otherwise be trusted by the image
 					Secrets: []corev1.SecretProjection{{
 						// No Items, Map all
-						Name: secretCert.Name,
+						LocalObjectReference: corev1.LocalObjectReference{
+							Name: secretCert.Name,
+						},
 					}},
 					ConfigMaps: []corev1.ConfigMapProjection{{
-						Name:     cmCert.Name,
+						LocalObjectReference: corev1.LocalObjectReference{
+							Name: cmCert.Name,
+						},
 						Optional: new(true),
 						Items: []corev1.KeyToPath{
 							{Key: "ca.cm.crt", Path: "ca.cm.wrong-suffix"},
@@ -211,8 +215,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			argoCD := argoCDSpec(image, imageVersion, ns, argov1beta1api.ArgoCDRepoSpec{
 				// Remount /tmp to make sure the init container can handle that
 				Volumes: []corev1.Volume{{
-					Name:     "user-provided-tmp",
-					EmptyDir: &corev1.EmptyDirVolumeSource{},
+					Name:         "user-provided-tmp",
+					VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
 				}},
 				VolumeMounts: []corev1.VolumeMount{
 					{Name: "user-provided-tmp", ReadOnly: false, MountPath: "/tmp"},
@@ -262,11 +266,15 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				SystemCATrust: &argov1beta1api.ArgoCDSystemCATrustSpec{
 					DropImageCertificates: true, // To make the counting easier
 					Secrets: []corev1.SecretProjection{{
-						Name:     "ca-trust",
+						LocalObjectReference: corev1.LocalObjectReference{
+							Name: "ca-trust",
+						},
 						Optional: new(true),
 					}},
 					ConfigMaps: []corev1.ConfigMapProjection{{
-						Name:     "ca-trust",
+						LocalObjectReference: corev1.LocalObjectReference{
+							Name: "ca-trust",
+						},
 						Optional: new(true),
 					}},
 				},
@@ -278,7 +286,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating ConfigMap with 1 cert")
 			cmCert := createCmFromCert(ns, getCACert("github.com"))
-			DeferCleanup(func() { _ = k8sClient.Delete(ctx, cmCert) })
+			defer func() { _ = k8sClient.Delete(ctx, cmCert) }()
 			expectReconcile(k8sClient, ns, true, func() {
 				Expect(k8sClient.Create(ctx, cmCert)).To(Succeed())
 			})
@@ -287,7 +295,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating Secret with 1 cert")
 			secretCert := createSecretFromCert(ns, getCACert("github.io"))
-			DeferCleanup(func() { _ = k8sClient.Delete(ctx, secretCert) })
+			defer func() { _ = k8sClient.Delete(ctx, secretCert) }()
 			expectReconcile(k8sClient, ns, true, func() {
 				Expect(k8sClient.Create(ctx, secretCert)).To(Succeed())
 			})
@@ -498,7 +506,7 @@ func ctbUpdate(k8sClient client.Client, obj *certificatesv1beta1.ClusterTrustBun
 
 func argoCDSpec(image, imageVersion string, ns *corev1.Namespace, repoSpec argov1beta1api.ArgoCDRepoSpec) *argov1beta1api.ArgoCD {
 	return &argov1beta1api.ArgoCD{
-		Name: "argocd", Namespace: ns.Name,
+		ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
 		Spec: argov1beta1api.ArgoCDSpec{
 			Image:   image,
 			Version: imageVersion,
@@ -520,11 +528,13 @@ func createGitPullingPlugin(ns *corev1.Namespace) (*corev1.ConfigMap, *corev1.Co
 	By("Creating ConfigManagementPlugin resources for git clone")
 	name := "cmp-git-https"
 	cm := &corev1.ConfigMap{
-		Name:      name,
-		Namespace: ns.Name,
-		Labels: map[string]string{
-			"app.kubernetes.io/name":    name,
-			"app.kubernetes.io/part-of": "argocd",
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      name,
+			Namespace: ns.Name,
+			Labels: map[string]string{
+				"app.kubernetes.io/name":    name,
+				"app.kubernetes.io/part-of": "argocd",
+			},
 		},
 		Data: map[string]string{
 			"plugin.yaml": `apiVersion: argoproj.io/v1alpha1
@@ -570,13 +580,19 @@ spec:
 	volumes := []corev1.Volume{
 		{
 			Name: name + "-config",
-			ConfigMap: &corev1.ConfigMapVolumeSource{
-				Name: name,
+			VolumeSource: corev1.VolumeSource{
+				ConfigMap: &corev1.ConfigMapVolumeSource{
+					LocalObjectReference: corev1.LocalObjectReference{
+						Name: name,
+					},
+				},
 			},
 		},
 		{
-			Name:     name + "-tmp",
-			EmptyDir: &corev1.EmptyDirVolumeSource{},
+			Name: name + "-tmp",
+			VolumeSource: corev1.VolumeSource{
+				EmptyDir: &corev1.EmptyDirVolumeSource{},
+			},
 		},
 	}
 
@@ -587,8 +603,10 @@ func createHelmApp(ns *corev1.Namespace, source *appv1alpha1.ApplicationSource) 
 	By("creating helm Application " + source.Chart)
 
 	return &appv1alpha1.Application{
-		Name:      source.Chart,
-		Namespace: ns.Name,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      source.Chart,
+			Namespace: ns.Name,
+		},
 		Spec: appv1alpha1.ApplicationSpec{
 			Project: "default",
 			Source:  source,
@@ -609,8 +627,10 @@ func createPluginApp(ns *corev1.Namespace, url string) *appv1alpha1.Application 
 	name := regexp.MustCompile("[^a-z]+").ReplaceAllString(url, "-")
 	By("creating plugin Application " + name)
 	return &appv1alpha1.Application{
-		Name:      name,
-		Namespace: ns.Name,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      name,
+			Namespace: ns.Name,
+		},
 		Spec: appv1alpha1.ApplicationSpec{
 			Project: "default",
 			Destination: appv1alpha1.ApplicationDestination{
@@ -637,11 +657,15 @@ func createPluginApp(ns *corev1.Namespace, url string) *appv1alpha1.Application 
 
 func createCtbFromCerts(bundle ...string) *certificatesv1beta1.ClusterTrustBundle {
 	return &certificatesv1beta1.ClusterTrustBundle{
-		Kind:       "ClusterTrustBundle",
-		APIVersion: "certificates.k8s.io/v1beta1",
-		Name:       "repo-server-system-ca-trust-" + rand.String(5),
-		Labels: map[string]string{
-			"gitops-operator-test": "repo_server_system_ca_trust",
+		TypeMeta: metav1.TypeMeta{
+			Kind:       "ClusterTrustBundle",
+			APIVersion: "certificates.k8s.io/v1beta1",
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "repo-server-system-ca-trust-" + rand.String(5),
+			Labels: map[string]string{
+				"gitops-operator-test": "repo_server_system_ca_trust",
+			},
 		},
 		Spec: certificatesv1beta1.ClusterTrustBundleSpec{
 			TrustBundle: strings.Join(bundle, "\n"),
@@ -651,8 +675,10 @@ func createCtbFromCerts(bundle ...string) *certificatesv1beta1.ClusterTrustBundl
 
 func createCmFromCert(ns *corev1.Namespace, bundle string) *corev1.ConfigMap {
 	return &corev1.ConfigMap{
-		Name:      "ca-trust",
-		Namespace: ns.Name,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "ca-trust",
+			Namespace: ns.Name,
+		},
 		Data: map[string]string{
 			"ca.cm.crt": bundle,
 		},
@@ -661,9 +687,11 @@ func createCmFromCert(ns *corev1.Namespace, bundle string) *corev1.ConfigMap {
 
 func createSecretFromCert(ns *corev1.Namespace, bundle string) *corev1.Secret {
 	return &corev1.Secret{
-		Name:      "ca-trust",
-		Namespace: ns.Name,
-		Type:      "Opaque",
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "ca-trust",
+			Namespace: ns.Name,
+		},
+		Type: "Opaque",
 		StringData: map[string]string{
 			"ca.secret.crt": bundle,
 		},

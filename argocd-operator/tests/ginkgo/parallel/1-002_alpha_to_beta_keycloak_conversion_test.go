@@ -21,6 +21,7 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	argov1alpha1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1alpha1"
 	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
@@ -59,8 +60,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("creating Argo CD with Keycloak SSO and extraConfig values via v1alpha1 API")
 
 			argoCDalpha1 := &argov1alpha1api.ArgoCD{
-				Name:      "argocd",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd",
+					Namespace: ns.Name,
+				},
 				Spec: argov1alpha1api.ArgoCDSpec{
 					SSO: &argov1alpha1api.ArgoCDSSOSpec{
 						Provider:  argov1alpha1api.SSOProviderTypeKeycloak,
@@ -74,8 +77,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, argoCDalpha1)).To(Succeed())
 
 			argoCDbeta1 := &argov1beta1api.ArgoCD{
-				Name:      "argocd",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd",
+					Namespace: ns.Name,
+				},
 			}
 			Expect(argoCDbeta1).Should(k8sFixture.ExistByName())
 

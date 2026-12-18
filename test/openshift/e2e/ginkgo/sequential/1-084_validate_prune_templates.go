@@ -18,6 +18,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -54,7 +55,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("waiting for the operator to create rolebindings in the managed namespace")
 			argoCDServerRB := &rbacv1.RoleBinding{
-				Name: "openshift-gitops-argocd-server", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-argocd-server", Namespace: ns.Name},
 			}
 			Eventually(argoCDServerRB).Should(k8sFixture.ExistByName())
 
@@ -157,8 +158,10 @@ labels:
 			appName := "app-kustomize-" + ns.Name
 
 			app := &argov1alpha1.Application{
-				Name:      appName,
-				Namespace: "openshift-gitops",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      appName,
+					Namespace: "openshift-gitops",
+				},
 				Spec: argov1alpha1.ApplicationSpec{
 					Project: "default",
 					Source: &argov1alpha1.ApplicationSource{

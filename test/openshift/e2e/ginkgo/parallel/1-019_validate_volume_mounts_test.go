@@ -29,6 +29,7 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -55,14 +56,14 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCDRandomNS := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: randomNS.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: randomNS.Name},
 			}
 			Expect(k8sClient.Create(ctx, argoCDRandomNS)).To(Succeed())
 
 			Eventually(argoCDRandomNS, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("verifying volumemounts and volumes of Argo CD Server")
-			argocdServerDepl := appsv1.Deployment{Name: "argocd-server", Namespace: randomNS.Name}
+			argocdServerDepl := appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-server", Namespace: randomNS.Name}}
 
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(&argocdServerDepl), &argocdServerDepl)).To(Succeed())
 
@@ -79,64 +80,73 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			Expect(argocdServerDepl.Spec.Template.Spec.Volumes).To(Equal([]corev1.Volume{
 				{
-					Name: "ssh-known-hosts",
-					ConfigMap: &corev1.ConfigMapVolumeSource{
-						DefaultMode: new(int32(420)),
-						Name:        "argocd-ssh-known-hosts-cm"},
-				},
-				{
-					Name: "tls-certs",
-					ConfigMap: &corev1.ConfigMapVolumeSource{
-						DefaultMode: new(int32(420)),
-						Name:        "argocd-tls-certs-cm"},
-				},
-				{
-					Name: "argocd-repo-server-tls",
-					Secret: &corev1.SecretVolumeSource{
-						DefaultMode: new(int32(420)),
-						SecretName:  "argocd-repo-server-tls",
-						Optional:    new(true),
+					Name: "ssh-known-hosts", VolumeSource: corev1.VolumeSource{
+						ConfigMap: &corev1.ConfigMapVolumeSource{
+							DefaultMode:          new(int32(420)),
+							LocalObjectReference: corev1.LocalObjectReference{Name: "argocd-ssh-known-hosts-cm"}},
 					},
 				},
 				{
-					Name: "argocd-operator-redis-tls",
-					Secret: &corev1.SecretVolumeSource{
-						DefaultMode: new(int32(420)),
-						SecretName:  "argocd-operator-redis-tls",
-						Optional:    new(true),
+					Name: "tls-certs", VolumeSource: corev1.VolumeSource{
+						ConfigMap: &corev1.ConfigMapVolumeSource{
+							DefaultMode:          new(int32(420)),
+							LocalObjectReference: corev1.LocalObjectReference{Name: "argocd-tls-certs-cm"}},
 					},
 				},
 				{
-					Name:     "plugins-home",
-					EmptyDir: &corev1.EmptyDirVolumeSource{},
+					Name: "argocd-repo-server-tls", VolumeSource: corev1.VolumeSource{
+						Secret: &corev1.SecretVolumeSource{
+							DefaultMode: new(int32(420)),
+							SecretName:  "argocd-repo-server-tls",
+							Optional:    new(true),
+						},
+					},
 				},
 				{
-					Name: "argocd-cmd-params-cm",
-					ConfigMap: &corev1.ConfigMapVolumeSource{
-						DefaultMode: new(int32(420)),
-						Items:       []corev1.KeyToPath{{Key: "server.profile.enabled", Path: "profiler.enabled"}},
-						Name:        "argocd-cmd-params-cm",
-						Optional:    new(true)},
+					Name: "argocd-operator-redis-tls", VolumeSource: corev1.VolumeSource{
+						Secret: &corev1.SecretVolumeSource{
+							DefaultMode: new(int32(420)),
+							SecretName:  "argocd-operator-redis-tls",
+							Optional:    new(true),
+						},
+					},
 				},
 				{
-					Name:     "tmp",
-					EmptyDir: &corev1.EmptyDirVolumeSource{},
+					Name: "plugins-home", VolumeSource: corev1.VolumeSource{
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
+					},
+				},
+				{
+					Name: "argocd-cmd-params-cm", VolumeSource: corev1.VolumeSource{
+						ConfigMap: &corev1.ConfigMapVolumeSource{
+							DefaultMode:          new(int32(420)),
+							Items:                []corev1.KeyToPath{{Key: "server.profile.enabled", Path: "profiler.enabled"}},
+							LocalObjectReference: corev1.LocalObjectReference{Name: "argocd-cmd-params-cm"},
+							Optional:             new(true)},
+					},
+				},
+				{
+					Name: "tmp", VolumeSource: corev1.VolumeSource{
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
+					},
 				},
 				{
 					Name: "redis-initial-pass",
-					Secret: &corev1.SecretVolumeSource{
-						SecretName:  "argocd-redis-initial-password",
-						DefaultMode: new(int32(420)),
-						Items: []corev1.KeyToPath{
-							{Key: "auth", Path: "auth"},
-							{Key: "auth_username", Path: "auth_username"},
+					VolumeSource: corev1.VolumeSource{
+						Secret: &corev1.SecretVolumeSource{
+							SecretName:  "argocd-redis-initial-password",
+							DefaultMode: new(int32(420)),
+							Items: []corev1.KeyToPath{
+								{Key: "auth", Path: "auth"},
+								{Key: "auth_username", Path: "auth_username"},
+							},
 						},
 					},
 				},
 			}))
 
 			By("verifying volumemounts and volumes of Argo CD Repo server")
-			argocdRepoServerDepl := appsv1.Deployment{Name: "argocd-repo-server", Namespace: randomNS.Name}
+			argocdRepoServerDepl := appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-repo-server", Namespace: randomNS.Name}}
 
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(&argocdRepoServerDepl), &argocdRepoServerDepl)).To(Succeed())
 
@@ -154,70 +164,81 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			Expect(argocdRepoServerDepl.Spec.Template.Spec.Volumes).To(Equal([]corev1.Volume{
 				{
-					Name: "ssh-known-hosts",
-					ConfigMap: &corev1.ConfigMapVolumeSource{
-						DefaultMode: new(int32(420)),
-						Name:        "argocd-ssh-known-hosts-cm"},
-				},
-				{
-					Name: "tls-certs",
-					ConfigMap: &corev1.ConfigMapVolumeSource{
-						DefaultMode: new(int32(420)),
-						Name:        "argocd-tls-certs-cm"},
-				},
-				{
-					Name: "gpg-keys",
-					ConfigMap: &corev1.ConfigMapVolumeSource{
-						DefaultMode: new(int32(420)),
-						Name:        "argocd-gpg-keys-cm"},
-				},
-				{
-					Name:     "gpg-keyring",
-					EmptyDir: &corev1.EmptyDirVolumeSource{},
-				},
-				{
-					Name: "argocd-repo-server-tls",
-					Secret: &corev1.SecretVolumeSource{
-						DefaultMode: new(int32(420)),
-						SecretName:  "argocd-repo-server-tls",
-						Optional:    new(true),
+					Name: "ssh-known-hosts", VolumeSource: corev1.VolumeSource{
+						ConfigMap: &corev1.ConfigMapVolumeSource{
+							DefaultMode:          new(int32(420)),
+							LocalObjectReference: corev1.LocalObjectReference{Name: "argocd-ssh-known-hosts-cm"}},
 					},
 				},
 				{
-					Name: "argocd-operator-redis-tls",
-					Secret: &corev1.SecretVolumeSource{
-						DefaultMode: new(int32(420)),
-						SecretName:  "argocd-operator-redis-tls",
-						Optional:    new(true),
+					Name: "tls-certs", VolumeSource: corev1.VolumeSource{
+						ConfigMap: &corev1.ConfigMapVolumeSource{
+							DefaultMode:          new(int32(420)),
+							LocalObjectReference: corev1.LocalObjectReference{Name: "argocd-tls-certs-cm"}},
 					},
 				},
 				{
-					Name:     "var-files",
-					EmptyDir: &corev1.EmptyDirVolumeSource{},
+					Name: "gpg-keys", VolumeSource: corev1.VolumeSource{
+						ConfigMap: &corev1.ConfigMapVolumeSource{
+							DefaultMode:          new(int32(420)),
+							LocalObjectReference: corev1.LocalObjectReference{Name: "argocd-gpg-keys-cm"}},
+					},
 				},
 				{
-					Name:     "plugins",
-					EmptyDir: &corev1.EmptyDirVolumeSource{},
+					Name: "gpg-keyring", VolumeSource: corev1.VolumeSource{
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
+					},
 				},
 				{
-					Name: "redis-initial-pass",
-					Secret: &corev1.SecretVolumeSource{
-						SecretName:  "argocd-redis-initial-password",
-						DefaultMode: new(int32(420)),
-						Items: []corev1.KeyToPath{
-							{Key: "auth", Path: "auth"},
-							{Key: "auth_username", Path: "auth_username"},
+					Name: "argocd-repo-server-tls", VolumeSource: corev1.VolumeSource{
+						Secret: &corev1.SecretVolumeSource{
+							DefaultMode: new(int32(420)),
+							SecretName:  "argocd-repo-server-tls",
+							Optional:    new(true),
 						},
 					},
 				},
 				{
-					Name:     "tmp",
-					EmptyDir: &corev1.EmptyDirVolumeSource{},
+					Name: "argocd-operator-redis-tls", VolumeSource: corev1.VolumeSource{
+						Secret: &corev1.SecretVolumeSource{
+							DefaultMode: new(int32(420)),
+							SecretName:  "argocd-operator-redis-tls",
+							Optional:    new(true),
+						},
+					},
+				},
+				{
+					Name: "var-files", VolumeSource: corev1.VolumeSource{
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
+					},
+				},
+				{
+					Name: "plugins", VolumeSource: corev1.VolumeSource{
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
+					},
+				},
+				{
+					Name: "redis-initial-pass",
+					VolumeSource: corev1.VolumeSource{
+						Secret: &corev1.SecretVolumeSource{
+							SecretName:  "argocd-redis-initial-password",
+							DefaultMode: new(int32(420)),
+							Items: []corev1.KeyToPath{
+								{Key: "auth", Path: "auth"},
+								{Key: "auth_username", Path: "auth_username"},
+							},
+						},
+					},
+				},
+				{
+					Name: "tmp", VolumeSource: corev1.VolumeSource{
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
+					},
 				},
 			}))
 
 			By("verifying volumemounts and volumes of Argo CD Application controller")
-			applControllerSS := appsv1.StatefulSet{Name: "argocd-application-controller", Namespace: argoCDRandomNS.Namespace}
+			applControllerSS := appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "argocd-application-controller", Namespace: argoCDRandomNS.Namespace}}
 
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(&applControllerSS), &applControllerSS)).To(Succeed())
 
@@ -232,48 +253,55 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			Expect(applControllerSS.Spec.Template.Spec.Volumes).To(Equal([]corev1.Volume{
 				{
-					Name: "argocd-repo-server-tls",
-					Secret: &corev1.SecretVolumeSource{
-						DefaultMode: new(int32(420)),
-						SecretName:  "argocd-repo-server-tls",
-						Optional:    new(true),
-					},
-				},
-				{
-					Name: "argocd-operator-redis-tls",
-					Secret: &corev1.SecretVolumeSource{
-						DefaultMode: new(int32(420)),
-						SecretName:  "argocd-operator-redis-tls",
-						Optional:    new(true),
-					},
-				},
-				{
-					Name:     "argocd-home",
-					EmptyDir: &corev1.EmptyDirVolumeSource{},
-				},
-				{
-					Name: "argocd-cmd-params-cm",
-					ConfigMap: &corev1.ConfigMapVolumeSource{
-						DefaultMode: new(int32(420)),
-						Items: []corev1.KeyToPath{
-							{Key: "controller.profile.enabled", Path: "profiler.enabled"},
-							{Key: "controller.resource.health.persist", Path: "controller.resource.health.persist"},
+					Name: "argocd-repo-server-tls", VolumeSource: corev1.VolumeSource{
+						Secret: &corev1.SecretVolumeSource{
+							DefaultMode: new(int32(420)),
+							SecretName:  "argocd-repo-server-tls",
+							Optional:    new(true),
 						},
-						Name:     "argocd-cmd-params-cm",
-						Optional: new(true)},
+					},
 				},
 				{
-					Name:     "argocd-application-controller-tmp",
-					EmptyDir: &corev1.EmptyDirVolumeSource{},
+					Name: "argocd-operator-redis-tls", VolumeSource: corev1.VolumeSource{
+						Secret: &corev1.SecretVolumeSource{
+							DefaultMode: new(int32(420)),
+							SecretName:  "argocd-operator-redis-tls",
+							Optional:    new(true),
+						},
+					},
+				},
+				{
+					Name: "argocd-home", VolumeSource: corev1.VolumeSource{
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
+					},
+				},
+				{
+					Name: "argocd-cmd-params-cm", VolumeSource: corev1.VolumeSource{
+						ConfigMap: &corev1.ConfigMapVolumeSource{
+							DefaultMode: new(int32(420)),
+							Items: []corev1.KeyToPath{
+								{Key: "controller.profile.enabled", Path: "profiler.enabled"},
+								{Key: "controller.resource.health.persist", Path: "controller.resource.health.persist"},
+							},
+							LocalObjectReference: corev1.LocalObjectReference{Name: "argocd-cmd-params-cm"},
+							Optional:             new(true)},
+					},
+				},
+				{
+					Name: "argocd-application-controller-tmp", VolumeSource: corev1.VolumeSource{
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
+					},
 				},
 				{
 					Name: "redis-initial-pass",
-					Secret: &corev1.SecretVolumeSource{
-						SecretName:  "argocd-redis-initial-password",
-						DefaultMode: new(int32(420)),
-						Items: []corev1.KeyToPath{
-							{Key: "auth", Path: "auth"},
-							{Key: "auth_username", Path: "auth_username"},
+					VolumeSource: corev1.VolumeSource{
+						Secret: &corev1.SecretVolumeSource{
+							SecretName:  "argocd-redis-initial-password",
+							DefaultMode: new(int32(420)),
+							Items: []corev1.KeyToPath{
+								{Key: "auth", Path: "auth"},
+								{Key: "auth_username", Path: "auth_username"},
+							},
 						},
 					},
 				},
@@ -285,8 +313,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				ac.Spec.ApplicationSet = &argov1beta1api.ArgoCDApplicationSet{
 					Volumes: []corev1.Volume{
 						{
-							Name:     "empty-dir-volume",
-							EmptyDir: &corev1.EmptyDirVolumeSource{},
+							Name: "empty-dir-volume",
+							VolumeSource: corev1.VolumeSource{
+								EmptyDir: &corev1.EmptyDirVolumeSource{},
+							},
 						},
 					},
 					VolumeMounts: []corev1.VolumeMount{
@@ -302,9 +332,11 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCDRandomNS, "2m", "5s").Should(argocdFixture.HaveApplicationSetControllerStatus("Running"))
 
 			appSetDepl := &appsv1.Deployment{
-				Name:      "argocd-applicationset-controller",
-				Namespace: argoCDRandomNS.Namespace,
-				Spec:      appsv1.DeploymentSpec{},
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd-applicationset-controller",
+					Namespace: argoCDRandomNS.Namespace,
+				},
+				Spec: appsv1.DeploymentSpec{},
 			}
 			Eventually(appSetDepl).Should(k8sFixture.ExistByName())
 
@@ -338,36 +370,48 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(appSetDepl.Spec.Template.Spec.Volumes).Should(Equal([]corev1.Volume{
 				{
 					Name: "ssh-known-hosts",
-					ConfigMap: &corev1.ConfigMapVolumeSource{
-						Name:        "argocd-ssh-known-hosts-cm",
+					VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{
+						LocalObjectReference: corev1.LocalObjectReference{
+							Name: "argocd-ssh-known-hosts-cm",
+						},
 						DefaultMode: new(int32(420)),
-					},
+					}},
 				},
 				{
 					Name: "tls-certs",
-					ConfigMap: &corev1.ConfigMapVolumeSource{
-						Name:        "argocd-tls-certs-cm",
+					VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{
+						LocalObjectReference: corev1.LocalObjectReference{
+							Name: "argocd-tls-certs-cm",
+						},
 						DefaultMode: new(int32(420)),
-					},
+					}},
 				},
 				{
 					Name: "gpg-keys",
-					ConfigMap: &corev1.ConfigMapVolumeSource{
-						Name:        "argocd-gpg-keys-cm",
+					VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{
+						LocalObjectReference: corev1.LocalObjectReference{
+							Name: "argocd-gpg-keys-cm",
+						},
 						DefaultMode: new(int32(420)),
+					}},
+				},
+				{
+					Name: "gpg-keyring",
+					VolumeSource: corev1.VolumeSource{
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
 					},
 				},
 				{
-					Name:     "gpg-keyring",
-					EmptyDir: &corev1.EmptyDirVolumeSource{},
+					Name: "tmp",
+					VolumeSource: corev1.VolumeSource{
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
+					},
 				},
 				{
-					Name:     "tmp",
-					EmptyDir: &corev1.EmptyDirVolumeSource{},
-				},
-				{
-					Name:     "empty-dir-volume",
-					EmptyDir: &corev1.EmptyDirVolumeSource{},
+					Name: "empty-dir-volume",
+					VolumeSource: corev1.VolumeSource{
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
+					},
 				},
 			}))
 
@@ -379,7 +423,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 					Dex: &argov1beta1api.ArgoCDDexSpec{
 						Config: "test-config",
 						Volumes: []corev1.Volume{
-							{Name: "empty-dir-volume", EmptyDir: &corev1.EmptyDirVolumeSource{}},
+							{Name: "empty-dir-volume", VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}},
 						},
 						VolumeMounts: []corev1.VolumeMount{
 							{Name: "empty-dir-volume", MountPath: "/etc/test"},
@@ -392,8 +436,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCDRandomNS, "2m", "5s").Should(argocdFixture.HaveApplicationSetControllerStatus("Running"))
 
 			dexDeployment := &appsv1.Deployment{
-				Name:      "argocd-dex-server",
-				Namespace: argoCDRandomNS.Namespace,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd-dex-server",
+					Namespace: argoCDRandomNS.Namespace,
+				},
 			}
 			Eventually(dexDeployment).Should(k8sFixture.ExistByName())
 
@@ -429,17 +475,23 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			Expect(dexDeployment.Spec.Template.Spec.Volumes).To(Equal([]corev1.Volume{
 				{
-					Name:     "static-files",
-					EmptyDir: &corev1.EmptyDirVolumeSource{},
+					Name: "static-files",
+					VolumeSource: corev1.VolumeSource{
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
+					},
 				},
 				{
-					Name:     "dexconfig",
-					EmptyDir: &corev1.EmptyDirVolumeSource{},
+					Name: "dexconfig",
+					VolumeSource: corev1.VolumeSource{
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
+					},
 				},
 
 				{
-					Name:     "empty-dir-volume",
-					EmptyDir: &corev1.EmptyDirVolumeSource{},
+					Name: "empty-dir-volume",
+					VolumeSource: corev1.VolumeSource{
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
+					},
 				},
 			}))
 

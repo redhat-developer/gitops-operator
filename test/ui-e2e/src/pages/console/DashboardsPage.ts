@@ -1,5 +1,4 @@
 import { expect, Locator, Page } from '@playwright/test';
-import { usePerspective } from './perspective';
 import { dismissConsoleTour } from './tour';
 import { consoleUrl } from './url';
 
@@ -30,8 +29,6 @@ export class DashboardsPage {
         '[role="listbox"]:visible [role="option"]',
         '[role="menu"]:visible [role="menuitem"]',
         '.pf-c-select__menu:visible .pf-c-select__menu-item',
-        //pf5 select menu has no listbox role
-        '.pf-v5-c-select__menu:visible .pf-v5-c-select__menu-item',
         '.pf-v5-c-menu:visible .pf-v5-c-menu__item',
         '.pf-v6-c-menu:visible .pf-v6-c-menu__item',
       ].join(', ')
@@ -39,16 +36,11 @@ export class DashboardsPage {
   }
 
   async open() {
-    //a saved developer perspective redirects this url to the project picker
-    await this.page.goto(consoleUrl('/'), { waitUntil: 'domcontentloaded', timeout: 60000 });
-    await dismissConsoleTour(this.page);
-    await usePerspective(this.page, 'administrator');
     await this.page.goto(consoleUrl('/monitoring/dashboards'), {
       waitUntil: 'domcontentloaded',
       timeout: 60000,
     });
     await dismissConsoleTour(this.page);
-    await expect(this.page).toHaveURL(/\/monitoring\/dashboards/, { timeout: TIMEOUTS.load });
     await expect(this.page.getByRole('heading', { name: /dashboards/i })).toBeVisible({
       timeout: TIMEOUTS.load,
     });

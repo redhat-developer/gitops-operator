@@ -3,7 +3,6 @@ package controller
 import (
 	"context"
 	"errors"
-	"maps"
 	"reflect"
 	"testing"
 	"time"
@@ -61,7 +60,9 @@ func TestAdoptionRejectsDamagedRetryMetadata(t *testing.T) {
 			for _, key := range tt.remove {
 				delete(annotations, key)
 			}
-			maps.Copy(annotations, tt.values)
+			for key, value := range tt.values {
+				annotations[key] = value
+			}
 			damagedRun.SetAnnotations(annotations)
 			if err := dyn.Tracker().Update(agenticRunGVR, damagedRun, damagedRun.GetNamespace()); err != nil {
 				t.Fatal(err)

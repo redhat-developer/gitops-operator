@@ -7,10 +7,12 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes/scheme"
 
 	argoapp "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 	"github.com/stretchr/testify/assert"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 )
@@ -21,7 +23,9 @@ func TestReconcileArgoCD_reconcileApplicableClusterRole(t *testing.T) {
 
 	a := makeTestArgoCDForClusterConfig()
 	testClusterRole := &rbacv1.ClusterRole{
-		Name:  a.Name + "-" + a.Namespace + "-" + testApplicationController,
+		ObjectMeta: metav1.ObjectMeta{
+			Name: a.Name + "-" + a.Namespace + "-" + testApplicationController,
+		},
 		Rules: makeTestPolicyRules(),
 	}
 	assert.NoError(t, ReconcilerHook(a, testClusterRole, ""))
@@ -47,7 +51,9 @@ func TestReconcileArgoCD_reconcileMultipleClusterRoles(t *testing.T) {
 
 	a := makeTestArgoCDForClusterConfig()
 	testApplicableClusterRole := &rbacv1.ClusterRole{
-		Name:  a.Name + "-" + a.Namespace + "-" + testApplicationController,
+		ObjectMeta: metav1.ObjectMeta{
+			Name: a.Name + "-" + a.Namespace + "-" + testApplicationController,
+		},
 		Rules: makeTestPolicyRules(),
 	}
 
@@ -77,7 +83,9 @@ func TestReconcileArgoCD_notInClusterConfigNamespaces(t *testing.T) {
 
 	a := makeTestArgoCD()
 	testClusterRole := &rbacv1.ClusterRole{
-		Name:  a.Name + a.Namespace + "-" + testApplicationController,
+		ObjectMeta: metav1.ObjectMeta{
+			Name: a.Name + a.Namespace + "-" + testApplicationController,
+		},
 		Rules: makeTestPolicyRules(),
 	}
 	assert.NoError(t, ReconcilerHook(a, testClusterRole, ""))
@@ -265,7 +273,9 @@ func TestAdminClusterRoleMapper(t *testing.T) {
 		mapFunc := adminClusterRoleMapper(fakeClient)
 
 		nonAdminClusterRole := &rbacv1.ClusterRole{
-			Name: "not-admin",
+			ObjectMeta: metav1.ObjectMeta{
+				Name: "not-admin",
+			},
 		}
 
 		result := mapFunc(context.TODO(), nonAdminClusterRole)
@@ -280,7 +290,9 @@ func TestAdminClusterRoleMapper(t *testing.T) {
 
 		// Create admin cluster role
 		adminClusterRole := &rbacv1.ClusterRole{
-			Name: "admin",
+			ObjectMeta: metav1.ObjectMeta{
+				Name: "admin",
+			},
 		}
 
 		result := mapFunc(context.TODO(), adminClusterRole)
@@ -291,13 +303,17 @@ func TestAdminClusterRoleMapper(t *testing.T) {
 	t.Run("admin object with Argo CD instances returns reconcile requests", func(t *testing.T) {
 		// Create test Argo CD instances
 		argocd1 := &argoapp.ArgoCD{
-			Name:      "argocd-1",
-			Namespace: "namespace-1",
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "argocd-1",
+				Namespace: "namespace-1",
+			},
 		}
 
 		argocd2 := &argoapp.ArgoCD{
-			Name:      "argocd-2",
-			Namespace: "namespace-2",
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "argocd-2",
+				Namespace: "namespace-2",
+			},
 		}
 
 		// Create fake client with Argo CD instances
@@ -310,7 +326,9 @@ func TestAdminClusterRoleMapper(t *testing.T) {
 
 		// Create admin cluster role
 		adminClusterRole := &rbacv1.ClusterRole{
-			Name: "admin",
+			ObjectMeta: metav1.ObjectMeta{
+				Name: "admin",
+			},
 		}
 
 		result := mapFunc(context.TODO(), adminClusterRole)
@@ -321,12 +339,16 @@ func TestAdminClusterRoleMapper(t *testing.T) {
 		// Check that the reconcile requests contain the correct namespaced names
 		expectedRequests := []reconcile.Request{
 			{
-				Name:      "argocd-1",
-				Namespace: "namespace-1",
+				NamespacedName: client.ObjectKey{
+					Name:      "argocd-1",
+					Namespace: "namespace-1",
+				},
 			},
 			{
-				Name:      "argocd-2",
-				Namespace: "namespace-2",
+				NamespacedName: client.ObjectKey{
+					Name:      "argocd-2",
+					Namespace: "namespace-2",
+				},
 			},
 		}
 

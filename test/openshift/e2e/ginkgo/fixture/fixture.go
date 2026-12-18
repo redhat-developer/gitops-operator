@@ -37,6 +37,7 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	crdv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	apierr "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 const (
@@ -68,7 +69,7 @@ func EnsureParallelCleanSlate() {
 	// default instance only runs on openshift clusters
 	if RunningOnOpenShift() {
 		defaultOpenShiftGitOpsArgoCD := &argov1beta1api.ArgoCD{
-			Name: "openshift-gitops", Namespace: "openshift-gitops",
+			ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops", Namespace: "openshift-gitops"},
 		}
 		err := k8sClient.Get(context.Background(), client.ObjectKeyFromObject(defaultOpenShiftGitOpsArgoCD), defaultOpenShiftGitOpsArgoCD)
 		Expect(err).ToNot(HaveOccurred())
@@ -115,13 +116,13 @@ func EnsureSequentialCleanSlateWithError() error {
 	}
 
 	// Clean up old cluster-scoped role from 1-034
-	_ = k8sClient.Delete(ctx, &rbacv1.ClusterRole{Name: "custom-argocd-role"})
+	_ = k8sClient.Delete(ctx, &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: "custom-argocd-role"}})
 
 	// don't wait for openshift-gitops ArgoCD to exist, if it is on xKS cluster
 	// wait for openshift-gitops ArgoCD to exist, if it doesn't already
 	if RunningOnOpenShift() {
 		defaultOpenShiftGitOpsArgoCD := &argov1beta1api.ArgoCD{
-			Name: "openshift-gitops", Namespace: "openshift-gitops",
+			ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops", Namespace: "openshift-gitops"},
 		}
 		Eventually(defaultOpenShiftGitOpsArgoCD, "3m", "5s").Should(k8sFixture.ExistByName())
 
@@ -161,7 +162,7 @@ func EnsureSequentialCleanSlateWithError() error {
 		}
 
 		gitopsService := &gitopsoperatorv1alpha1.GitopsService{
-			Name: "cluster",
+			ObjectMeta: metav1.ObjectMeta{Name: "cluster"},
 		}
 		if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(gitopsService), gitopsService); err != nil {
 			return err
@@ -192,7 +193,9 @@ func EnsureSequentialCleanSlateWithError() error {
 
 		// Delete 'restricted-dropcaps' which is created by at least one test
 		scc := &securityv1.SecurityContextConstraints{
-			Name: "restricted-dropcaps",
+			ObjectMeta: metav1.ObjectMeta{
+				Name: "restricted-dropcaps",
+			},
 		}
 		if err := k8sClient.Delete(ctx, scc); err != nil {
 			if !apierr.IsNotFound(err) {
@@ -303,16 +306,17 @@ func CreateNamespace(name string) *corev1.Namespace {
 
 	k8sClient, _ := utils.GetE2ETestKubeClient()
 
-	ns := &corev1.Namespace{Name: name}
+	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: name}}
 	// If the Namespace already exists, delete it first
 	if err := k8sClient.Get(context.Background(), client.ObjectKeyFromObject(ns), ns); err == nil {
 		// Namespace exists, so delete it first
 		Expect(deleteNamespaceAndVerify(context.Background(), ns.Name, k8sClient)).To(Succeed())
 	}
 
-	ns = &corev1.Namespace{
+	ns = &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{
 		Name:   name,
-		Labels: NamespaceLabels}
+		Labels: NamespaceLabels,
+	}}
 
 	By("creating namespace '" + ns.Name + "'")
 
@@ -332,7 +336,7 @@ func CreateNamespaceWithCleanupFunc(name string) (*corev1.Namespace, func()) {
 func CreateManagedNamespace(name string, managedByNamespace string) *corev1.Namespace {
 	k8sClient, _ := utils.GetE2ETestKubeClient()
 
-	ns := &corev1.Namespace{Name: name}
+	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: name}}
 
 	// If the Namespace already exists, delete it first
 	if err := k8sClient.Get(context.Background(), client.ObjectKeyFromObject(ns), ns); err == nil {
@@ -340,12 +344,13 @@ func CreateManagedNamespace(name string, managedByNamespace string) *corev1.Name
 		Expect(deleteNamespaceAndVerify(context.Background(), ns.Name, k8sClient)).To(Succeed())
 	}
 
-	ns = &corev1.Namespace{
+	ns = &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{
 		Name: name,
 		Labels: map[string]string{
 			E2ETestLabelsKey:                E2ETestLabelsValue,
 			"argocd.argoproj.io/managed-by": managedByNamespace,
-		}}
+		},
+	}}
 
 	Expect(k8sClient.Create(context.Background(), ns)).To(Succeed())
 
@@ -362,7 +367,7 @@ func CreateManagedNamespaceWithCleanupFunc(name string, managedByNamespace strin
 func CreateClusterScopedManagedNamespace(name string, managedByArgoCDInstance string) *corev1.Namespace {
 	k8sClient, _ := utils.GetE2ETestKubeClient()
 
-	ns := &corev1.Namespace{Name: name}
+	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: name}}
 
 	// If the Namespace already exists, delete it first
 	if err := k8sClient.Get(context.Background(), client.ObjectKeyFromObject(ns), ns); err == nil {
@@ -370,12 +375,13 @@ func CreateClusterScopedManagedNamespace(name string, managedByArgoCDInstance st
 		Expect(deleteNamespaceAndVerify(context.Background(), ns.Name, k8sClient)).To(Succeed())
 	}
 
-	ns = &corev1.Namespace{
+	ns = &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{
 		Name: name,
 		Labels: map[string]string{
 			E2ETestLabelsKey: E2ETestLabelsValue,
 			"argocd.argoproj.io/managed-by-cluster-argocd": managedByArgoCDInstance,
-		}}
+		},
+	}}
 
 	Expect(k8sClient.Create(context.Background(), ns)).To(Succeed())
 
@@ -438,7 +444,7 @@ func GetEnvInOperatorSubscriptionOrDeployment(key string) (*string, error) {
 	}
 
 	if EnvNonOLM() {
-		depl := &appsv1.Deployment{Name: "openshift-gitops-operator-controller-manager", Namespace: "openshift-gitops-operator"}
+		depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-operator-controller-manager", Namespace: "openshift-gitops-operator"}}
 
 		return deploymentFixture.GetEnv(depl, "manager", key)
 
@@ -458,7 +464,7 @@ func GetEnvInOperatorSubscriptionOrDeployment(key string) (*string, error) {
 
 	} else {
 
-		sub := &olmv1alpha1.Subscription{Name: "openshift-gitops-operator", Namespace: "openshift-gitops-operator"}
+		sub := &olmv1alpha1.Subscription{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-operator", Namespace: "openshift-gitops-operator"}}
 		if err := k8sClient.Get(context.Background(), client.ObjectKeyFromObject(sub), sub); err != nil {
 			return nil, err
 		}
@@ -474,7 +480,7 @@ func SetEnvInOperatorSubscriptionOrDeployment(key string, value string) {
 
 	k8sClient, _ := utils.GetE2ETestKubeClient()
 	if EnvNonOLM() {
-		depl := &appsv1.Deployment{Name: "openshift-gitops-operator-controller-manager", Namespace: "openshift-gitops-operator"}
+		depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-operator-controller-manager", Namespace: "openshift-gitops-operator"}}
 
 		deploymentFixture.SetEnv(depl, "manager", key, value)
 
@@ -493,7 +499,7 @@ func SetEnvInOperatorSubscriptionOrDeployment(key string, value string) {
 
 	} else {
 
-		sub := &olmv1alpha1.Subscription{Name: "openshift-gitops-operator", Namespace: "openshift-gitops-operator"}
+		sub := &olmv1alpha1.Subscription{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-operator", Namespace: "openshift-gitops-operator"}}
 		Expect(k8sClient.Get(context.Background(), client.ObjectKeyFromObject(sub), sub)).To(Succeed())
 
 		subscriptionFixture.SetEnv(sub, key, value)
@@ -541,7 +547,7 @@ func RemoveEnvFromOperatorSubscriptionOrDeployment(key string) error {
 	}
 
 	if EnvNonOLM() {
-		depl := &appsv1.Deployment{Name: "openshift-gitops-operator-controller-manager", Namespace: "openshift-gitops-operator"}
+		depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-operator-controller-manager", Namespace: "openshift-gitops-operator"}}
 
 		deploymentFixture.RemoveEnv(depl, "manager", key)
 
@@ -563,7 +569,7 @@ func RemoveEnvFromOperatorSubscriptionOrDeployment(key string) error {
 
 	} else {
 
-		sub := &olmv1alpha1.Subscription{Name: "openshift-gitops-operator", Namespace: "openshift-gitops-operator"}
+		sub := &olmv1alpha1.Subscription{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-operator", Namespace: "openshift-gitops-operator"}}
 		if err := k8sClient.Get(context.Background(), client.ObjectKeyFromObject(sub), sub); err != nil {
 			return err
 		}
@@ -607,7 +613,7 @@ func RestoreSubscriptionToDefault() {
 
 	if EnvNonOLM() {
 
-		depl := &appsv1.Deployment{Name: "openshift-gitops-operator-controller-manager", Namespace: "openshift-gitops-operator"}
+		depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-operator-controller-manager", Namespace: "openshift-gitops-operator"}}
 
 		// ARGOCD_IMAGE is removed only here. On OLM the CSV keeps it on the Deployment, so waiting for it to disappear fails BeforeEach.
 		envVarsToRemove := append(append([]string{}, optionalEnvVarsToRemove...), "ARGOCD_IMAGE")
@@ -637,7 +643,7 @@ func RestoreSubscriptionToDefault() {
 
 	} else {
 
-		sub := &olmv1alpha1.Subscription{Name: "openshift-gitops-operator", Namespace: "openshift-gitops-operator"}
+		sub := &olmv1alpha1.Subscription{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-operator", Namespace: "openshift-gitops-operator"}}
 		err := k8sClient.Get(context.Background(), client.ObjectKeyFromObject(sub), sub)
 		Expect(err).ToNot(HaveOccurred())
 
@@ -820,7 +826,9 @@ func deleteNamespaceAndVerify(ctx context.Context, namespaceParam string, k8sCli
 	if err := wait.PollUntilContextTimeout(ctx, time.Second*5, time.Minute*6, true, func(ctx context.Context) (done bool, err error) {
 		// Delete the namespace, if it exists
 		namespace := corev1.Namespace{
-			Name: namespaceParam,
+			ObjectMeta: metav1.ObjectMeta{
+				Name: namespaceParam,
+			},
 		}
 		if err := k8sClient.Delete(ctx, &namespace); err != nil {
 			if !apierr.IsNotFound(err) {

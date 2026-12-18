@@ -27,6 +27,7 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -48,7 +49,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			ctx = context.Background()
 
 			if !fixture.RunningOnOpenShift() {
-				ns := &corev1.Namespace{Name: rolloutNamespace}
+				ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: rolloutNamespace}}
 				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(ns), ns); err != nil {
 					Expect(k8sClient.Create(ctx, ns)).To(Succeed())
 				}
@@ -67,24 +68,26 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating namespace-scoped RolloutManager instance")
 			rolloutManager = &rolloutmanagerv1alpha1.RolloutManager{
-				Name:      "test-rollout-manager",
-				Namespace: rolloutNamespace,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "test-rollout-manager",
+					Namespace: rolloutNamespace,
+				},
 			}
 			Expect(k8sClient.Create(ctx, rolloutManager)).To(Succeed())
 
 			By("waiting for Argo Rollouts deployment to be created and become available")
-			depl := &appsv1.Deployment{Name: "argo-rollouts", Namespace: rolloutNamespace}
+			depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argo-rollouts", Namespace: rolloutNamespace}}
 			Eventually(depl, "2m", "2s").Should(k8sFixture.ExistByName())
 
 			By("verifying Argo Rollouts Secret has the custom labels")
 			labelKey := "operator.argoproj.io/tracked-by"
 			labelValue := "argocd"
-			secret := &corev1.Secret{Name: "argo-rollouts-notification-secret", Namespace: rolloutNamespace}
+			secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "argo-rollouts-notification-secret", Namespace: rolloutNamespace}}
 			Eventually(secret, "2m", "1s").Should(k8sFixture.ExistByName())
 			Expect(secret.Labels).Should(HaveKeyWithValue(labelKey, labelValue))
 
 			By("verifying Argo Rollouts ConfigMap has the custom labels")
-			configMap := &corev1.ConfigMap{Name: "argo-rollouts-config", Namespace: rolloutNamespace}
+			configMap := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "argo-rollouts-config", Namespace: rolloutNamespace}}
 			Eventually(configMap, "2m", "1s").Should(k8sFixture.ExistByName())
 			Expect(configMap.Labels).Should(HaveKeyWithValue(labelKey, labelValue))
 
@@ -98,12 +101,12 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Expect(k8sClient.Patch(ctx, rolloutManager, patch)).To(Succeed())
 
 			By("ensures that custom labels persist in configmap after RolloutManager updates")
-			configMap = &corev1.ConfigMap{Name: "argo-rollouts-config", Namespace: rolloutNamespace}
+			configMap = &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "argo-rollouts-config", Namespace: rolloutNamespace}}
 			Eventually(configMap, "2m", "1s").Should(k8sFixture.ExistByName())
 			Expect(configMap.Labels).Should(HaveKeyWithValue(labelKey, labelValue))
 
 			By("ensures that custom labels persist in secret after RolloutManager updates")
-			secret = &corev1.Secret{Name: "argo-rollouts-notification-secret", Namespace: rolloutNamespace}
+			secret = &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "argo-rollouts-notification-secret", Namespace: rolloutNamespace}}
 			Eventually(secret, "2m", "1s").Should(k8sFixture.ExistByName())
 			Expect(secret.Labels).Should(HaveKeyWithValue(labelKey, labelValue))
 		})

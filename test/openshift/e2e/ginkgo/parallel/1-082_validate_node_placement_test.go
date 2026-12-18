@@ -30,6 +30,7 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -55,9 +56,11 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name:      "example-argocd",
-				Namespace: ns.Name,
-				Spec:      argov1beta1api.ArgoCDSpec{},
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "example-argocd",
+					Namespace: ns.Name,
+				},
+				Spec: argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
@@ -78,7 +81,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			for _, deploymentName := range deploymentNameList {
 
-				depl := &appsv1.Deployment{Name: deploymentName, Namespace: ns.Name}
+				depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: deploymentName, Namespace: ns.Name}}
 				Expect(depl).To(k8sFixture.ExistByName())
 
 				Eventually(depl).Should(deploymentFixture.HaveTemplateSpecNodeSelector(map[string]string{"key1": "value1", "kubernetes.io/os": "linux"}))
@@ -86,7 +89,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			}
 
 			By("verifying that Argo CD StatefulSet uses the nodeSelector value from ArgoCD CR")
-			statefulSet := &appsv1.StatefulSet{Name: "example-argocd-application-controller", Namespace: ns.Name}
+			statefulSet := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-application-controller", Namespace: ns.Name}}
 			Eventually(statefulSet).Should(k8sFixture.ExistByName())
 			Eventually(statefulSet).Should(statefulsetFixture.HaveTemplateSpecNodeSelector(map[string]string{"key1": "value1", "kubernetes.io/os": "linux"}))
 
@@ -105,7 +108,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("verifying the Argo CD Deployments are updated to include the toleration change in nodePlacement of CR")
 			for _, deploymentName := range deploymentNameList {
 
-				depl := &appsv1.Deployment{Name: deploymentName, Namespace: ns.Name}
+				depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: deploymentName, Namespace: ns.Name}}
 				Expect(depl).To(k8sFixture.ExistByName())
 
 				Eventually(depl).Should(deploymentFixture.HaveTemplateSpecNodeSelector(map[string]string{"key1": "value1", "kubernetes.io/os": "linux"}))

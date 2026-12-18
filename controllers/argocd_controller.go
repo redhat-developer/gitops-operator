@@ -32,6 +32,7 @@ import (
 	"github.com/redhat-developer/gitops-operator/common"
 	"github.com/redhat-developer/gitops-operator/controllers/util"
 	"k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -170,7 +171,9 @@ func (r *ReconcileArgoCDRoute) Reconcile(ctx context.Context, request reconcile.
 
 func newConsoleLink(href, text string) *console.ConsoleLink {
 	return &console.ConsoleLink{
-		Name: consoleLinkName,
+		ObjectMeta: metav1.ObjectMeta{
+			Name: consoleLinkName,
+		},
 		Spec: console.ConsoleLinkSpec{
 			Link: console.Link{
 				Text: text,
@@ -194,7 +197,7 @@ func (r *ReconcileArgoCDRoute) deleteConsoleLinkIfPresent(ctx context.Context, l
 		return err
 	}
 	log.Info("Deleting ConsoleLink", "ConsoleLink.Name", consoleLinkName)
-	return r.Client.Delete(ctx, &console.ConsoleLink{Name: consoleLinkName})
+	return r.Client.Delete(ctx, &console.ConsoleLink{ObjectMeta: metav1.ObjectMeta{Name: consoleLinkName}})
 }
 
 func imageDataURL(data string) string {

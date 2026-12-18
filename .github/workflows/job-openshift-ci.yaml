@@ -1,6 +1,10 @@
 name: Trigger openshift-ci automation
+
 on:
-  create
+  workflow_call:
+    secrets:
+      ACTIONS_KEY:
+        required: true
 
 permissions:
   contents: read
@@ -12,7 +16,7 @@ jobs:
     steps:
       - name: Test
         run: |
-          export BRANCH=${{ github.event.ref }}
+          export BRANCH=${{ github.ref_name }}
           echo $BRANCH
           # The release branch pattern changed between 1.22 and 1.23
           if [[ $BRANCH = v* ]] || [[ $BRANCH = release-* ]]; then
@@ -23,6 +27,6 @@ jobs:
               https://api.github.com/repos/kamuserbot/release/dispatches \
               -d '{"event_type":"Trigger workflow for '"$BRANCH"'","client_payload":{"branch":  "'"$BRANCH"'"}}'
             echo "Request sent!"
-          else 
+          else
             echo "skipping Workflow activation"
           fi

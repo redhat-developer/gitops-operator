@@ -32,6 +32,7 @@ import (
 	secretFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/secret"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -76,7 +77,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating a namespace-scoped ArgoCD instance with the server Route enabled")
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: argoCDNS.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: argoCDNS.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{Enabled: true},
@@ -89,7 +90,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("verifying argocd-cm has resource.sensitive.mask.annotations set to openshift.io/token-secret.value")
-			argocdCM := &corev1.ConfigMap{Name: "argocd-cm", Namespace: argoCDNS.Name}
+			argocdCM := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "argocd-cm", Namespace: argoCDNS.Name}}
 			Eventually(argocdCM).Should(k8sFixture.ExistByName())
 			Eventually(argocdCM).Should(configmapFixture.HaveStringDataKeyValue("resource.sensitive.mask.annotations", tokenAnnotationKey))
 
@@ -116,7 +117,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating an ArgoCD Application that deploys a kubernetes.io/dockercfg secret (the git source does NOT include the sensitive annotation)")
 			app := &argocdv1alpha1.Application{
-				Name: "dockercfg-test-app", Namespace: argoCDNS.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "dockercfg-test-app", Namespace: argoCDNS.Name},
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Project: "default",
 					Source: &argocdv1alpha1.ApplicationSource{
@@ -145,7 +146,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Eventually(app, "5m", "5s").Should(appFixture.HaveSyncStatusCode(argocdv1alpha1.SyncStatusCodeSynced))
 
 			By("simulating OpenShift behavior: adding openshift.io/token-secret.value to the live secret")
-			secret := &corev1.Secret{Name: "dockercfg-token-secret", Namespace: appNS.Name}
+			secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "dockercfg-token-secret", Namespace: appNS.Name}}
 			Eventually(secret).Should(k8sFixture.ExistByName())
 			secretFixture.Update(secret, func(s *corev1.Secret) {
 				if s.Annotations == nil {

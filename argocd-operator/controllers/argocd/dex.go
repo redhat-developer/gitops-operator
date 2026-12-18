@@ -378,12 +378,16 @@ func (r *ReconcileArgoCD) reconcileDexDeployment(cr *argoproj.ArgoCD) error {
 
 	dexVolumes := []corev1.Volume{
 		{
-			Name:     "static-files",
-			EmptyDir: &corev1.EmptyDirVolumeSource{},
+			Name: "static-files",
+			VolumeSource: corev1.VolumeSource{
+				EmptyDir: &corev1.EmptyDirVolumeSource{},
+			},
 		},
 		{
-			Name:     "dexconfig",
-			EmptyDir: &corev1.EmptyDirVolumeSource{},
+			Name: "dexconfig",
+			VolumeSource: corev1.VolumeSource{
+				EmptyDir: &corev1.EmptyDirVolumeSource{},
+			},
 		},
 	}
 
@@ -439,9 +443,11 @@ func (r *ReconcileArgoCD) reconcileDexDeployment(cr *argoproj.ArgoCD) error {
 		Name:            "dex",
 		Env:             dexEnv,
 		LivenessProbe: &corev1.Probe{
-			HTTPGet: &corev1.HTTPGetAction{
-				Path: "/healthz/live",
-				Port: intstr.FromInt(common.ArgoCDDefaultDexMetricsPort),
+			ProbeHandler: corev1.ProbeHandler{
+				HTTPGet: &corev1.HTTPGetAction{
+					Path: "/healthz/live",
+					Port: intstr.FromInt(common.ArgoCDDefaultDexMetricsPort),
+				},
 			},
 			InitialDelaySeconds: 60,
 			PeriodSeconds:       30,

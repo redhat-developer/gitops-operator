@@ -15,6 +15,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -38,8 +39,8 @@ func agenticOperatorFixture(t *testing.T) client.Client {
 		}
 	}
 	argoCD := &argoapp.ArgoCD{
-		Name: common.ArgoCDInstanceName, Namespace: testServiceNamespace,
-		Spec: argoapp.ArgoCDSpec{AI: &argoapp.ArgoCDAISpec{Troubleshooting: true}},
+		ObjectMeta: metav1.ObjectMeta{Name: common.ArgoCDInstanceName, Namespace: testServiceNamespace},
+		Spec:       argoapp.ArgoCDSpec{AI: &argoapp.ArgoCDAISpec{Troubleshooting: true}},
 	}
 	return fake.NewClientBuilder().WithScheme(scheme).WithObjects(argoCD).Build()
 }
@@ -231,15 +232,15 @@ func TestGitOpsAIControllerReconciler(t *testing.T) {
 	}
 	const operatorNS, argocdNS = "openshift-gitops-operator", "openshift-gitops"
 	argoCD := &argoapp.ArgoCD{
-		Name: common.ArgoCDInstanceName, Namespace: argocdNS,
-		Spec: argoapp.ArgoCDSpec{AI: &argoapp.ArgoCDAISpec{Troubleshooting: true}},
+		ObjectMeta: metav1.ObjectMeta{Name: common.ArgoCDInstanceName, Namespace: argocdNS},
+		Spec:       argoapp.ArgoCDSpec{AI: &argoapp.ArgoCDAISpec{Troubleshooting: true}},
 	}
 	cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(argoCD).Build()
 	r := &GitOpsAIControllerReconciler{
 		Client: cl, EnableAIFeatures: true,
 		OperatorNamespace: operatorNS,
 	}
-	request := reconcile.Request{Name: common.ArgoCDInstanceName, Namespace: argocdNS}
+	request := reconcile.Request{NamespacedName: types.NamespacedName{Name: common.ArgoCDInstanceName, Namespace: argocdNS}}
 	ctx := context.Background()
 	if _, err := r.Reconcile(ctx, request); err != nil {
 		t.Fatal(err)
@@ -273,8 +274,8 @@ func TestAgenticDeploymentIsStableAcrossArgoCDInstances(t *testing.T) {
 	cl := agenticOperatorFixture(t)
 	ctx := context.Background()
 	second := &argoapp.ArgoCD{
-		Name: "team-b-argocd", Namespace: "team-b",
-		Spec: argoapp.ArgoCDSpec{AI: &argoapp.ArgoCDAISpec{Troubleshooting: true}},
+		ObjectMeta: metav1.ObjectMeta{Name: "team-b-argocd", Namespace: "team-b"},
+		Spec:       argoapp.ArgoCDSpec{AI: &argoapp.ArgoCDAISpec{Troubleshooting: true}},
 	}
 	if err := cl.Create(ctx, second); err != nil {
 		t.Fatal(err)
