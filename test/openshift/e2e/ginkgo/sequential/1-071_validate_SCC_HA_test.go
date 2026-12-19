@@ -30,7 +30,6 @@ import (
 	podFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/pod"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -55,9 +54,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			nodeFixture.ExpectHasAtLeastXNodes(3)
 
 			scc := &securityv1.SecurityContextConstraints{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "restricted-dropcaps",
-				},
+				Name: "restricted-dropcaps",
 			}
 			if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(scc), scc); err == nil {
 				Expect(k8sClient.Delete(ctx, scc)).To(Succeed())
@@ -66,9 +63,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			}
 
 			scc = &securityv1.SecurityContextConstraints{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "restricted-dropcaps",
-				},
+				Name:                     "restricted-dropcaps",
 				AllowHostDirVolumePlugin: false,
 				AllowHostIPC:             false,
 				AllowHostNetwork:         false,
@@ -126,7 +121,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating simple namespace-scoped Argo CD instance")
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Name: "argocd", Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{
@@ -178,11 +173,11 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			var pods corev1.PodList
 			Expect(k8sClient.List(ctx, &pods, &client.ListOptions{Namespace: ns.Name})).To(Succeed())
 
-			redisServer1Pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "argocd-redis-ha-server-1", Namespace: ns.Name}}
+			redisServer1Pod := &corev1.Pod{Name: "argocd-redis-ha-server-1", Namespace: ns.Name}
 			Eventually(redisServer1Pod, "3m", "1s").Should(k8sFixture.ExistByName())
 			Eventually(redisServer1Pod, "3m", "1s").Should(podFixture.HavePhase(corev1.PodRunning))
 
-			redisServer2Pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "argocd-redis-ha-server-2", Namespace: ns.Name}}
+			redisServer2Pod := &corev1.Pod{Name: "argocd-redis-ha-server-2", Namespace: ns.Name}
 			Eventually(redisServer2Pod, "3m", "1s").Should(k8sFixture.ExistByName())
 			Eventually(redisServer2Pod, "3m", "1s").Should(podFixture.HavePhase(corev1.PodRunning))
 

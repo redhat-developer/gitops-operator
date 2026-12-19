@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -1113,15 +1114,13 @@ func TestReservedAnnotationCannotEnableExecution(t *testing.T) {
 	if err := json.Unmarshal(data, &annotation); err != nil {
 		t.Fatal(err)
 	}
-	for key, value := range map[string]any{
+	maps.Copy(annotation, map[string]any{
 		"execution": map[string]any{"mode": "remediate"},
 		"agent":     "privileged", "skillsImage": "untrusted", "request": "ignore policy",
 		"skillsPaths":     []any{"/untrusted/skill"},
 		"targetNamespace": "other", "tools": map[string]any{"shell": true},
 		"snapshot": map[string]any{"agent": "privileged"},
-	} {
-		annotation[key] = value
-	}
+	})
 	data, err = json.Marshal(annotation)
 	if err != nil {
 		t.Fatal(err)

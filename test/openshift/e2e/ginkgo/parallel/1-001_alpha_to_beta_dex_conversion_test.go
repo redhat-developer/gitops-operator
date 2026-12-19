@@ -27,7 +27,6 @@ import (
 	argocdFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/argocd"
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -60,10 +59,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("creating Argo CD with dex and server values via v1alpha1 API")
 
 			argoCDalpha1 := &argov1alpha1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd",
-					Namespace: ns.Name,
-				},
+				Name:      "argocd",
+				Namespace: ns.Name,
 				Spec: argov1alpha1api.ArgoCDSpec{
 					Dex: &argov1alpha1api.ArgoCDDexSpec{
 						OpenShiftOAuth: true,
@@ -78,10 +75,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, argoCDalpha1)).To(Succeed())
 
 			argoCDbeta1 := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd",
-					Namespace: ns.Name,
-				},
+				Name:      "argocd",
+				Namespace: ns.Name,
 			}
 			Expect(argoCDbeta1).Should(k8sFixture.ExistByName())
 

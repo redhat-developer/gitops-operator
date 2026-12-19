@@ -284,7 +284,8 @@ func MapOpenShiftTLSGroupsToGoCurveIDs(groups []configv1.TLSGroup, component str
 }
 
 // supportedOpenSSLTLSGroups lists OpenShift TLS groups whose IANA names are
-// accepted by OpenSSL 3.5+ (HAProxy alpine, httpd SSLOpenSSLConfCmd Groups, etc.).
+// accepted by OpenSSL 3.5+ (HAProxy alpine, Redis tls-groups, httpd
+// SSLOpenSSLConfCmd Groups, etc.).
 var supportedOpenSSLTLSGroups = map[configv1.TLSGroup]struct{}{
 	configv1.TLSGroupX25519:             {},
 	configv1.TLSGroupSecP256r1:          {},

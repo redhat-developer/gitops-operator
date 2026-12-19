@@ -30,7 +30,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	schedulingv1 "k8s.io/api/scheduling/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	utilrand "k8s.io/apimachinery/pkg/util/rand"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -92,7 +91,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		var ensureTestPriorityClass = func(name string, value int32) {
 			preemptionPolicy := corev1.PreemptNever
 			pc := &schedulingv1.PriorityClass{
-				ObjectMeta:       metav1.ObjectMeta{Name: name},
+				Name:             name,
 				Value:            value,
 				PreemptionPolicy: &preemptionPolicy,
 			}
@@ -138,7 +137,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			enabled := true
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Name: "argocd", Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					PriorityClassName: testPriorityClassName,
 					ApplicationSet: &argov1beta1api.ArgoCDApplicationSet{
@@ -192,7 +191,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			enabled := true
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Name: "argocd", Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					ApplicationSet: &argov1beta1api.ArgoCDApplicationSet{
 						Enabled: &enabled,

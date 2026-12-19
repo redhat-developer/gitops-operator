@@ -26,7 +26,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
@@ -111,12 +110,12 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			GinkgoHelper()
 			By("verifying Role exists in " + ns)
 			Eventually(&rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{Name: imageUpdaterRoleName(ns), Namespace: ns},
+				Name: imageUpdaterRoleName(ns), Namespace: ns,
 			}, "2m", "5s").Should(k8sFixture.ExistByName())
 
 			By("verifying RoleBinding exists in " + ns)
 			Eventually(&rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{Name: imageUpdaterRoleBindingName(ns), Namespace: ns},
+				Name: imageUpdaterRoleBindingName(ns), Namespace: ns,
 			}, "2m", "5s").Should(k8sFixture.ExistByName())
 		}
 
@@ -125,12 +124,12 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			GinkgoHelper()
 			By("verifying Role is absent in " + ns)
 			Consistently(&rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{Name: imageUpdaterRoleName(ns), Namespace: ns},
+				Name: imageUpdaterRoleName(ns), Namespace: ns,
 			}, "15s", "3s").Should(k8sFixture.NotExistByName())
 
 			By("verifying RoleBinding is absent in " + ns)
 			Consistently(&rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{Name: imageUpdaterRoleBindingName(ns), Namespace: ns},
+				Name: imageUpdaterRoleBindingName(ns), Namespace: ns,
 			}, "15s", "3s").Should(k8sFixture.NotExistByName())
 		}
 
@@ -139,12 +138,12 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			GinkgoHelper()
 			By("verifying Role is pruned from " + ns)
 			Eventually(&rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{Name: imageUpdaterRoleName(ns), Namespace: ns},
+				Name: imageUpdaterRoleName(ns), Namespace: ns,
 			}, "2m", "5s").Should(k8sFixture.NotExistByName())
 
 			By("verifying RoleBinding is pruned from " + ns)
 			Eventually(&rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{Name: imageUpdaterRoleBindingName(ns), Namespace: ns},
+				Name: imageUpdaterRoleBindingName(ns), Namespace: ns,
 			}, "2m", "5s").Should(k8sFixture.NotExistByName())
 		}
 
@@ -169,10 +168,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating ArgoCD CR with Image Updater enabled and IMAGE_UPDATER_WATCH_NAMESPACES=app-dyn-* (glob)")
 			argoCD = &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argocdName,
-					Namespace: argoNamespace.Name,
-				},
+				Name:      argocdName,
+				Namespace: argoNamespace.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					ImageUpdater: argov1beta1api.ArgoCDImageUpdaterSpec{
 						Enabled: true,
@@ -192,10 +189,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying IMAGE_UPDATER_WATCH_NAMESPACES in the deployment is set to app-dyn-1")
 			imageUpdaterDeployment := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      fmt.Sprintf("%s-argocd-image-updater-controller", argocdName),
-					Namespace: argoNamespace.Name,
-				},
+				Name:      fmt.Sprintf("%s-argocd-image-updater-controller", argocdName),
+				Namespace: argoNamespace.Name,
 			}
 			Eventually(imageUpdaterDeployment, "2m", "5s").Should(
 				deplFixture.HaveContainerWithEnvVar("IMAGE_UPDATER_WATCH_NAMESPACES", "app-dyn-1", 0),
@@ -256,10 +251,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating ArgoCD CR with Image Updater enabled and IMAGE_UPDATER_WATCH_NAMESPACES=app-ns-* (glob)")
 			argoCD = &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argocdName,
-					Namespace: argoNamespace.Name,
-				},
+				Name:      argocdName,
+				Namespace: argoNamespace.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					ImageUpdater: argov1beta1api.ArgoCDImageUpdaterSpec{
 						Enabled: true,
@@ -283,11 +276,9 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying IMAGE_UPDATER_WATCH_NAMESPACES env var in the deployment is expanded to concrete namespaces")
 			imageUpdaterDeployment := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					// Deployment name: {argocd-name}-argocd-image-updater-controller
-					Name:      fmt.Sprintf("%s-argocd-image-updater-controller", argocdName),
-					Namespace: argoNamespace.Name,
-				},
+				// Deployment name: {argocd-name}-argocd-image-updater-controller
+				Name:      fmt.Sprintf("%s-argocd-image-updater-controller", argocdName),
+				Namespace: argoNamespace.Name,
 			}
 			// resolveImageUpdaterWatchNamespaces sorts within each pattern's matches, so
 			// app-ns-1 comes before app-ns-2.

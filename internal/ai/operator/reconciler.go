@@ -15,7 +15,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -73,7 +72,7 @@ func (r *GitOpsAIControllerReconciler) managedResourceEventHandler() handler.Eve
 		// An empty namespace cannot identify an ArgoCD. It identifies one shared
 		// reconciliation instead, regardless of which instance provisioned the
 		// resources. API lookups happen in reconciliation so errors are retried.
-		return []reconcile.Request{{NamespacedName: types.NamespacedName{Name: ServiceName}}}
+		return []reconcile.Request{{Name: ServiceName}}
 	})
 }
 
@@ -244,7 +243,7 @@ func ensureNamespace(ctx context.Context, cl client.Client, name string) error {
 		return err
 	}
 	return cl.Create(ctx, &corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{Name: name},
+		Name: name,
 	})
 }
 
@@ -315,7 +314,7 @@ func cleanupAIController(ctx context.Context, cl client.Client, ns, runNS string
 		NewEnrollmentRoleBinding(ns), NewEnrollmentRole(ns),
 		NewClusterRoleBinding(ns), NewClusterRole(),
 		NewServiceAccount(ns),
-		&corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: ServiceName + "-tls", Namespace: ns}},
+		&corev1.Secret{Name: ServiceName + "-tls", Namespace: ns},
 	}
 	for _, obj := range objects {
 		if err := cl.Get(ctx, client.ObjectKeyFromObject(obj), obj); err != nil {

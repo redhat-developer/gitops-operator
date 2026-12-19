@@ -9,7 +9,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	testclient "k8s.io/client-go/kubernetes/fake"
@@ -121,12 +120,10 @@ func TestReconcileRoleBinding_for_Managed_Teminating_Namespace(t *testing.T) {
 
 	// Create a configmap with an invalid finalizer in the "managedNS".
 	configMap := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "dummy",
-			Namespace: "managedNS",
-			Finalizers: []string{
-				"nonexistent.finalizer/dummy",
-			},
+		Name:      "dummy",
+		Namespace: "managedNS",
+		Finalizers: []string{
+			"nonexistent.finalizer/dummy",
 		},
 	}
 	assert.NoError(t, r.Create(
@@ -172,7 +169,7 @@ func TestReconcileArgoCD_reconcileClusterRoleBinding(t *testing.T) {
 	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
 	workloadIdentifier := "x"
-	expectedClusterRole := &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: workloadIdentifier}}
+	expectedClusterRole := &rbacv1.ClusterRole{Name: workloadIdentifier}
 
 	assert.NoError(t, r.reconcileClusterRoleBinding(workloadIdentifier, expectedClusterRole, a))
 
@@ -202,7 +199,7 @@ func TestReconcileArgoCD_reconcileClusterRoleBinding_disabled(t *testing.T) {
 	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, runtimeObjs)
 	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 	workloadIdentifier := "x"
-	expectedClusterRole := &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: workloadIdentifier}}
+	expectedClusterRole := &rbacv1.ClusterRole{Name: workloadIdentifier}
 
 	// Disable creation of default ClusterRole, hence RoleBinding won't be created either.
 	a.Spec.DefaultClusterScopedRoleDisabled = true

@@ -35,7 +35,6 @@ import (
 	secretFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/secret"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -71,7 +70,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: test_1_30_argo1.Name},
+				Name: "argocd", Namespace: test_1_30_argo1.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{
@@ -90,7 +89,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("verifying Argo CD Server's Route has the expected values")
-			r := &routev1.Route{ObjectMeta: metav1.ObjectMeta{Name: "argocd-server", Namespace: test_1_30_argo1.Name}}
+			r := &routev1.Route{Name: "argocd-server", Namespace: test_1_30_argo1.Name}
 			Eventually(r).Should(k8sFixture.ExistByName())
 
 			Expect(r).Should(routeFixture.HavePort(intstr.FromString("https")))
@@ -100,7 +99,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("verifying the Route was successfully admitted, and ths TLS Secret exists")
 			Eventually(r, "3m", "5s").Should(routeFixture.HaveAdmittedIngress())
 
-			secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "argocd-server-tls", Namespace: test_1_30_argo1.Name}}
+			secret := &corev1.Secret{Name: "argocd-server-tls", Namespace: test_1_30_argo1.Name}
 			Eventually(secret).Should(k8sFixture.ExistByName())
 			Eventually(secret, "2m", "5s").Should(secretFixture.HaveNonEmptyKeyValue("tls.crt"))
 

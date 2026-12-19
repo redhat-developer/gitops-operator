@@ -35,7 +35,6 @@ import (
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -100,7 +99,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating an Argo CD Application targeting the Argo CD namespace")
 			app = &argocdv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{Name: "validate-machine-config", Namespace: ns.Name},
+				Name: "validate-machine-config", Namespace: ns.Name,
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Source: &argocdv1alpha1.ApplicationSource{
 						Path:           "./test/examples/nginx",
@@ -135,7 +134,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			for _, deplToVerify := range deploymentsToVerify {
 
 				depl := &appsv1.Deployment{
-					ObjectMeta: metav1.ObjectMeta{Name: deplToVerify, Namespace: ns.Name},
+					Name: deplToVerify, Namespace: ns.Name,
 				}
 				Eventually(depl).Should(k8sFixture.ExistByName())
 
@@ -151,10 +150,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			}
 
 			ss := &appsv1.StatefulSet{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-application-controller",
-					Namespace: ns.Name,
-				},
+				Name:      "argocd-application-controller",
+				Namespace: ns.Name,
 			}
 			Eventually(ss).Should(k8sFixture.ExistByName())
 			Eventually(ss).Should(statefulsetFixture.HaveReplicas(1))
@@ -175,7 +172,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying repo server Deployment moves back to a single replica")
 			repoServerDepl := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd-repo-server", Namespace: ns.Name},
+				Name: "argocd-repo-server", Namespace: ns.Name,
 			}
 			Eventually(repoServerDepl).Should(k8sFixture.ExistByName())
 			Eventually(repoServerDepl).Should(deploymentFixture.HaveReplicas(1))
@@ -205,7 +202,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating an Argo CD Application that manages the cluster-scoped Image resource")
 			imageApp := &argocdv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{Name: "image", Namespace: ns.Name},
+				Name: "image", Namespace: ns.Name,
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Source: &argocdv1alpha1.ApplicationSource{
 						Path:           "test/examples/image",
@@ -240,7 +237,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				_ = k8sClient.Delete(ctx, imageApp)
 				Eventually(imageApp).Should(k8sFixture.NotExistByName())
 
-				k8sFixture.Update(&configv1.Image{ObjectMeta: metav1.ObjectMeta{Name: "cluster"}}, func(obj client.Object) {
+				k8sFixture.Update(&configv1.Image{Name: "cluster"}, func(obj client.Object) {
 					image := obj.(*configv1.Image)
 					image.Spec = *originalImageSpec
 				})
@@ -251,7 +248,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Eventually(imageApp, "4m", "5s").Should(applicationFixture.HaveSyncStatusCode(argocdv1alpha1.SyncStatusCodeSynced))
 
 			By("verifying the cluster-scoped Image resource exists")
-			Eventually(&configv1.Image{ObjectMeta: metav1.ObjectMeta{Name: "cluster"}}).Should(k8sFixture.ExistByName())
+			Eventually(&configv1.Image{Name: "cluster"}).Should(k8sFixture.ExistByName())
 
 		})
 

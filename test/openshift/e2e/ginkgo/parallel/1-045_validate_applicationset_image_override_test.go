@@ -27,7 +27,6 @@ import (
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -55,7 +54,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
+				Name: "example-argocd", Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Image:   "argocdimage",
 					Version: "tag002",
@@ -69,10 +68,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("verifying that applicationset controller uses custom image from field")
 
 			depl := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-applicationset-controller",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocd-applicationset-controller",
+				Namespace: ns.Name,
 			}
 			Eventually(depl).Should(k8sFixture.ExistByName())
 

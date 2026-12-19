@@ -23,7 +23,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	v1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -100,12 +99,10 @@ func TestReconcileAgentRole_RoleExists_AgentDisabled(t *testing.T) {
 
 	// Create existing Role
 	existingRole := &v1.Role{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testAgentCompName),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
-		},
-		Rules: buildPolicyRuleForRole(),
+		Name:      generateAgentResourceName(cr.Name, testAgentCompName),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
+		Rules:     buildPolicyRuleForRole(),
 	}
 
 	resObjs := []client.Object{cr, existingRole}
@@ -133,12 +130,10 @@ func TestReconcileAgentRole_RoleExists_AgentEnabled_SameRules(t *testing.T) {
 
 	expectedRules := buildPolicyRuleForRole()
 	existingRole := &v1.Role{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testAgentCompName),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
-		},
-		Rules: expectedRules,
+		Name:      generateAgentResourceName(cr.Name, testAgentCompName),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
+		Rules:     expectedRules,
 	}
 
 	resObjs := []client.Object{cr, existingRole}
@@ -167,11 +162,9 @@ func TestReconcileAgentRole_RoleExists_AgentEnabled_DifferentRules(t *testing.T)
 
 	// Create existing Role with different rules
 	existingRole := &v1.Role{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testAgentCompName),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
-		},
+		Name:      generateAgentResourceName(cr.Name, testAgentCompName),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
 		Rules: []v1.PolicyRule{
 			{
 				APIGroups: []string{"apps"},
@@ -209,12 +202,10 @@ func TestReconcileAgentRole_RoleExists_AgentNotSet(t *testing.T) {
 
 	// Create existing Role
 	existingRole := &v1.Role{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, testAgentCompName),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
-		},
-		Rules: buildPolicyRuleForRole(),
+		Name:      generateAgentResourceName(cr.Name, testAgentCompName),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
+		Rules:     buildPolicyRuleForRole(),
 	}
 
 	resObjs := []client.Object{cr, existingRole}
@@ -300,11 +291,9 @@ func TestReconcileAgentClusterRoles_ClusterRoleExists_AgentDisabled(t *testing.T
 
 	// Create existing ClusterRole
 	existingClusterRole := &v1.ClusterRole{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, testAgentCompName),
-			Labels: buildLabelsForAgent(cr.Name, testAgentCompName),
-		},
-		Rules: buildPolicyRuleForClusterRole(cr),
+		Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, testAgentCompName),
+		Labels: buildLabelsForAgent(cr.Name, testAgentCompName),
+		Rules:  buildPolicyRuleForClusterRole(cr),
 	}
 
 	resObjs := []client.Object{cr, existingClusterRole}
@@ -332,11 +321,9 @@ func TestReconcileAgentClusterRoles_ClusterRoleExists_AgentEnabled_SameRules(t *
 
 	expectedRules := buildPolicyRuleForClusterRole(cr)
 	existingClusterRole := &v1.ClusterRole{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, testAgentCompName),
-			Labels: buildLabelsForAgent(cr.Name, testAgentCompName),
-		},
-		Rules: expectedRules,
+		Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, testAgentCompName),
+		Labels: buildLabelsForAgent(cr.Name, testAgentCompName),
+		Rules:  expectedRules,
 	}
 
 	resObjs := []client.Object{cr, existingClusterRole}
@@ -365,10 +352,8 @@ func TestReconcileAgentClusterRoles_ClusterRoleExists_AgentEnabled_DifferentRule
 
 	// Create existing ClusterRole with different rules
 	existingClusterRole := &v1.ClusterRole{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, testAgentCompName),
-			Labels: buildLabelsForAgent(cr.Name, testAgentCompName),
-		},
+		Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, testAgentCompName),
+		Labels: buildLabelsForAgent(cr.Name, testAgentCompName),
 		Rules: []v1.PolicyRule{
 			{
 				APIGroups: []string{"apps"},
@@ -405,11 +390,9 @@ func TestReconcileAgentClusterRoles_ClusterRoleExists_AgentNotSet(t *testing.T) 
 
 	// Create existing ClusterRole
 	existingClusterRole := &v1.ClusterRole{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, testAgentCompName),
-			Labels: buildLabelsForAgent(cr.Name, testAgentCompName),
-		},
-		Rules: buildPolicyRuleForClusterRole(cr),
+		Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, testAgentCompName),
+		Labels: buildLabelsForAgent(cr.Name, testAgentCompName),
+		Rules:  buildPolicyRuleForClusterRole(cr),
 	}
 
 	resObjs := []client.Object{cr, existingClusterRole}

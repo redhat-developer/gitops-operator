@@ -27,7 +27,6 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -60,7 +59,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: randomNS.Name},
+				Name: "argocd", Namespace: randomNS.Name,
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
@@ -72,7 +71,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				"argocd-argocd-server",
 			}
 			for _, rbName := range rbsToCheck {
-				rb := &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: rbName, Namespace: argoCD.Namespace}}
+				rb := &rbacv1.RoleBinding{Name: rbName, Namespace: argoCD.Namespace}
 				Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(rb), rb)).To(Succeed())
 
 				Expect(rb.RoleRef.APIGroup).To(Equal("rbac.authorization.k8s.io"))

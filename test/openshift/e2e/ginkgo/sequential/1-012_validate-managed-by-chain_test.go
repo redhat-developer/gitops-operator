@@ -32,7 +32,6 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -75,7 +74,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			DeferCleanup(cleanupFunc2)
 
 			argoCDRandomNS := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: randomNS.Name},
+				Name: "argocd", Namespace: randomNS.Name,
 			}
 			Expect(k8sClient.Create(ctx, argoCDRandomNS)).To(Succeed())
 
@@ -94,11 +93,11 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			// Verify Role/RoleBinding for the managed namespace is validate
 			expectRoleAndRoleBindingAreValidForManagedNamespace := func(managedNS string) {
-				Eventually(&rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-server", Namespace: managedNS}}).Should(k8sFixture.ExistByName())
+				Eventually(&rbacv1.Role{Name: "argocd-argocd-server", Namespace: managedNS}).Should(k8sFixture.ExistByName())
 
-				Eventually(&rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-application-controller", Namespace: managedNS}}).Should(k8sFixture.ExistByName())
+				Eventually(&rbacv1.Role{Name: "argocd-argocd-application-controller", Namespace: managedNS}).Should(k8sFixture.ExistByName())
 				Eventually(func() bool {
-					controllerRB := &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-application-controller", Namespace: managedNS}}
+					controllerRB := &rbacv1.RoleBinding{Name: "argocd-argocd-application-controller", Namespace: managedNS}
 					if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(controllerRB), controllerRB); err != nil {
 						return false
 					}
@@ -110,7 +109,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 					return false
 				}).Should(BeTrue(), "controller rolebinding never pointed at our sa")
 
-				rb := &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-server", Namespace: managedNS}}
+				rb := &rbacv1.RoleBinding{Name: "argocd-argocd-server", Namespace: managedNS}
 				Eventually(rb).Should(k8sFixture.ExistByName())
 
 				Expect(rb.RoleRef.APIGroup).To(Equal("rbac.authorization.k8s.io"))
@@ -123,14 +122,14 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying 'argocd-default-cluster-config' cluster secret references both argo cd ns and custom ns 1")
 			clusterSecret := &corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd-default-cluster-config", Namespace: argoCDRandomNS.Namespace},
+				Name: "argocd-default-cluster-config", Namespace: argoCDRandomNS.Namespace,
 			}
 			Eventually(clusterSecret).Should(secretFixture.HaveStringDataKeyValue("namespaces",
 				argoCDRandomNS.Namespace+","+nsTest_1_12_custom.Name))
 
 			By("creating Argo CD Application targeting test-1-12-custom")
 			app := &argocdv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{Name: "test-1-12-custom", Namespace: argoCDRandomNS.Namespace},
+				Name: "test-1-12-custom", Namespace: argoCDRandomNS.Namespace,
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Source: &argocdv1alpha1.ApplicationSource{
 						Path:           "test/examples/nginx",
@@ -178,7 +177,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("validating Argo CD is able to deploy to second managed namespace")
 			app2 := &argocdv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{Name: "test-1-12-custom2", Namespace: argoCDRandomNS.Namespace},
+				Name: "test-1-12-custom2", Namespace: argoCDRandomNS.Namespace,
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Source: &argocdv1alpha1.ApplicationSource{
 						Path:           "test/examples/nginx",
@@ -209,7 +208,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying 'argocd-default-cluster-config' cluster secret references both argo cd ns and custom ns 2 (but not custom ns 1, since it was deleted)")
 			clusterSecret = &corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd-default-cluster-config", Namespace: argoCDRandomNS.Namespace},
+				Name: "argocd-default-cluster-config", Namespace: argoCDRandomNS.Namespace,
 			}
 			Eventually(clusterSecret).Should(secretFixture.HaveStringDataKeyValue("namespaces",
 				argoCDRandomNS.Namespace+","+nsTest_1_12_custom2.Name))
@@ -220,7 +219,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			DeferCleanup(cleanupFunc4)
 
 			app = &argocdv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{Name: "test-1-12-custom", Namespace: argoCDRandomNS.Namespace},
+				Name: "test-1-12-custom", Namespace: argoCDRandomNS.Namespace,
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Source: &argocdv1alpha1.ApplicationSource{
 						Path:           "test/examples/nginx",
@@ -241,7 +240,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				},
 			}
 			app2 = &argocdv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{Name: "test-1-12-custom2", Namespace: argoCDRandomNS.Namespace},
+				Name: "test-1-12-custom2", Namespace: argoCDRandomNS.Namespace,
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Source: &argocdv1alpha1.ApplicationSource{
 						Path:           "test/examples/nginx",

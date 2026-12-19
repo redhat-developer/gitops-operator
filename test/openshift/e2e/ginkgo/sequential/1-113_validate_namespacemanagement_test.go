@@ -18,7 +18,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -62,7 +61,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 		deployArgoCD := func(namespace string, managedNamespaces []argov1beta1api.ManagedNamespaces) *argov1beta1api.ArgoCD {
 			argoCDInRandomNS := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: namespace},
+				Name: "argocd", Namespace: namespace,
 				Spec: argov1beta1api.ArgoCDSpec{
 					NamespaceManagement: managedNamespaces,
 				},
@@ -81,7 +80,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				"argocd-argocd-application-controller",
 			}
 			for _, r := range roles {
-				role := &rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: r, Namespace: ns}}
+				role := &rbacv1.Role{Name: r, Namespace: ns}
 				if shouldExist {
 					Eventually(role, "90s", "5s").Should(k8sFixture.ExistByName())
 				} else {
@@ -90,7 +89,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				}
 			}
 
-			rb := &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-server", Namespace: ns}}
+			rb := &rbacv1.RoleBinding{Name: "argocd-argocd-server", Namespace: ns}
 			if shouldExist {
 				Eventually(rb, "90s", "5s").Should(k8sFixture.ExistByName())
 			} else {
@@ -102,10 +101,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 		verifyNamespaceManagementSecretAndApplication := func(argoCD *argov1beta1api.ArgoCD, nsCustom *corev1.Namespace, enabled bool, expectedNamespaces []string) {
 			By("verifying that Argo CD eventually includes this other namespace in its Secret list of managed namespaces")
 			defaultClusterConfigSecret := &corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-default-cluster-config",
-					Namespace: argoCD.Namespace,
-				},
+				Name:      "argocd-default-cluster-config",
+				Namespace: argoCD.Namespace,
 			}
 			Eventually(defaultClusterConfigSecret, "90s", "5s").Should(k8sFixture.ExistByName())
 
@@ -140,10 +137,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating Argo CD Application targeting the other namespace")
 			app := &argocdv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-113-custom",
-					Namespace: argoCD.Namespace,
-				},
+				Name:      "test-113-custom",
+				Namespace: argoCD.Namespace,
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Source: &argocdv1alpha1.ApplicationSource{
 						Path:           "test/examples/nginx",
@@ -196,8 +191,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("Create namespaceManagement CR with the namespace which needs to be managed")
 			nm := argov1beta1api.NamespaceManagement{
-				ObjectMeta: metav1.ObjectMeta{Name: nmName, Namespace: nsCustom.Name},
-				Spec:       argov1beta1api.NamespaceManagementSpec{ManagedBy: randomNS.Name},
+				Name: nmName, Namespace: nsCustom.Name,
+				Spec: argov1beta1api.NamespaceManagementSpec{ManagedBy: randomNS.Name},
 			}
 			Expect(k8sClient.Create(ctx, &nm)).To(Succeed())
 
@@ -221,8 +216,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("Create namespaceManagement CR with the namespace which needs to be managed")
 			nm := argov1beta1api.NamespaceManagement{
-				ObjectMeta: metav1.ObjectMeta{Name: nmName, Namespace: nsCustom.Name},
-				Spec:       argov1beta1api.NamespaceManagementSpec{ManagedBy: randomNS.Name},
+				Name: nmName, Namespace: nsCustom.Name,
+				Spec: argov1beta1api.NamespaceManagementSpec{ManagedBy: randomNS.Name},
 			}
 			Expect(k8sClient.Create(ctx, &nm)).To(Succeed())
 
@@ -249,8 +244,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("Create namespaceManagement CR")
 			nsm := argov1beta1api.NamespaceManagement{
-				ObjectMeta: metav1.ObjectMeta{Name: nmName, Namespace: nsCustom.Name},
-				Spec:       argov1beta1api.NamespaceManagementSpec{ManagedBy: randomNS.Name},
+				Name: nmName, Namespace: nsCustom.Name,
+				Spec: argov1beta1api.NamespaceManagementSpec{ManagedBy: randomNS.Name},
 			}
 			Expect(k8sClient.Create(ctx, &nsm)).To(Succeed())
 
@@ -277,8 +272,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("Create namespaceManagement CR")
 			nsm := argov1beta1api.NamespaceManagement{
-				ObjectMeta: metav1.ObjectMeta{Name: nmName, Namespace: nsCustom.Name},
-				Spec:       argov1beta1api.NamespaceManagementSpec{ManagedBy: randomNS.Name},
+				Name: nmName, Namespace: nsCustom.Name,
+				Spec: argov1beta1api.NamespaceManagementSpec{ManagedBy: randomNS.Name},
 			}
 			Expect(k8sClient.Create(ctx, &nsm)).To(Succeed())
 
@@ -287,8 +282,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("Create namespaceManagement CR 2")
 			nsm1 := argov1beta1api.NamespaceManagement{
-				ObjectMeta: metav1.ObjectMeta{Name: "nm-test-1", Namespace: targetNs.Name},
-				Spec:       argov1beta1api.NamespaceManagementSpec{ManagedBy: randomNS.Name},
+				Name: "nm-test-1", Namespace: targetNs.Name,
+				Spec: argov1beta1api.NamespaceManagementSpec{ManagedBy: randomNS.Name},
 			}
 			Expect(k8sClient.Create(ctx, &nsm1)).To(Succeed())
 
@@ -307,8 +302,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("Create namespaceManagement CR in unmanaged namespace (no match expected)")
 			nsm2 := argov1beta1api.NamespaceManagement{
-				ObjectMeta: metav1.ObjectMeta{Name: "nm-unmanaged", Namespace: unmanagedNs.Name},
-				Spec:       argov1beta1api.NamespaceManagementSpec{ManagedBy: randomNS.Name},
+				Name: "nm-unmanaged", Namespace: unmanagedNs.Name,
+				Spec: argov1beta1api.NamespaceManagementSpec{ManagedBy: randomNS.Name},
 			}
 			Expect(k8sClient.Create(ctx, &nsm2)).To(Succeed())
 
@@ -333,8 +328,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("Create namespaceManagement CR")
 			nsm := argov1beta1api.NamespaceManagement{
-				ObjectMeta: metav1.ObjectMeta{Name: nmName, Namespace: nsCustom.Name},
-				Spec:       argov1beta1api.NamespaceManagementSpec{ManagedBy: randomNS.Name},
+				Name: nmName, Namespace: nsCustom.Name,
+				Spec: argov1beta1api.NamespaceManagementSpec{ManagedBy: randomNS.Name},
 			}
 			Expect(k8sClient.Create(ctx, &nsm)).To(Succeed())
 
@@ -391,8 +386,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("Create namespaceManagement CR with the namespace which needs to be managed")
 			nm := argov1beta1api.NamespaceManagement{
-				ObjectMeta: metav1.ObjectMeta{Name: nmName, Namespace: nsCustom.Name},
-				Spec:       argov1beta1api.NamespaceManagementSpec{ManagedBy: randomNS.Name},
+				Name: nmName, Namespace: nsCustom.Name,
+				Spec: argov1beta1api.NamespaceManagementSpec{ManagedBy: randomNS.Name},
 			}
 			Expect(k8sClient.Create(ctx, &nm)).To(Succeed())
 
@@ -441,8 +436,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("Create namespaceManagement CR with the namespace to be managed")
 			nm := argov1beta1api.NamespaceManagement{
-				ObjectMeta: metav1.ObjectMeta{Name: nmName, Namespace: nsCustom.Name},
-				Spec:       argov1beta1api.NamespaceManagementSpec{ManagedBy: randomNS.Name},
+				Name: nmName, Namespace: nsCustom.Name,
+				Spec: argov1beta1api.NamespaceManagementSpec{ManagedBy: randomNS.Name},
 			}
 			Expect(k8sClient.Create(ctx, &nm)).To(Succeed())
 

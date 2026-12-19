@@ -29,7 +29,6 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -55,10 +54,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocd",
+				Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Notifications: argov1beta1api.ArgoCDNotifications{
 						Enabled: true,
@@ -77,7 +74,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD, "3m", "5s").Should(argocdFixture.HaveNotificationControllerStatus("Running"))
 
 			By("waiting for notification controller to be ready")
-			notificationsController := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-notifications-controller", Namespace: ns.Name}}
+			notificationsController := &appsv1.Deployment{Name: "example-argocd-notifications-controller", Namespace: ns.Name}
 			Eventually(notificationsController).Should(k8sFixture.ExistByName())
 			Eventually(notificationsController).Should(deploymentFixture.HaveReadyReplicas(1))
 

@@ -32,8 +32,8 @@ func aiNotificationsFixture(t *testing.T, tls bool) (*ReconcileArgoCD, *argoproj
 		}
 	}
 	cr := &argoproj.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops", Namespace: "openshift-gitops", UID: "argocd-uid"},
-		Spec:       argoproj.ArgoCDSpec{AI: &argoproj.ArgoCDAISpec{Troubleshooting: true}},
+		Name: "openshift-gitops", Namespace: "openshift-gitops", UID: "argocd-uid",
+		Spec: argoproj.ArgoCDSpec{AI: &argoproj.ArgoCDAISpec{Troubleshooting: true}},
 	}
 	cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(cr, aiNotificationsServiceAccount(cr)).Build()
 	return &ReconcileArgoCD{Client: cl, Scheme: scheme}, cr
@@ -237,12 +237,12 @@ func TestAINotificationDependencyRequests(t *testing.T) {
 		obj  client.Object
 		want int
 	}{
-		{"token rotation", &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: aiTriggerTokenSecretName, Namespace: cr.Namespace}}, 1},
-		{"CA rotation", &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: aiCAConfigMapName, Namespace: cr.Namespace}}, 1},
-		{"AI configuration edit or deletion", &v1alpha1.NotificationsConfiguration{ObjectMeta: metav1.ObjectMeta{Name: aiNotificationsConfigurationName, Namespace: cr.Namespace}}, 1},
-		{"default configuration", &v1alpha1.NotificationsConfiguration{ObjectMeta: metav1.ObjectMeta{Name: "default-notifications-configuration", Namespace: cr.Namespace}}, 0},
-		{"unrelated secret", &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "other", Namespace: cr.Namespace}}, 0},
-		{"other namespace", &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: aiTriggerTokenSecretName, Namespace: "other"}}, 0},
+		{"token rotation", &corev1.Secret{Name: aiTriggerTokenSecretName, Namespace: cr.Namespace}, 1},
+		{"CA rotation", &corev1.ConfigMap{Name: aiCAConfigMapName, Namespace: cr.Namespace}, 1},
+		{"AI configuration edit or deletion", &v1alpha1.NotificationsConfiguration{Name: aiNotificationsConfigurationName, Namespace: cr.Namespace}, 1},
+		{"default configuration", &v1alpha1.NotificationsConfiguration{Name: "default-notifications-configuration", Namespace: cr.Namespace}, 0},
+		{"unrelated secret", &corev1.Secret{Name: "other", Namespace: cr.Namespace}, 0},
+		{"other namespace", &corev1.Secret{Name: aiTriggerTokenSecretName, Namespace: "other"}, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			requests := r.aiNotificationDependencyRequests(context.Background(), tc.obj)
@@ -260,8 +260,8 @@ func TestAINotificationsCleanupWithoutConfiguration(t *testing.T) {
 	r, cr := aiNotificationsFixture(t, true)
 	t.Setenv(enableAIFeaturesEnv, "false")
 	ctx := context.Background()
-	target := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: aiNotificationsSecretName, Namespace: cr.Namespace}, Data: map[string][]byte{aiTriggerTokenKey: []byte("remove"), "user-token": []byte("keep")}}
-	certs := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: aiTLSCertsConfigMapName, Namespace: cr.Namespace}, Data: map[string]string{"gitops-ai-controller." + cr.Namespace + ".svc": "remove", "user-host": "keep"}}
+	target := &corev1.Secret{Name: aiNotificationsSecretName, Namespace: cr.Namespace, Data: map[string][]byte{aiTriggerTokenKey: []byte("remove"), "user-token": []byte("keep")}}
+	certs := &corev1.ConfigMap{Name: aiTLSCertsConfigMapName, Namespace: cr.Namespace, Data: map[string]string{"gitops-ai-controller." + cr.Namespace + ".svc": "remove", "user-host": "keep"}}
 	for _, obj := range []client.Object{target, certs} {
 		obj.SetAnnotations(map[string]string{aiNotificationsOwnerAnnotation: string(cr.UID)})
 		if err := r.Create(ctx, obj); err != nil {

@@ -84,7 +84,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			ns, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
 
 			argoCD = &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Name: "argocd", Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					ImageUpdater: argov1beta1api.ArgoCDImageUpdaterSpec{
 						Env: []corev1.EnvVar{
@@ -109,29 +109,27 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("verifying all workloads are started")
 			deploymentsShouldExist := []string{"argocd-redis", "argocd-server", "argocd-repo-server", "argocd-argocd-image-updater-controller"}
 			for _, depl := range deploymentsShouldExist {
-				depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: depl, Namespace: ns.Name}}
+				depl := &appsv1.Deployment{Name: depl, Namespace: ns.Name}
 				Eventually(depl).Should(k8sFixture.ExistByName())
 				Eventually(depl).Should(deplFixture.HaveReplicas(1))
 				Eventually(depl, "3m", "3s").Should(deplFixture.HaveReadyReplicas(1), depl.Name+" was not ready")
 			}
 
-			statefulSet := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "argocd-application-controller", Namespace: ns.Name}}
+			statefulSet := &appsv1.StatefulSet{Name: "argocd-application-controller", Namespace: ns.Name}
 			Eventually(statefulSet).Should(k8sFixture.ExistByName())
 			Eventually(statefulSet).Should(ssFixture.HaveReplicas(1))
 			Eventually(statefulSet, "3m", "3s").Should(ssFixture.HaveReadyReplicas(1))
 
 			By("creating Application")
 			app := &appv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "app-01",
-					Namespace: ns.Name,
-					Annotations: map[string]string{
-						"argocd-image-updater.argoproj.io/image-list":      "guestbook=quay.io/dkarpele/my-guestbook:~29437546.0",
-						"argocd-image-updater.argoproj.io/update-strategy": "semver",
-					},
-					Labels: map[string]string{
-						"env": "prod",
-					},
+				Name:      "app-01",
+				Namespace: ns.Name,
+				Annotations: map[string]string{
+					"argocd-image-updater.argoproj.io/image-list":      "guestbook=quay.io/dkarpele/my-guestbook:~29437546.0",
+					"argocd-image-updater.argoproj.io/update-strategy": "semver",
+				},
+				Labels: map[string]string{
+					"env": "prod",
 				},
 				Spec: appv1alpha1.ApplicationSpec{
 					Project: "default",
@@ -156,10 +154,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("creating ImageUpdater CR")
 			useAnnotations := true
 			imageUpdater = &imageUpdaterApi.ImageUpdater{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "image-updater",
-					Namespace: ns.Name,
-				},
+				Name:      "image-updater",
+				Namespace: ns.Name,
 				Spec: imageUpdaterApi.ImageUpdaterSpec{
 					ApplicationRefs: []imageUpdaterApi.ApplicationRef{
 						{

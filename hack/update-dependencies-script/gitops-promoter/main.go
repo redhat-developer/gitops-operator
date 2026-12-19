@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,9 +12,10 @@ import (
 )
 
 const (
-	GitOpsPromoterRepoURL       = "https://github.com/argoproj-labs/gitops-promoter"
+	gitOpsPromoterRepoURL       = "https://github.com/argoproj-labs/gitops-promoter"
 	gitOpsPromoterModulePath    = "github.com/argoproj-labs/gitops-promoter"
 	gitOpsPromoterVersionEnvVar = "GITOPS_PROMOTER_VERSION"
+	gitOpsPromoterImageURL      = "quay.io/argoprojlabs/gitops-promoter"
 
 	// promoterCRDFilePrefix matches the CRD files mirrored from the upstream repository into
 	// config/crd/bases, e.g. promoter.argoproj.io_promotionstrategies.yaml.
@@ -22,6 +24,9 @@ const (
 	// kustomizationScaffoldResource is the marker in config/crd/kustomization.yaml before which
 	// new CRD resources are added by kubebuilder.
 	kustomizationScaffoldResource = "#+kubebuilder:scaffold:crdkustomizeresource"
+
+	defaultsImageVarName     = "GitOpsPromoterDefaultImageName"
+	defaultsExtensionVarName = "GitOpsPromoterExtensionURL"
 )
 
 // TODO: Add debug statements
@@ -42,25 +47,25 @@ func main() {
 	// manifests (config/, bundle/) are maintained by the parent module.
 	gitopsOperatorRoot := filepath.Dir(argocdOperatorRoot)
 
-	// The CRDs must match the gitops-promoter controller that is actually vendored, so the
-	// go.mod pin (bumped by dependabot) is the source of truth. This script does not update
-	// go.mod/vendor, so it must never copy CRDs from a different release.
-	argocdOperatorGoMod := filepath.Join(argocdOperatorRoot, "go.mod")
-	targetGitOpsPromoterVersion := readGitOpsPromoterVersionFromGoMod(argocdOperatorGoMod)
-	if override := os.Getenv(gitOpsPromoterVersionEnvVar); override != "" && override != targetGitOpsPromoterVersion {
-		utils.ExitWithError(fmt.Errorf("%s=%s does not match the %s version pinned in %s (%s); update go.mod/vendor first so the copied CRDs match the vendored controller",
-			gitOpsPromoterVersionEnvVar, override, gitOpsPromoterModulePath, argocdOperatorGoMod, targetGitOpsPromoterVersion))
-		return
+	// Environment variable takes precedence over makefile version
+	var targetVersion string
+	if envVar := os.Getenv(gitOpsPromoterVersionEnvVar); envVar != "" {
+		targetVersion = envVar
+	} else {
+		targetVersion = utils.ReadTargetVersionFromMakefile(gitopsOperatorRoot, "GITOPS_PROMOTER_VERSION")
+	}
+	if targetVersion == "" {
+		utils.ExitWithError(errors.New("No GitOps Promoter version was specified, please use the environment variable GITOPS_PROMOTER_VERSION to specify it"))
 	}
 
 	fmt.Println()
-	fmt.Println("Cloning GitOps Promoter Repo", targetGitOpsPromoterVersion)
+	fmt.Println("Cloning GitOps Promoter Repo", targetVersion)
 	fmt.Println()
 
 	// Clone GitOps Promoter into a temporary directory
-	gitOpsPromoterRepoRoot, err := utils.CloneRepoIntoTempDir(GitOpsPromoterRepoURL, targetGitOpsPromoterVersion)
+	gitOpsPromoterRepoRoot, err := utils.CloneRepoIntoTempDir(gitOpsPromoterRepoURL, targetVersion)
 	if err != nil {
-		utils.ExitWithError(fmt.Errorf("unable to checkout GitOps Promoter %s: %v", targetGitOpsPromoterVersion, err))
+		utils.ExitWithError(fmt.Errorf("unable to checkout GitOps Promoter %s: %v", targetVersion, err))
 		return
 	}
 
@@ -97,28 +102,23 @@ func main() {
 		utils.ExitWithError(fmt.Errorf("unable to regenerate bundle in %s: %v", gitopsOperatorRoot, err))
 		return
 	}
-}
 
-// readGitOpsPromoterVersionFromGoMod returns the gitops-promoter version pinned in the given go.mod.
-func readGitOpsPromoterVersionFromGoMod(goModPath string) string {
-	lines := utils.GetFileContentsAsLines(goModPath)
+	fmt.Println()
+	fmt.Println("Modify common/defaults.go file to match new versions")
+	fmt.Println()
 
-	var versions []string
-	for _, line := range lines {
-		fields := strings.Fields(line)
-		// Ignore replace directives ("module => ...") and unrelated dependencies.
-		if len(fields) < 2 || fields[0] != gitOpsPromoterModulePath || fields[1] == "=>" {
-			continue
-		}
-		versions = append(versions, fields[1])
-	}
+	// Upgrade 'common/defaults.go' container images and argo cd extension constants for the promoter
+	_ = upgradeCommonDefaultsGo(argocdOperatorRoot, targetVersion)
 
-	if len(versions) != 1 {
-		utils.ExitWithError(fmt.Errorf("expected exactly one requirement for %s in %s, found %v", gitOpsPromoterModulePath, goModPath, versions))
-		return ""
-	}
+	fmt.Println()
+	fmt.Println("Update go.mods to new target version ")
+	fmt.Println()
 
-	return versions[0]
+	updateGoMods(targetVersion, gitopsOperatorRoot, argocdOperatorRoot)
+
+	fmt.Println()
+	fmt.Println("Dependency update for GitOps Promoter is complete")
+	fmt.Println()
 }
 
 // updateGitOpsPromoterCRDs copies the GitOps Promoter CRDs into the gitops-operator module,
@@ -270,5 +270,49 @@ func removeStalePromoterBundleCRDs(gitopsOperatorRoot string, copiedCRDFiles []s
 			return
 		}
 		fmt.Println("Removed stale bundle CRD", name)
+	}
+}
+
+// upgradeCommonDefaultsGo updates the constants that reflect the Promoter's container image and
+// Argo CD UI extension to match the current version
+func upgradeCommonDefaultsGo(operatorRoot string, promoterTag string) utils.ProcessedContainerImage {
+	promoterContainerInfo, err := utils.RetrieveSHA256DigestUsingSkopeo(gitOpsPromoterImageURL + ":" + promoterTag)
+	if err != nil {
+		utils.ExitWithError(fmt.Errorf("failed to get container info with skopeo: %w", err))
+	}
+
+	path := filepath.Join(operatorRoot, "common", "defaults.go")
+	lines := utils.GetFileContentsAsLines(path)
+
+	var modified string
+
+	for _, line := range lines {
+		if strings.Contains(line, "\t"+defaultsImageVarName+" =") {
+			line = fmt.Sprintf("\t%s = \"%s@%s\" // %s", defaultsImageVarName, gitOpsPromoterImageURL, promoterContainerInfo.SHA256Digest, promoterContainerInfo.Version)
+		} else if strings.Contains(line, "\t"+defaultsExtensionVarName+" =") {
+			line = fmt.Sprintf("\t%s = \"https://github.com/argoproj-labs/gitops-promoter/releases/download/%s/gitops-promoter-argocd-extension.tar.gz\"", defaultsExtensionVarName, promoterTag)
+		}
+		modified += line + "\n"
+	}
+	modified = strings.TrimRight(modified, "\n") + "\n"
+
+	if err := os.WriteFile(path, []byte(modified), 0o600); err != nil { // #nosec G703
+		utils.ExitWithError(fmt.Errorf("failed to write new file: %w", err))
+	}
+
+	return *promoterContainerInfo
+}
+
+// updateGoMods runs go get, go mod tidy, and go mod vendor on both the GitOps Operator and
+// Argo CD Operator's go mods to match the new version that is wanted
+func updateGoMods(targetPromoterVersion, gitopsOperatorRoot, argocdOperatorRoot string) {
+	for _, moduleRoot := range []string{gitopsOperatorRoot, argocdOperatorRoot} {
+		if err := utils.RunCommandListWithWorkDir(moduleRoot, [][]string{
+			{"go", "get", "github.com/argoproj-labs/gitops-promoter@" + targetPromoterVersion},
+			{"go", "mod", "tidy"},
+			{"go", "mod", "vendor"},
+		}); err != nil {
+			utils.ExitWithError(fmt.Errorf("failed to update go.mod in %s: %w", moduleRoot, err))
+		}
 	}
 }

@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	v1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 
 	"github.com/redhat-developer/gitops-operator/argocd-operator/common"
@@ -23,12 +22,10 @@ func TestStripDataFromSecretOrConfigMapTransform(t *testing.T) {
 		{
 			name: "tracked secret with data should remain unchanged",
 			input: &v1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-secret",
-					Namespace: "test-namespace",
-					Labels: map[string]string{
-						common.ArgoCDTrackedByOperatorLabel: "argocd",
-					},
+				Name:      "test-secret",
+				Namespace: "test-namespace",
+				Labels: map[string]string{
+					common.ArgoCDTrackedByOperatorLabel: "argocd",
 				},
 				Data: map[string][]byte{
 					"key1": []byte("value1"),
@@ -39,12 +36,10 @@ func TestStripDataFromSecretOrConfigMapTransform(t *testing.T) {
 				},
 			},
 			expectedResult: &v1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-secret",
-					Namespace: "test-namespace",
-					Labels: map[string]string{
-						common.ArgoCDTrackedByOperatorLabel: "argocd",
-					},
+				Name:      "test-secret",
+				Namespace: "test-namespace",
+				Labels: map[string]string{
+					common.ArgoCDTrackedByOperatorLabel: "argocd",
 				},
 				Data: map[string][]byte{
 					"key1": []byte("value1"),
@@ -60,24 +55,20 @@ func TestStripDataFromSecretOrConfigMapTransform(t *testing.T) {
 		{
 			name: "tracked secret with secret type label should remain unchanged",
 			input: &v1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-secret",
-					Namespace: "test-namespace",
-					Labels: map[string]string{
-						common.ArgoCDSecretTypeLabel: "repository",
-					},
+				Name:      "test-secret",
+				Namespace: "test-namespace",
+				Labels: map[string]string{
+					common.ArgoCDSecretTypeLabel: "repository",
 				},
 				Data: map[string][]byte{
 					"key1": []byte("value1"),
 				},
 			},
 			expectedResult: &v1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-secret",
-					Namespace: "test-namespace",
-					Labels: map[string]string{
-						common.ArgoCDSecretTypeLabel: "repository",
-					},
+				Name:      "test-secret",
+				Namespace: "test-namespace",
+				Labels: map[string]string{
+					common.ArgoCDSecretTypeLabel: "repository",
 				},
 				Data: map[string][]byte{
 					"key1": []byte("value1"),
@@ -89,12 +80,10 @@ func TestStripDataFromSecretOrConfigMapTransform(t *testing.T) {
 		{
 			name: "non-tracked secret should have data stripped",
 			input: &v1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-secret",
-					Namespace: "test-namespace",
-					Labels: map[string]string{
-						"other-label": "value",
-					},
+				Name:      "test-secret",
+				Namespace: "test-namespace",
+				Labels: map[string]string{
+					"other-label": "value",
 				},
 				Data: map[string][]byte{
 					"key1": []byte("value1"),
@@ -105,12 +94,10 @@ func TestStripDataFromSecretOrConfigMapTransform(t *testing.T) {
 				},
 			},
 			expectedResult: &v1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-secret",
-					Namespace: "test-namespace",
-					Labels: map[string]string{
-						"other-label": "value",
-					},
+				Name:      "test-secret",
+				Namespace: "test-namespace",
+				Labels: map[string]string{
+					"other-label": "value",
 				},
 				Data:       nil,
 				StringData: nil,
@@ -121,19 +108,15 @@ func TestStripDataFromSecretOrConfigMapTransform(t *testing.T) {
 		{
 			name: "secret with no labels should have data stripped",
 			input: &v1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-secret",
-					Namespace: "test-namespace",
-				},
+				Name:      "test-secret",
+				Namespace: "test-namespace",
 				Data: map[string][]byte{
 					"key1": []byte("value1"),
 				},
 			},
 			expectedResult: &v1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-secret",
-					Namespace: "test-namespace",
-				},
+				Name:       "test-secret",
+				Namespace:  "test-namespace",
 				Data:       nil,
 				StringData: nil,
 			},
@@ -143,21 +126,17 @@ func TestStripDataFromSecretOrConfigMapTransform(t *testing.T) {
 		{
 			name: "secret with nil labels should have data stripped",
 			input: &v1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-secret",
-					Namespace: "test-namespace",
-					Labels:    nil,
-				},
+				Name:      "test-secret",
+				Namespace: "test-namespace",
+				Labels:    nil,
 				Data: map[string][]byte{
 					"key1": []byte("value1"),
 				},
 			},
 			expectedResult: &v1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-secret",
-					Namespace: "test-namespace",
-					Labels:    nil,
-				},
+				Name:       "test-secret",
+				Namespace:  "test-namespace",
+				Labels:     nil,
 				Data:       nil,
 				StringData: nil,
 			},
@@ -167,12 +146,10 @@ func TestStripDataFromSecretOrConfigMapTransform(t *testing.T) {
 		{
 			name: "tracked ConfigMap with data should remain unchanged",
 			input: &v1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-cm",
-					Namespace: "test-namespace",
-					Labels: map[string]string{
-						common.ArgoCDTrackedByOperatorLabel: "argocd",
-					},
+				Name:      "test-cm",
+				Namespace: "test-namespace",
+				Labels: map[string]string{
+					common.ArgoCDTrackedByOperatorLabel: "argocd",
 				},
 				Data: map[string]string{
 					"key1": "value1",
@@ -183,12 +160,10 @@ func TestStripDataFromSecretOrConfigMapTransform(t *testing.T) {
 				},
 			},
 			expectedResult: &v1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-cm",
-					Namespace: "test-namespace",
-					Labels: map[string]string{
-						common.ArgoCDTrackedByOperatorLabel: "argocd",
-					},
+				Name:      "test-cm",
+				Namespace: "test-namespace",
+				Labels: map[string]string{
+					common.ArgoCDTrackedByOperatorLabel: "argocd",
 				},
 				Data: map[string]string{
 					"key1": "value1",
@@ -204,24 +179,20 @@ func TestStripDataFromSecretOrConfigMapTransform(t *testing.T) {
 		{
 			name: "tracked ConfigMap with secret type label should remain unchanged",
 			input: &v1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-cm",
-					Namespace: "test-namespace",
-					Labels: map[string]string{
-						common.ArgoCDSecretTypeLabel: "repository",
-					},
+				Name:      "test-cm",
+				Namespace: "test-namespace",
+				Labels: map[string]string{
+					common.ArgoCDSecretTypeLabel: "repository",
 				},
 				Data: map[string]string{
 					"key1": "value1",
 				},
 			},
 			expectedResult: &v1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-cm",
-					Namespace: "test-namespace",
-					Labels: map[string]string{
-						common.ArgoCDSecretTypeLabel: "repository",
-					},
+				Name:      "test-cm",
+				Namespace: "test-namespace",
+				Labels: map[string]string{
+					common.ArgoCDSecretTypeLabel: "repository",
 				},
 				Data: map[string]string{
 					"key1": "value1",
@@ -233,12 +204,10 @@ func TestStripDataFromSecretOrConfigMapTransform(t *testing.T) {
 		{
 			name: "non-tracked ConfigMap should have data stripped",
 			input: &v1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-cm",
-					Namespace: "test-namespace",
-					Labels: map[string]string{
-						"other-label": "value",
-					},
+				Name:      "test-cm",
+				Namespace: "test-namespace",
+				Labels: map[string]string{
+					"other-label": "value",
 				},
 				Data: map[string]string{
 					"key1": "value1",
@@ -249,12 +218,10 @@ func TestStripDataFromSecretOrConfigMapTransform(t *testing.T) {
 				},
 			},
 			expectedResult: &v1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-cm",
-					Namespace: "test-namespace",
-					Labels: map[string]string{
-						"other-label": "value",
-					},
+				Name:      "test-cm",
+				Namespace: "test-namespace",
+				Labels: map[string]string{
+					"other-label": "value",
 				},
 				Data:       nil,
 				BinaryData: nil,
@@ -265,19 +232,15 @@ func TestStripDataFromSecretOrConfigMapTransform(t *testing.T) {
 		{
 			name: "ConfigMap with no labels should have data stripped",
 			input: &v1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-cm",
-					Namespace: "test-namespace",
-				},
+				Name:      "test-cm",
+				Namespace: "test-namespace",
 				Data: map[string]string{
 					"key1": "value1",
 				},
 			},
 			expectedResult: &v1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-cm",
-					Namespace: "test-namespace",
-				},
+				Name:       "test-cm",
+				Namespace:  "test-namespace",
 				Data:       nil,
 				BinaryData: nil,
 			},
@@ -287,21 +250,17 @@ func TestStripDataFromSecretOrConfigMapTransform(t *testing.T) {
 		{
 			name: "ConfigMap with nil labels should have data stripped",
 			input: &v1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-cm",
-					Namespace: "test-namespace",
-					Labels:    nil,
-				},
+				Name:      "test-cm",
+				Namespace: "test-namespace",
+				Labels:    nil,
 				Data: map[string]string{
 					"key1": "value1",
 				},
 			},
 			expectedResult: &v1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-cm",
-					Namespace: "test-namespace",
-					Labels:    nil,
-				},
+				Name:       "test-cm",
+				Namespace:  "test-namespace",
+				Labels:     nil,
 				Data:       nil,
 				BinaryData: nil,
 			},
@@ -432,11 +391,9 @@ func TestStripDataFromSecretOrConfigMapTransformEdgeCases(t *testing.T) {
 
 	t.Run("secret with only Data field should be stripped", func(t *testing.T) {
 		secret := &v1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "test-secret",
-				Namespace: "test-namespace",
-				Labels:    map[string]string{"other": "label"},
-			},
+			Name:      "test-secret",
+			Namespace: "test-namespace",
+			Labels:    map[string]string{"other": "label"},
 			Data: map[string][]byte{
 				"key1": []byte("value1"),
 			},
@@ -463,11 +420,9 @@ func TestStripDataFromSecretOrConfigMapTransformEdgeCases(t *testing.T) {
 
 	t.Run("secret with only StringData field should be stripped", func(t *testing.T) {
 		secret := &v1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "test-secret",
-				Namespace: "test-namespace",
-				Labels:    map[string]string{"other": "label"},
-			},
+			Name:      "test-secret",
+			Namespace: "test-namespace",
+			Labels:    map[string]string{"other": "label"},
 			StringData: map[string]string{
 				"key1": "value1",
 			},
@@ -494,11 +449,9 @@ func TestStripDataFromSecretOrConfigMapTransformEdgeCases(t *testing.T) {
 
 	t.Run("configmap with empty data maps should be stripped", func(t *testing.T) {
 		cm := &v1.ConfigMap{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "test-cm",
-				Namespace: "test-namespace",
-				Labels:    map[string]string{"other": "label"},
-			},
+			Name:       "test-cm",
+			Namespace:  "test-namespace",
+			Labels:     map[string]string{"other": "label"},
 			Data:       map[string]string{},
 			BinaryData: map[string][]byte{},
 		}
@@ -524,11 +477,9 @@ func TestStripDataFromSecretOrConfigMapTransformEdgeCases(t *testing.T) {
 
 	t.Run("configmap with only Data field should be stripped", func(t *testing.T) {
 		cm := &v1.ConfigMap{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "test-cm",
-				Namespace: "test-namespace",
-				Labels:    map[string]string{"other": "label"},
-			},
+			Name:      "test-cm",
+			Namespace: "test-namespace",
+			Labels:    map[string]string{"other": "label"},
 			Data: map[string]string{
 				"key1": "value1",
 			},
@@ -555,11 +506,9 @@ func TestStripDataFromSecretOrConfigMapTransformEdgeCases(t *testing.T) {
 
 	t.Run("configmap with only BinaryData field should be stripped", func(t *testing.T) {
 		cm := &v1.ConfigMap{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "test-cm",
-				Namespace: "test-namespace",
-				Labels:    map[string]string{"other": "label"},
-			},
+			Name:      "test-cm",
+			Namespace: "test-namespace",
+			Labels:    map[string]string{"other": "label"},
 			BinaryData: map[string][]byte{
 				"key1": []byte("value1"),
 			},
@@ -602,11 +551,9 @@ func TestIsTrackedByOperator(t *testing.T) {
 		{
 			name: "object with nil labels should return false",
 			obj: &v1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-secret",
-					Namespace: "default",
-					Labels:    nil,
-				},
+				Name:      "test-secret",
+				Namespace: "default",
+				Labels:    nil,
 			},
 			expected:    false,
 			description: "Object with nil labels should not be considered tracked",
@@ -614,11 +561,9 @@ func TestIsTrackedByOperator(t *testing.T) {
 		{
 			name: "object with empty labels should return false",
 			obj: &v1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-secret",
-					Namespace: "default",
-					Labels:    map[string]string{},
-				},
+				Name:      "test-secret",
+				Namespace: "default",
+				Labels:    map[string]string{},
 			},
 			expected:    false,
 			description: "Object with empty labels should not be considered tracked",
@@ -626,12 +571,10 @@ func TestIsTrackedByOperator(t *testing.T) {
 		{
 			name: "object with operator tracking label should return true",
 			obj: &v1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-secret",
-					Namespace: "default",
-					Labels: map[string]string{
-						common.ArgoCDTrackedByOperatorLabel: "argocd",
-					},
+				Name:      "test-secret",
+				Namespace: "default",
+				Labels: map[string]string{
+					common.ArgoCDTrackedByOperatorLabel: "argocd",
 				},
 			},
 			expected:    true,
@@ -640,12 +583,10 @@ func TestIsTrackedByOperator(t *testing.T) {
 		{
 			name: "object with secret type label should return true",
 			obj: &v1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-configmap",
-					Namespace: "default",
-					Labels: map[string]string{
-						common.ArgoCDSecretTypeLabel: "repository",
-					},
+				Name:      "test-configmap",
+				Namespace: "default",
+				Labels: map[string]string{
+					common.ArgoCDSecretTypeLabel: "repository",
 				},
 			},
 			expected:    true,
@@ -654,13 +595,11 @@ func TestIsTrackedByOperator(t *testing.T) {
 		{
 			name: "object with both tracking labels should return true",
 			obj: &v1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-secret",
-					Namespace: "default",
-					Labels: map[string]string{
-						common.ArgoCDTrackedByOperatorLabel: "argocd",
-						common.ArgoCDSecretTypeLabel:        "repository",
-					},
+				Name:      "test-secret",
+				Namespace: "default",
+				Labels: map[string]string{
+					common.ArgoCDTrackedByOperatorLabel: "argocd",
+					common.ArgoCDSecretTypeLabel:        "repository",
 				},
 			},
 			expected:    true,
@@ -669,13 +608,11 @@ func TestIsTrackedByOperator(t *testing.T) {
 		{
 			name: "object with other labels should return false",
 			obj: &v1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-configmap",
-					Namespace: "default",
-					Labels: map[string]string{
-						"other-label": "value",
-						"app":         "test",
-					},
+				Name:      "test-configmap",
+				Namespace: "default",
+				Labels: map[string]string{
+					"other-label": "value",
+					"app":         "test",
 				},
 			},
 			expected:    false,

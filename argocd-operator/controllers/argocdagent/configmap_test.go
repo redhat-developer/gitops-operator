@@ -261,10 +261,8 @@ func TestReconcilePrincipalParamsConfigMap_ManagesKeysInAnUnownedConfigMapWithou
 	// object: an ownerRef would make the admin's other keys disappear with the ArgoCD CR.
 	cr := makeTestArgoCD(withPrincipalLogLevel("debug"))
 	existing := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      common.ArgoCDAgentParamsConfigMapName,
-			Namespace: cr.Namespace,
-		},
+		Name:      common.ArgoCDAgentParamsConfigMapName,
+		Namespace: cr.Namespace,
 		Data: map[string]string{
 			common.ArgoCDAgentPrincipalLogLevelKey: "trace",
 			"principal.pprof.port":                 "6060",
@@ -353,10 +351,8 @@ func TestReconcilePrincipalParamsConfigMap_DoesNotDeleteAConfigMapItDoesNotOwn(t
 	// never created is not its to delete.
 	cr := makeTestArgoCD(withPrincipalEnabled(false))
 	foreign := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      common.ArgoCDAgentParamsConfigMapName,
-			Namespace: cr.Namespace,
-		},
+		Name:      common.ArgoCDAgentParamsConfigMapName,
+		Namespace: cr.Namespace,
 		Data: map[string]string{
 			common.ArgoCDAgentPrincipalLogLevelKey: "trace",
 			"principal.pprof.port":                 "6060",
@@ -417,18 +413,16 @@ func TestReconcilePrincipalParamsConfigMap_DoesNotTouchTheAgentsConfigMap(t *tes
 	cr.Spec.ArgoCDAgent.Agent = &argoproj.AgentSpec{Enabled: new(true), LogLevel: "trace"}
 
 	agentCM := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      common.ArgoCDAgentParamsConfigMapName,
-			Namespace: cr.Namespace,
-			Labels:    map[string]string{common.ArgoCDKeyComponent: "agent"},
-			OwnerReferences: []metav1.OwnerReference{{
-				APIVersion: argoproj.GroupVersion.String(),
-				Kind:       "ArgoCD",
-				Name:       cr.Name,
-				UID:        cr.UID,
-				Controller: new(true),
-			}},
-		},
+		Name:      common.ArgoCDAgentParamsConfigMapName,
+		Namespace: cr.Namespace,
+		Labels:    map[string]string{common.ArgoCDKeyComponent: "agent"},
+		OwnerReferences: []metav1.OwnerReference{{
+			APIVersion: argoproj.GroupVersion.String(),
+			Kind:       "ArgoCD",
+			Name:       cr.Name,
+			UID:        cr.UID,
+			Controller: new(true),
+		}},
 		Data: map[string]string{common.ArgoCDAgentAgentLogLevelKey: "trace"},
 	}
 

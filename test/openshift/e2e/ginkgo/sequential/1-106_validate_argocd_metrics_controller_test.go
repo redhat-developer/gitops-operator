@@ -10,7 +10,6 @@ import (
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
@@ -24,26 +23,26 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 		// expectMetricsEnabled verifies that ArgoCD monitoring is enabled in 'openshift-gitops' ns
 		expectMetricsEnabled := func() {
 
-			openshiftGitopsNS := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops"}}
+			openshiftGitopsNS := &corev1.Namespace{Name: "openshift-gitops"}
 			Eventually(openshiftGitopsNS).Should(k8sFixture.HaveLabelWithValue("openshift.io/cluster-monitoring", "true"))
 
 			// ServiceMonitors
 
-			Eventually(&monitoringv1.ServiceMonitor{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops", Namespace: "openshift-gitops"}}).Should(k8sFixture.ExistByName())
+			Eventually(&monitoringv1.ServiceMonitor{Name: "openshift-gitops", Namespace: "openshift-gitops"}).Should(k8sFixture.ExistByName())
 
-			Eventually(&monitoringv1.ServiceMonitor{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-repo-server", Namespace: "openshift-gitops"}}).Should(k8sFixture.ExistByName())
+			Eventually(&monitoringv1.ServiceMonitor{Name: "openshift-gitops-repo-server", Namespace: "openshift-gitops"}).Should(k8sFixture.ExistByName())
 
-			Eventually(&monitoringv1.ServiceMonitor{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-server", Namespace: "openshift-gitops"}}).Should(k8sFixture.ExistByName())
+			Eventually(&monitoringv1.ServiceMonitor{Name: "openshift-gitops-server", Namespace: "openshift-gitops"}).Should(k8sFixture.ExistByName())
 
 			// Roles/Bindings
 
-			Eventually(&rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-read", Namespace: "openshift-gitops"}}, "30s", "1s").Should(k8sFixture.ExistByName())
+			Eventually(&rbacv1.Role{Name: "openshift-gitops-read", Namespace: "openshift-gitops"}, "30s", "1s").Should(k8sFixture.ExistByName())
 
-			Eventually(&rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-prometheus-k8s-read-binding", Namespace: "openshift-gitops"}}).Should(k8sFixture.ExistByName())
+			Eventually(&rbacv1.RoleBinding{Name: "openshift-gitops-prometheus-k8s-read-binding", Namespace: "openshift-gitops"}).Should(k8sFixture.ExistByName())
 
 			// PrometheusRules
-			Eventually(&monitoringv1.PrometheusRule{ObjectMeta: metav1.ObjectMeta{Name: "gitops-operator-argocd-alerts", Namespace: "openshift-gitops"}}).Should(k8sFixture.ExistByName())
-			Eventually(&monitoringv1.PrometheusRule{ObjectMeta: metav1.ObjectMeta{Name: "gitops-operator-argocd-sync-loop-alerts", Namespace: "openshift-gitops"}}).Should(k8sFixture.ExistByName())
+			Eventually(&monitoringv1.PrometheusRule{Name: "gitops-operator-argocd-alerts", Namespace: "openshift-gitops"}).Should(k8sFixture.ExistByName())
+			Eventually(&monitoringv1.PrometheusRule{Name: "gitops-operator-argocd-sync-loop-alerts", Namespace: "openshift-gitops"}).Should(k8sFixture.ExistByName())
 
 		}
 
@@ -64,23 +63,23 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			})
 
 			By("verifying all metrics resources are in disabled state")
-			openshiftGitopsNS := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: defaultArgoCD.Namespace}}
+			openshiftGitopsNS := &corev1.Namespace{Name: defaultArgoCD.Namespace}
 
 			Eventually(openshiftGitopsNS).Should(k8sFixture.NotHaveLabelWithValue("openshift.io/cluster-monitoring", "true"))
 			Consistently(openshiftGitopsNS).Should(k8sFixture.NotHaveLabelWithValue("openshift.io/cluster-monitoring", "true"))
 
-			Eventually(&monitoringv1.ServiceMonitor{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops", Namespace: "openshift-gitops"}}).Should(k8sFixture.NotExistByName())
+			Eventually(&monitoringv1.ServiceMonitor{Name: "openshift-gitops", Namespace: "openshift-gitops"}).Should(k8sFixture.NotExistByName())
 
-			Eventually(&monitoringv1.ServiceMonitor{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-repo-server", Namespace: "openshift-gitops"}}).Should(k8sFixture.NotExistByName())
+			Eventually(&monitoringv1.ServiceMonitor{Name: "openshift-gitops-repo-server", Namespace: "openshift-gitops"}).Should(k8sFixture.NotExistByName())
 
-			Eventually(&monitoringv1.ServiceMonitor{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-server", Namespace: "openshift-gitops"}}).Should(k8sFixture.NotExistByName())
+			Eventually(&monitoringv1.ServiceMonitor{Name: "openshift-gitops-server", Namespace: "openshift-gitops"}).Should(k8sFixture.NotExistByName())
 
-			Eventually(&rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-read", Namespace: "openshift-gitops"}}).Should(k8sFixture.NotExistByName())
+			Eventually(&rbacv1.Role{Name: "openshift-gitops-read", Namespace: "openshift-gitops"}).Should(k8sFixture.NotExistByName())
 
-			Eventually(&rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-prometheus-k8s-read-binding", Namespace: "openshift-gitops"}}).Should(k8sFixture.NotExistByName())
+			Eventually(&rbacv1.RoleBinding{Name: "openshift-gitops-prometheus-k8s-read-binding", Namespace: "openshift-gitops"}).Should(k8sFixture.NotExistByName())
 
-			Eventually(&monitoringv1.PrometheusRule{ObjectMeta: metav1.ObjectMeta{Name: "gitops-operator-argocd-alerts", Namespace: "openshift-gitops"}}).Should(k8sFixture.NotExistByName())
-			Eventually(&monitoringv1.PrometheusRule{ObjectMeta: metav1.ObjectMeta{Name: "gitops-operator-argocd-sync-loop-alerts", Namespace: "openshift-gitops"}}).Should(k8sFixture.NotExistByName())
+			Eventually(&monitoringv1.PrometheusRule{Name: "gitops-operator-argocd-alerts", Namespace: "openshift-gitops"}).Should(k8sFixture.NotExistByName())
+			Eventually(&monitoringv1.PrometheusRule{Name: "gitops-operator-argocd-sync-loop-alerts", Namespace: "openshift-gitops"}).Should(k8sFixture.NotExistByName())
 
 			By("re-enabling metrics")
 			argocdFixture.Update(defaultArgoCD, func(ac *argov1beta1api.ArgoCD) {

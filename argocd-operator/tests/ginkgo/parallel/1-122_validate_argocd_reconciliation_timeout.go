@@ -58,7 +58,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating ArgoCD CR")
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
+				Name: "example-argocd", Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Controller: argov1beta1api.ArgoCDApplicationControllerSpec{
 						AppSync: &metav1.Duration{Duration: time.Minute * 10},
@@ -71,10 +71,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			ss := &appsv1.StatefulSet{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-application-controller",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocd-application-controller",
+				Namespace: ns.Name,
 			}
 			Eventually(ss).Should(k8sFixture.ExistByName())
 			Eventually(ss).Should(statefulsetFixture.HaveReplicas(1))
@@ -99,7 +97,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating ArgoCD CR with timeout.reconciliation value in configmap")
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
+				Name: "example-argocd", Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					ExtraConfig: map[string]string{"timeout.reconciliation": "10m"},
 				},
@@ -110,16 +108,14 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("Fetching ConfigMap and verifying timeout.reconciliation value")
 			argocdCM := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd-cm", Namespace: ns.Name},
+				Name: "argocd-cm", Namespace: ns.Name,
 			}
 			Eventually(argocdCM).Should(configmapFixture.HaveStringDataKeyValue("timeout.reconciliation", "10m"))
 
 			By("waiting for StatefulSet to be ready")
 			ss := &appsv1.StatefulSet{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-application-controller",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocd-application-controller",
+				Namespace: ns.Name,
 			}
 			Eventually(ss).Should(k8sFixture.ExistByName())
 			Eventually(ss).Should(statefulsetFixture.HaveReplicas(1))
@@ -145,10 +141,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			statefulsetFixture.Restart(ss)
 			Eventually(ss, "3m", "5s").Should(statefulsetFixture.HaveReadyReplicas(1))
 			ss = &appsv1.StatefulSet{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-application-controller",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocd-application-controller",
+				Namespace: ns.Name,
 			}
 			Eventually(ss).Should(statefulsetFixture.HaveContainerWithEnvVarFromConfigMap(
 				"ARGOCD_RECONCILIATION_TIMEOUT",
@@ -164,7 +158,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating ArgoCD CR with appSync value and timeout.reconciliation value in configmap")
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
+				Name: "example-argocd", Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Controller: argov1beta1api.ArgoCDApplicationControllerSpec{
 						AppSync: &metav1.Duration{Duration: time.Minute * 10},
@@ -178,10 +172,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			ss := &appsv1.StatefulSet{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd-application-controller",
-					Namespace: ns.Name,
-				},
+				Name:      "example-argocd-application-controller",
+				Namespace: ns.Name,
 			}
 			Eventually(ss).Should(k8sFixture.ExistByName())
 			Eventually(ss).Should(statefulsetFixture.HaveReadyReplicas(1))
@@ -198,7 +190,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(ss, "3m", "5s").Should(statefulsetFixture.HaveReadyReplicas(1))
 			By("Fetching ConfigMap and verifying timeout.reconciliation value")
 			argocdCM := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd-cm", Namespace: ns.Name},
+				Name: "argocd-cm", Namespace: ns.Name,
 			}
 			Eventually(argocdCM).Should(configmapFixture.HaveStringDataKeyValue("timeout.reconciliation", "15m"))
 			By("verifying env var is added to example-argocd-application-controller and the timeout.reconciliation value is used")

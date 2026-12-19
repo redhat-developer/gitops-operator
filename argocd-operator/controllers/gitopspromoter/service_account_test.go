@@ -21,11 +21,9 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes/scheme"
-	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
@@ -52,10 +50,8 @@ func makeTestArgoCD(opts ...argoCDOpt) *argoproj.ArgoCD {
 	os.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", testNamespace)
 
 	a := &argoproj.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      testArgoCDName,
-			Namespace: testNamespace,
-		},
+		Name:      testArgoCDName,
+		Namespace: testNamespace,
 	}
 
 	for _, o := range opts {
@@ -125,7 +121,7 @@ func withPromoterControllerWebhook(enabled bool, serviceType string) argoCDOpt {
 			a.Spec.Promoter = &argoproj.PromoterSpec{}
 		}
 		a.Spec.Promoter.Webhook = &argoproj.PromoterControllerWebhookSpec{
-			Enabled:     ptr.To(enabled),
+			Enabled:     new(enabled),
 			ServiceType: serviceType,
 		}
 	}
@@ -133,11 +129,9 @@ func withPromoterControllerWebhook(enabled bool, serviceType string) argoCDOpt {
 
 func makeExistingServiceAccount(cr *argoproj.ArgoCD) *corev1.ServiceAccount {
 	return &corev1.ServiceAccount{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generatePromoterResourceName(testCompName, cr),
-			Namespace: testNamespace,
-			Labels:    buildLabelsForPromoterResources(testCompName, cr),
-		},
+		Name:      generatePromoterResourceName(testCompName, cr),
+		Namespace: testNamespace,
+		Labels:    buildLabelsForPromoterResources(testCompName, cr),
 	}
 }
 

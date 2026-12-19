@@ -28,7 +28,6 @@ import (
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -54,11 +53,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example-argocd",
-					Namespace: ns.Name,
-				},
-				Spec: argov1beta1api.ArgoCDSpec{},
+				Name:      "example-argocd",
+				Namespace: ns.Name,
+				Spec:      argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
@@ -72,10 +69,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying it gets set on argocd-rbac-cm ConfigMap")
 			argocdRBACCM := &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-rbac-cm",
-					Namespace: ns.Name,
-				},
+				Name:      "argocd-rbac-cm",
+				Namespace: ns.Name,
 			}
 			Eventually(argocdRBACCM).Should(k8sFixture.ExistByName())
 			Eventually(argocdRBACCM).Should(configmapFixture.HaveStringDataKeyValue("policy.matchMode", "regex"))

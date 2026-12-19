@@ -23,7 +23,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
@@ -55,7 +54,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			defer cleanupFunc()
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
+				Name: "example-argocd", Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					LocalUsers: []argov1beta1api.LocalUserSpec{
 						{
@@ -72,18 +71,14 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying Secret is created for local user")
 			aliceLocalUser := &corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "alice-local-user",
-					Namespace: ns.Name,
-				},
+				Name:      "alice-local-user",
+				Namespace: ns.Name,
 			}
 			Eventually(aliceLocalUser).Should(k8sFixture.ExistByName())
 
 			argocdSecret := &corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-secret",
-					Namespace: argoCD.Namespace,
-				},
+				Name:      "argocd-secret",
+				Namespace: argoCD.Namespace,
 			}
 			Eventually(argocdSecret).Should(k8sFixture.ExistByName())
 			firstVal := (string)(argocdSecret.Data["accounts.alice.tokens"])

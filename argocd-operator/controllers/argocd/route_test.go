@@ -50,10 +50,8 @@ func TestReconcileRouteSetLabels(t *testing.T) {
 	assert.NoError(t, createNamespace(r, argoCD.Namespace, ""))
 
 	req := reconcile.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      testArgoCDName,
-			Namespace: testNamespace,
-		},
+		Name:      testArgoCDName,
+		Namespace: testNamespace,
 	}
 
 	_, err := r.Reconcile(context.TODO(), req)
@@ -86,10 +84,8 @@ func TestReconcileRouteSetsInsecure(t *testing.T) {
 	assert.NoError(t, createNamespace(r, argoCD.Namespace, ""))
 
 	req := reconcile.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      testArgoCDName,
-			Namespace: testNamespace,
-		},
+		Name:      testArgoCDName,
+		Namespace: testNamespace,
 	}
 
 	_, err := r.Reconcile(context.TODO(), req)
@@ -162,10 +158,8 @@ func TestReconcileRouteUnsetsInsecure(t *testing.T) {
 	assert.NoError(t, createNamespace(r, argoCD.Namespace, ""))
 
 	req := reconcile.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      testArgoCDName,
-			Namespace: testNamespace,
-		},
+		Name:      testArgoCDName,
+		Namespace: testNamespace,
 	}
 
 	_, err := r.Reconcile(context.TODO(), req)
@@ -244,10 +238,8 @@ func TestReconcileRouteApplicationSetHost(t *testing.T) {
 	assert.NoError(t, createNamespace(r, argoCD.Namespace, ""))
 
 	req := reconcile.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      testArgoCDName,
-			Namespace: testNamespace,
-		},
+		Name:      testArgoCDName,
+		Namespace: testNamespace,
 	}
 
 	_, err := r.Reconcile(context.TODO(), req)
@@ -299,10 +291,8 @@ func TestReconcileRouteApplicationSetTlsTermination(t *testing.T) {
 	assert.NoError(t, createNamespace(r, argoCD.Namespace, ""))
 
 	req := reconcile.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      testArgoCDName,
-			Namespace: testNamespace,
-		},
+		Name:      testArgoCDName,
+		Namespace: testNamespace,
 	}
 
 	_, err := r.Reconcile(context.TODO(), req)
@@ -353,9 +343,7 @@ func TestReconcileRouteApplicationSetTls(t *testing.T) {
 
 	// Create the Ingress configuration
 	ingressConfig := &configv1.Ingress{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "cluster",
-		},
+		Name: "cluster",
 		Spec: configv1.IngressSpec{
 			Domain: "apps.example.com",
 		},
@@ -371,10 +359,8 @@ func TestReconcileRouteApplicationSetTls(t *testing.T) {
 	assert.NoError(t, createNamespace(r, argoCD.Namespace, ""))
 
 	req := reconcile.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      testArgoCDName,
-			Namespace: testNamespace,
-		},
+		Name:      testArgoCDName,
+		Namespace: testNamespace,
 	}
 
 	_, err := r.Reconcile(context.TODO(), req)
@@ -479,10 +465,8 @@ func TestReconcileRouteForShorteningHostname(t *testing.T) {
 			assert.NoError(t, createNamespace(r, argoCD.Namespace, ""))
 
 			req := reconcile.Request{
-				NamespacedName: types.NamespacedName{
-					Name:      testArgoCDName,
-					Namespace: testNamespace,
-				},
+				Name:      testArgoCDName,
+				Namespace: testNamespace,
 			}
 
 			// Check if it returns nil when hostname is empty
@@ -535,9 +519,7 @@ func TestReconcileRouteForShorteningRoutename(t *testing.T) {
 
 	// Add a fake Ingress resource to satisfy the domain lookup
 	ingressConfig := &configv1.Ingress{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "cluster",
-		},
+		Name: "cluster",
 		Spec: configv1.IngressSpec{
 			Domain: "apps.example.com",
 		},
@@ -553,10 +535,8 @@ func TestReconcileRouteForShorteningRoutename(t *testing.T) {
 	assert.NoError(t, createNamespace(r, argoCD.Namespace, ""))
 
 	req := reconcile.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      longName,
-			Namespace: testNamespace,
-		},
+		Name:      longName,
+		Namespace: testNamespace,
 	}
 
 	_, err := r.Reconcile(context.TODO(), req)
@@ -612,10 +592,8 @@ func TestReconcileRouteTLSConfig(t *testing.T) {
 			},
 			createResources: func(k8sClient client.Client, cr *argoproj.ArgoCD) {
 				secret := &corev1.Secret{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      common.ArgoCDServerTLSSecretName,
-						Namespace: cr.Namespace,
-					},
+					Name:      common.ArgoCDServerTLSSecretName,
+					Namespace: cr.Namespace,
 				}
 				err := k8sClient.Create(context.Background(), secret)
 				assert.NoError(t, err)
@@ -638,17 +616,15 @@ func TestReconcileRouteTLSConfig(t *testing.T) {
 			createResources: func(k8sClient client.Client, cr *argoproj.ArgoCD) {
 				serviceName := fmt.Sprintf("%s-%s", cr.Name, "server")
 				secret := &corev1.Secret{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      common.ArgoCDServerTLSSecretName,
-						Namespace: cr.Namespace,
-						Annotations: map[string]string{
-							common.AnnotationOpenShiftOriginatingServiceName: serviceName,
-						},
-						OwnerReferences: []metav1.OwnerReference{
-							{
-								Name: serviceName,
-								Kind: "Service",
-							},
+					Name:      common.ArgoCDServerTLSSecretName,
+					Namespace: cr.Namespace,
+					Annotations: map[string]string{
+						common.AnnotationOpenShiftOriginatingServiceName: serviceName,
+					},
+					OwnerReferences: []metav1.OwnerReference{
+						{
+							Name: serviceName,
+							Kind: "Service",
 						},
 					},
 				}
@@ -689,17 +665,15 @@ func TestIsCreatedByServiceCA(t *testing.T) {
 	cr := makeArgoCD()
 	serviceName := fmt.Sprintf("%s-%s", cr.Name, "server")
 	secret := corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      common.ArgoCDServerTLSSecretName,
-			Namespace: cr.Namespace,
-			Annotations: map[string]string{
-				common.AnnotationOpenShiftOriginatingServiceName: serviceName,
-			},
-			OwnerReferences: []metav1.OwnerReference{
-				{
-					Name: serviceName,
-					Kind: "Service",
-				},
+		Name:      common.ArgoCDServerTLSSecretName,
+		Namespace: cr.Namespace,
+		Annotations: map[string]string{
+			common.AnnotationOpenShiftOriginatingServiceName: serviceName,
+		},
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				Name: serviceName,
+				Kind: "Service",
 			},
 		},
 	}
@@ -749,11 +723,9 @@ func TestIsCreatedByServiceCA(t *testing.T) {
 
 func makeArgoCD(opts ...func(*argoproj.ArgoCD)) *argoproj.ArgoCD {
 	argoCD := &argoproj.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      testArgoCDName,
-			Namespace: testNamespace,
-		},
-		Spec: argoproj.ArgoCDSpec{},
+		Name:      testArgoCDName,
+		Namespace: testNamespace,
+		Spec:      argoproj.ArgoCDSpec{},
 	}
 	for _, o := range opts {
 		o(argoCD)
@@ -863,10 +835,8 @@ func TestOverrideRouteTLSData(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			route := routev1.Route{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-route",
-					Namespace: testNamespace,
-				},
+				Name:      "test-route",
+				Namespace: testNamespace,
 			}
 
 			err := r.overrideRouteTLS(test.newTLSConfig, &route, argoCD)

@@ -21,7 +21,6 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -97,11 +96,9 @@ func ReconcilePrincipalServiceAccount(client client.Client, compName string, cr 
 
 func buildServiceAccount(compName string, cr *argoproj.ArgoCD) *corev1.ServiceAccount {
 	return &corev1.ServiceAccount{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      generateAgentResourceName(cr.Name, compName),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgentPrincipal(cr.Name, compName),
-		},
+		Name:                         generateAgentResourceName(cr.Name, compName),
+		Namespace:                    cr.Namespace,
+		Labels:                       buildLabelsForAgentPrincipal(cr.Name, compName),
 		AutomountServiceAccountToken: new(false),
 	}
 }

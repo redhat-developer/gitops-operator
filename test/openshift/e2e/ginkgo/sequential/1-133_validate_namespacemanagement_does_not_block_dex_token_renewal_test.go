@@ -87,10 +87,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				fixture.SetEnvInOperatorSubscriptionOrDeployment(common.EnableManagedNamespace, "true")
 
 				operatorDeployment := &appsv1.Deployment{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "openshift-gitops-operator-controller-manager",
-						Namespace: "openshift-gitops-operator",
-					},
+					Name:      "openshift-gitops-operator-controller-manager",
+					Namespace: "openshift-gitops-operator",
 				}
 				err := k8sClient.Get(ctx, client.ObjectKeyFromObject(operatorDeployment), operatorDeployment)
 				Expect(err).NotTo(HaveOccurred())
@@ -115,7 +113,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating ArgoCD with Dex OpenShift OAuth, short-lived Dex tokens, and deny-all NamespaceManagement")
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: argoNamespace.Name},
+				Name: "example-argocd", Namespace: argoNamespace.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					SSO: &argov1beta1api.ArgoCDSSOSpec{
 						Provider: argov1beta1api.SSOProviderTypeDex,
@@ -142,17 +140,15 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			tokenSecretName := "example-argocd-argocd-dex-server-token"
-			tokenSecret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: tokenSecretName, Namespace: argoNamespace.Name}}
+			tokenSecret := &corev1.Secret{Name: tokenSecretName, Namespace: argoNamespace.Name}
 			Eventually(tokenSecret, "2m", "5s").Should(k8sFixture.ExistByName())
 			Eventually(tokenSecret).Should(secretFixture.HaveNonEmptyKeyValue("token"))
 			Eventually(tokenSecret).Should(secretFixture.HaveNonEmptyKeyValue("expiry"))
 
 			By("creating a NamespaceManagement CR that targets this ArgoCD but is not allowed")
 			nm := &argov1beta1api.NamespaceManagement{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-protect",
-					Namespace: managedNamespace.Name,
-				},
+				Name:      "test-protect",
+				Namespace: managedNamespace.Name,
 				Spec: argov1beta1api.NamespaceManagementSpec{
 					ManagedBy: argoNamespace.Name,
 				},

@@ -29,9 +29,9 @@ func testNotificationsUID(namespace string) string { return "notifications-" + n
 
 func testEnrollmentRegistry(instances ...*unstructured.Unstructured) *corev1.ConfigMap {
 	registry := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{Name: aiconfig.EnrollmentConfigMapName, Namespace: testOperatorNamespace,
-			Labels: map[string]string{aiconfig.EnrollmentManagedByLabel: aiconfig.EnrollmentManager}},
-		Data: map[string]string{},
+		Name: aiconfig.EnrollmentConfigMapName, Namespace: testOperatorNamespace,
+		Labels: map[string]string{aiconfig.EnrollmentManagedByLabel: aiconfig.EnrollmentManager},
+		Data:   map[string]string{},
 	}
 	for _, instance := range instances {
 		data, _ := json.Marshal(aiconfig.InstanceEnrollment{Name: instance.GetName(), UID: string(instance.GetUID()), ServiceAccountUID: testNotificationsUID(instance.GetNamespace())})

@@ -7,7 +7,6 @@ import (
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
 	argocdFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/argocd"
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
@@ -31,7 +30,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Expect(err).ToNot(HaveOccurred())
 			Eventually(argocd, "5m", "5s").Should(argocdFixture.BeAvailable())
 
-			consoleLink := &consolev1.ConsoleLink{ObjectMeta: metav1.ObjectMeta{Name: "argocd"}}
+			consoleLink := &consolev1.ConsoleLink{Name: "argocd"}
 			Eventually(consoleLink).Should(k8sFixture.ExistByName())
 
 			By("setting DISABLE_DEFAULT_ARGOCD_CONSOLELINK to true in operator")

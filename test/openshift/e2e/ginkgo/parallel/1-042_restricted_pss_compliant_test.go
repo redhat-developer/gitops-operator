@@ -30,7 +30,6 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -64,17 +63,15 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating a namespace with pod-security enforce set to restricted")
 			ns = &corev1.Namespace{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "gitops-e2e-test-" + uuid.NewString()[0:13],
-					Labels: map[string]string{
-						"pod-security.kubernetes.io/enforce":         "restricted",
-						"pod-security.kubernetes.io/enforce-version": "latest",
-						"pod-security.kubernetes.io/warn":            "restricted",
-						"pod-security.kubernetes.io/warn-version":    "latest",
-						"pod-security.kubernetes.io/audit":           "restricted",
-						"pod-security.kubernetes.io/audit-version":   "latest",
-						fixture.E2ETestLabelsKey:                     fixture.E2ETestLabelsValue, // ensures that NS is GC-ed by test fixture
-					},
+				Name: "gitops-e2e-test-" + uuid.NewString()[0:13],
+				Labels: map[string]string{
+					"pod-security.kubernetes.io/enforce":         "restricted",
+					"pod-security.kubernetes.io/enforce-version": "latest",
+					"pod-security.kubernetes.io/warn":            "restricted",
+					"pod-security.kubernetes.io/warn-version":    "latest",
+					"pod-security.kubernetes.io/audit":           "restricted",
+					"pod-security.kubernetes.io/audit-version":   "latest",
+					fixture.E2ETestLabelsKey:                     fixture.E2ETestLabelsValue, // ensures that NS is GC-ed by test fixture
 				},
 			}
 			Expect(k8sClient.Create(ctx, ns)).To(Succeed())
@@ -82,7 +79,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating an Argo CD instance in that namespace with various Argo CD components enabled")
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Name: "argocd", Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					ApplicationSet: &argov1beta1api.ArgoCDApplicationSet{
 						Enabled: new(true),
@@ -178,18 +175,14 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("ensuring that redis HA Deployment and StatefulSet exist, as well as their Pods")
 			redisHAProxyDepl := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-redis-ha-haproxy",
-					Namespace: ns.Name,
-				},
+				Name:      "argocd-redis-ha-haproxy",
+				Namespace: ns.Name,
 			}
 			Eventually(redisHAProxyDepl, "10m", "5s").Should(k8sFixture.ExistByName())
 
 			redisHAServer := &appsv1.StatefulSet{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-redis-ha-server",
-					Namespace: ns.Name,
-				},
+				Name:      "argocd-redis-ha-server",
+				Namespace: ns.Name,
 			}
 			Eventually(redisHAServer, "10m", "5s").Should(k8sFixture.ExistByName())
 

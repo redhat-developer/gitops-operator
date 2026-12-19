@@ -37,7 +37,6 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -124,19 +123,17 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			terminatingRoleName := fmt.Sprintf("%s_%s", argoCD.Name, terminatingNS.Name)
 			Eventually(&rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{Name: terminatingRoleName, Namespace: terminatingNS.Name},
+				Name: terminatingRoleName, Namespace: terminatingNS.Name,
 			}).Should(k8sFixture.ExistByName())
 			Eventually(&rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{Name: terminatingRoleName, Namespace: terminatingNS.Name},
+				Name: terminatingRoleName, Namespace: terminatingNS.Name,
 			}).Should(k8sFixture.ExistByName())
 
 			By("creating a ConfigMap with an unowned finalizer in the terminating source namespace")
 			configMapTerminatingNS = &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "blocking-finalizer-cm",
-					Namespace:  terminatingNS.Name,
-					Finalizers: []string{"some.random/finalizer"},
-				},
+				Name:       "blocking-finalizer-cm",
+				Namespace:  terminatingNS.Name,
+				Finalizers: []string{"some.random/finalizer"},
 			}
 			Expect(k8sClient.Create(ctx, configMapTerminatingNS)).To(Succeed())
 
@@ -155,10 +152,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("verifying Role/RoleBinding are created in the active source namespace")
 			activeRoleName := fmt.Sprintf("%s_%s", argoCD.Name, activeNS.Name)
 			Eventually(&rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{Name: activeRoleName, Namespace: activeNS.Name},
+				Name: activeRoleName, Namespace: activeNS.Name,
 			}, "2m", "5s").Should(k8sFixture.ExistByName())
 			Eventually(&rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{Name: activeRoleName, Namespace: activeNS.Name},
+				Name: activeRoleName, Namespace: activeNS.Name,
 			}, "2m", "5s").Should(k8sFixture.ExistByName())
 			Eventually(activeNS).Should(namespaceFixture.HaveLabel("argocd.argoproj.io/managed-by-cluster-argocd", "openshift-gitops"))
 
@@ -168,13 +165,13 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying --application-namespaces is set on server and application-controller")
 			serverDeployment := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-server", Namespace: "openshift-gitops"},
+				Name: "openshift-gitops-server", Namespace: "openshift-gitops",
 			}
 			Eventually(serverDeployment).Should(k8sFixture.ExistByName())
 			Eventually(serverDeployment).Should(deploymentFixture.HaveContainerCommandSubstring("--application-namespaces", 0))
 
 			appControllerStatefulSet := &appsv1.StatefulSet{
-				ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-application-controller", Namespace: "openshift-gitops"},
+				Name: "openshift-gitops-application-controller", Namespace: "openshift-gitops",
 			}
 			Eventually(appControllerStatefulSet).Should(k8sFixture.ExistByName())
 			Eventually(appControllerStatefulSet).Should(statefulsetFixture.HaveContainerCommandSubstring("--application-namespaces", 0))
@@ -184,12 +181,12 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			// OpenShift GitOps requires managed-by Roles to deploy workloads into a destination NS.
 			destinationNS, destinationNSCleanupFunc = fixture.CreateManagedNamespaceWithCleanupFunc("dest-1-132", "openshift-gitops")
 			Eventually(&rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-argocd-application-controller", Namespace: destinationNS.Name},
+				Name: "openshift-gitops-argocd-application-controller", Namespace: destinationNS.Name,
 			}, "2m", "5s").Should(k8sFixture.ExistByName())
 
 			By("allowing Applications from the active source namespace in the default AppProject")
 			appProject = &argocdv1alpha1.AppProject{
-				ObjectMeta: metav1.ObjectMeta{Name: "default", Namespace: "openshift-gitops"},
+				Name: "default", Namespace: "openshift-gitops",
 			}
 			Eventually(appProject).Should(k8sFixture.ExistByName())
 			originalAppProjectSourceNamespaces = append([]string(nil), appProject.Spec.SourceNamespaces...)
@@ -200,7 +197,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating a test Argo CD Application in the active source namespace targeting the managed destination")
 			app := &argocdv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{Name: "my-app", Namespace: activeNS.Name},
+				Name: "my-app", Namespace: activeNS.Name,
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Source: &argocdv1alpha1.ApplicationSource{
 						Path:           "test/examples/kustomize-guestbook",

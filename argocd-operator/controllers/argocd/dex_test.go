@@ -226,7 +226,7 @@ func TestReconcileArgoCD_reconcileDeployments_Dex_with_volumes(t *testing.T) {
 					Provider: argoproj.SSOProviderTypeDex,
 					Dex: &argoproj.ArgoCDDexSpec{
 						Volumes: []corev1.Volume{
-							{Name: "custom-config", VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}},
+							{Name: "custom-config", EmptyDir: &corev1.EmptyDirVolumeSource{}},
 						},
 						VolumeMounts: []corev1.VolumeMount{
 							{Name: "custom-config", MountPath: "/etc/custom-config"},
@@ -263,22 +263,16 @@ func TestReconcileArgoCD_reconcileDeployments_Dex_with_volumes(t *testing.T) {
 
 			testVolumes := []corev1.Volume{
 				{
-					Name: "static-files",
-					VolumeSource: corev1.VolumeSource{
-						EmptyDir: &corev1.EmptyDirVolumeSource{},
-					},
+					Name:     "static-files",
+					EmptyDir: &corev1.EmptyDirVolumeSource{},
 				},
 				{
-					Name: "dexconfig",
-					VolumeSource: corev1.VolumeSource{
-						EmptyDir: &corev1.EmptyDirVolumeSource{},
-					},
+					Name:     "dexconfig",
+					EmptyDir: &corev1.EmptyDirVolumeSource{},
 				},
 				{
-					Name: "custom-config",
-					VolumeSource: corev1.VolumeSource{
-						EmptyDir: &corev1.EmptyDirVolumeSource{},
-					},
+					Name:     "custom-config",
+					EmptyDir: &corev1.EmptyDirVolumeSource{},
 				},
 			}
 
@@ -323,16 +317,12 @@ func TestReconcileArgoCD_reconcileDexDeployment(t *testing.T) {
 	want := corev1.PodSpec{
 		Volumes: []corev1.Volume{
 			{
-				Name: "static-files",
-				VolumeSource: corev1.VolumeSource{
-					EmptyDir: &corev1.EmptyDirVolumeSource{},
-				},
+				Name:     "static-files",
+				EmptyDir: &corev1.EmptyDirVolumeSource{},
 			},
 			{
-				Name: "dexconfig",
-				VolumeSource: corev1.VolumeSource{
-					EmptyDir: &corev1.EmptyDirVolumeSource{},
-				},
+				Name:     "dexconfig",
+				EmptyDir: &corev1.EmptyDirVolumeSource{},
 			},
 		},
 		InitContainers: []corev1.Container{
@@ -368,11 +358,9 @@ func TestReconcileArgoCD_reconcileDexDeployment(t *testing.T) {
 					"rundex",
 				},
 				LivenessProbe: &corev1.Probe{
-					ProbeHandler: corev1.ProbeHandler{
-						HTTPGet: &corev1.HTTPGetAction{
-							Path: "/healthz/live",
-							Port: intstr.FromInt(5558),
-						},
+					HTTPGet: &corev1.HTTPGetAction{
+						Path: "/healthz/live",
+						Port: intstr.FromInt(5558),
 					},
 					InitialDelaySeconds: 60,
 					PeriodSeconds:       30,
@@ -446,16 +434,12 @@ func TestReconcileArgoCD_reconcileDexDeployment_withUpdate(t *testing.T) {
 			wantPodSpec: corev1.PodSpec{
 				Volumes: []corev1.Volume{
 					{
-						Name: "static-files",
-						VolumeSource: corev1.VolumeSource{
-							EmptyDir: &corev1.EmptyDirVolumeSource{},
-						},
+						Name:     "static-files",
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
 					},
 					{
-						Name: "dexconfig",
-						VolumeSource: corev1.VolumeSource{
-							EmptyDir: &corev1.EmptyDirVolumeSource{},
-						},
+						Name:     "dexconfig",
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
 					},
 				},
 				InitContainers: []corev1.Container{
@@ -491,11 +475,9 @@ func TestReconcileArgoCD_reconcileDexDeployment_withUpdate(t *testing.T) {
 							"rundex",
 						},
 						LivenessProbe: &corev1.Probe{
-							ProbeHandler: corev1.ProbeHandler{
-								HTTPGet: &corev1.HTTPGetAction{
-									Path: "/healthz/live",
-									Port: intstr.FromInt(5558),
-								},
+							HTTPGet: &corev1.HTTPGetAction{
+								Path: "/healthz/live",
+								Port: intstr.FromInt(5558),
 							},
 							InitialDelaySeconds: 60,
 							PeriodSeconds:       30,
@@ -536,10 +518,8 @@ func TestReconcileArgoCD_reconcileDexDeployment_withUpdate(t *testing.T) {
 						Name: "ARGO_WORKFLOWS_SSO_CLIENT_SECRET",
 						ValueFrom: &corev1.EnvVarSource{
 							SecretKeyRef: &corev1.SecretKeySelector{
-								LocalObjectReference: corev1.LocalObjectReference{
-									Name: "argo-workflows-sso",
-								},
-								Key: "client-secret",
+								Name: "argo-workflows-sso",
+								Key:  "client-secret",
 							},
 						},
 					},
@@ -556,16 +536,12 @@ func TestReconcileArgoCD_reconcileDexDeployment_withUpdate(t *testing.T) {
 			wantPodSpec: corev1.PodSpec{
 				Volumes: []corev1.Volume{
 					{
-						Name: "static-files",
-						VolumeSource: corev1.VolumeSource{
-							EmptyDir: &corev1.EmptyDirVolumeSource{},
-						},
+						Name:     "static-files",
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
 					},
 					{
-						Name: "dexconfig",
-						VolumeSource: corev1.VolumeSource{
-							EmptyDir: &corev1.EmptyDirVolumeSource{},
-						},
+						Name:     "dexconfig",
+						EmptyDir: &corev1.EmptyDirVolumeSource{},
 					},
 				},
 				InitContainers: []corev1.Container{
@@ -601,11 +577,9 @@ func TestReconcileArgoCD_reconcileDexDeployment_withUpdate(t *testing.T) {
 							"rundex",
 						},
 						LivenessProbe: &corev1.Probe{
-							ProbeHandler: corev1.ProbeHandler{
-								HTTPGet: &corev1.HTTPGetAction{
-									Path: "/healthz/live",
-									Port: intstr.FromInt(5558),
-								},
+							HTTPGet: &corev1.HTTPGetAction{
+								Path: "/healthz/live",
+								Port: intstr.FromInt(5558),
 							},
 							InitialDelaySeconds: 60,
 							PeriodSeconds:       30,
@@ -629,10 +603,8 @@ func TestReconcileArgoCD_reconcileDexDeployment_withUpdate(t *testing.T) {
 								Name: "ARGO_WORKFLOWS_SSO_CLIENT_SECRET",
 								ValueFrom: &corev1.EnvVarSource{
 									SecretKeyRef: &corev1.SecretKeySelector{
-										LocalObjectReference: corev1.LocalObjectReference{
-											Name: "argo-workflows-sso",
-										},
-										Key: "client-secret",
+										Name: "argo-workflows-sso",
+										Key:  "client-secret",
 									},
 								},
 							},
@@ -702,10 +674,8 @@ func TestReconcileArgoCD_reconcileDexDeployment_updatesInitContainerFields(t *te
 	// that only has the "static-files" volumeMount in the copyutil initContainer and no dexconfig volume.
 	staleDeployment := func(namespace string) *appsv1.Deployment {
 		return &appsv1.Deployment{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "argocd-dex-server",
-				Namespace: namespace,
-			},
+			Name:      "argocd-dex-server",
+			Namespace: namespace,
 			Spec: appsv1.DeploymentSpec{
 				Selector: &metav1.LabelSelector{
 					MatchLabels: map[string]string{
@@ -742,8 +712,8 @@ func TestReconcileArgoCD_reconcileDexDeployment_updatesInitContainerFields(t *te
 						},
 						Volumes: []corev1.Volume{
 							{
-								Name:         "static-files",
-								VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+								Name:     "static-files",
+								EmptyDir: &corev1.EmptyDirVolumeSource{},
 							},
 						},
 					},
@@ -1156,9 +1126,7 @@ func TestIsExternalAuthenticationEnabledOnCluster(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			auth := &configv1.Authentication{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "cluster",
-				},
+				Name: "cluster",
 				Spec: configv1.AuthenticationSpec{
 					Type: configv1.AuthenticationType(tt.authType),
 				},
@@ -1190,16 +1158,14 @@ func TestGetOpenShiftDexConfig_StatusUpdateSuccess(t *testing.T) {
 	defer func() { versionAPIFound = original }()
 	scheme := newTestScheme(t)
 	auth := &configv1.Authentication{
-		ObjectMeta: metav1.ObjectMeta{Name: "cluster"},
+		Name: "cluster",
 		Spec: configv1.AuthenticationSpec{
 			Type: configv1.AuthenticationType("OIDC"),
 		},
 	}
 	cr := &argoproj.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "example",
-			Namespace: "default",
-		},
+		Name:      "example",
+		Namespace: "default",
 	}
 	cl := newTestClient(scheme, auth, cr)
 	r := &ReconcileArgoCD{Client: cl}
@@ -1229,16 +1195,14 @@ func TestGetOpenShiftDexConfig_OIDCDisabled(t *testing.T) {
 	defer func() { versionAPIFound = original }()
 	scheme := newTestScheme(t)
 	auth := &configv1.Authentication{
-		ObjectMeta: metav1.ObjectMeta{Name: "cluster"},
+		Name: "cluster",
 		Spec: configv1.AuthenticationSpec{
 			Type: configv1.AuthenticationType("SSO"),
 		},
 	}
 	cr := &argoproj.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "example",
-			Namespace: "default",
-		},
+		Name:      "example",
+		Namespace: "default",
 	}
 	cl := newTestClient(scheme, auth, cr)
 	r := &ReconcileArgoCD{Client: cl}
@@ -1420,12 +1384,10 @@ func TestReconcileArgoCD_reconcileDexLegacySATokenSecrets(t *testing.T) {
 
 	// Kubernetes auto-generated SA token secret: no operator label, uses SA name in the name.
 	legacySecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "argocd-dex-server-token-abc12",
-			Namespace: a.Namespace,
-			Annotations: map[string]string{
-				corev1.ServiceAccountNameKey: dexSAName,
-			},
+		Name:      "argocd-dex-server-token-abc12",
+		Namespace: a.Namespace,
+		Annotations: map[string]string{
+			corev1.ServiceAccountNameKey: dexSAName,
 		},
 		Type: corev1.SecretTypeServiceAccountToken,
 	}
@@ -1475,15 +1437,13 @@ func TestReconcileArgoCD_reconcileDexLegacySATokenSecrets_OperatorCreatedSecret(
 
 	// Operator-created SA token secret has operator label.
 	legacySecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      dexSAName + "-token-op123",
-			Namespace: a.Namespace,
-			Labels: map[string]string{
-				common.ArgoCDTrackedByOperatorLabel: common.ArgoCDAppName,
-			},
-			Annotations: map[string]string{
-				corev1.ServiceAccountNameKey: dexSAName,
-			},
+		Name:      dexSAName + "-token-op123",
+		Namespace: a.Namespace,
+		Labels: map[string]string{
+			common.ArgoCDTrackedByOperatorLabel: common.ArgoCDAppName,
+		},
+		Annotations: map[string]string{
+			corev1.ServiceAccountNameKey: dexSAName,
 		},
 		Type: corev1.SecretTypeServiceAccountToken,
 	}
@@ -1530,22 +1490,18 @@ func TestReconcileArgoCD_reconcileDexLegacySATokenSecrets_IgnoresUnrelatedSecret
 
 	// Opaque Secret with a similar name must not be deleted (wrong type).
 	opaqueSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "argocd-dex-server-token-opaque",
-			Namespace: a.Namespace,
-		},
-		Type: corev1.SecretTypeOpaque,
+		Name:      "argocd-dex-server-token-opaque",
+		Namespace: a.Namespace,
+		Type:      corev1.SecretTypeOpaque,
 	}
 	assert.NoError(t, r.Create(context.TODO(), opaqueSecret))
 
 	// SA token secret for a different SA must not be deleted (wrong annotation).
 	otherSATokenSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "other-sa-token-xyz",
-			Namespace: a.Namespace,
-			Annotations: map[string]string{
-				corev1.ServiceAccountNameKey: "some-other-sa",
-			},
+		Name:      "other-sa-token-xyz",
+		Namespace: a.Namespace,
+		Annotations: map[string]string{
+			corev1.ServiceAccountNameKey: "some-other-sa",
 		},
 		Type: corev1.SecretTypeServiceAccountToken,
 	}

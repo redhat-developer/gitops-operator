@@ -22,7 +22,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -250,21 +249,17 @@ func buildClusterRoleBinding(compName, name string, cr *argoproj.ArgoCD) *rbacv1
 	labels[common.ArgoCDKeyName] = argoutil.TruncateWithHash(name, argoutil.GetMaxLabelLength())
 
 	return &rbacv1.ClusterRoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:   name,
-			Labels: labels,
-		},
+		Name:   name,
+		Labels: labels,
 	}
 }
 
 // buildRoleBinding creates a RoleBinding object with metadata
 func buildRoleBinding(compName, name string, cr *argoproj.ArgoCD) *rbacv1.RoleBinding {
 	return &rbacv1.RoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForPromoterResources(compName, cr),
-		},
+		Name:      name,
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForPromoterResources(compName, cr),
 	}
 }
 

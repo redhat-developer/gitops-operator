@@ -30,7 +30,6 @@ import (
 	statefulsetFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/statefulset"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -72,7 +71,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			}
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd-sample", Namespace: ns.Name},
+				Name: "argocd-sample", Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Labels: map[string]string{
@@ -137,7 +136,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying Argo CD components have the labels and annotations we set above")
 
-			serverDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-sample-server", Namespace: ns.Name}}
+			serverDepl := &appsv1.Deployment{Name: "argocd-sample-server", Namespace: ns.Name}
 
 			Eventually(serverDepl).Should(k8sFixture.ExistByName())
 			Expect(serverDepl).Should(deploymentFixture.HaveTemplateLabelWithValue("app.kubernetes.io/name", "argocd-sample-server"))
@@ -147,7 +146,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(serverDepl).Should(deploymentFixture.HaveTemplateAnnotationWithValue("custom", "annotation"))
 			Expect(serverDepl).Should(deploymentFixture.HaveTemplateAnnotationWithValue("custom2", "server"))
 
-			repoDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-sample-repo-server", Namespace: ns.Name}}
+			repoDepl := &appsv1.Deployment{Name: "argocd-sample-repo-server", Namespace: ns.Name}
 			Eventually(repoDepl).Should(k8sFixture.ExistByName())
 			Expect(repoDepl).Should(deploymentFixture.HaveTemplateLabelWithValue("app.kubernetes.io/name", "argocd-sample-repo-server"))
 			Expect(repoDepl).Should(deploymentFixture.HaveTemplateLabelWithValue("custom", "label"))
@@ -155,7 +154,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(repoDepl).Should(deploymentFixture.HaveTemplateAnnotationWithValue("custom", "annotation"))
 			Expect(repoDepl).Should(deploymentFixture.HaveTemplateAnnotationWithValue("custom2", "repo"))
 
-			appsetDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-sample-applicationset-controller", Namespace: ns.Name}}
+			appsetDepl := &appsv1.Deployment{Name: "argocd-sample-applicationset-controller", Namespace: ns.Name}
 			Eventually(appsetDepl).Should(k8sFixture.ExistByName())
 			Expect(appsetDepl).Should(deploymentFixture.HaveTemplateLabelWithValue("app.kubernetes.io/name", "argocd-sample-applicationset-controller"))
 			Expect(appsetDepl).Should(deploymentFixture.HaveTemplateLabelWithValue("custom", "label"))
@@ -163,7 +162,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(appsetDepl).Should(deploymentFixture.HaveTemplateAnnotationWithValue("custom", "annotation"))
 			Expect(appsetDepl).Should(deploymentFixture.HaveTemplateAnnotationWithValue("custom2", "applicationSet"))
 
-			controllerSS := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "argocd-sample-application-controller", Namespace: ns.Name}}
+			controllerSS := &appsv1.StatefulSet{Name: "argocd-sample-application-controller", Namespace: ns.Name}
 			Eventually(controllerSS).Should(k8sFixture.ExistByName())
 			Expect(controllerSS).Should(statefulsetFixture.HaveTemplateLabelWithValue("app.kubernetes.io/name", "argocd-sample-application-controller"))
 			Expect(controllerSS).Should(statefulsetFixture.HaveTemplateLabelWithValue("custom", "label"))
@@ -171,14 +170,14 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(controllerSS).Should(statefulsetFixture.HaveTemplateAnnotationWithValue("custom", "annotation"))
 			Expect(controllerSS).Should(statefulsetFixture.HaveTemplateAnnotationWithValue("custom2", "controller"))
 
-			redisDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-sample-redis", Namespace: ns.Name}}
+			redisDepl := &appsv1.Deployment{Name: "argocd-sample-redis", Namespace: ns.Name}
 			Eventually(redisDepl).Should(k8sFixture.ExistByName())
 			Expect(redisDepl).Should(deploymentFixture.HaveTemplateLabelWithValue("custom", "label"))
 			Expect(redisDepl).Should(deploymentFixture.HaveTemplateLabelWithValue("custom2", "redis"))
 			Expect(redisDepl).Should(deploymentFixture.HaveTemplateAnnotationWithValue("custom", "annotation"))
 			Expect(redisDepl).Should(deploymentFixture.HaveTemplateAnnotationWithValue("custom2", "redis"))
 
-			dexDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-sample-dex-server", Namespace: ns.Name}}
+			dexDepl := &appsv1.Deployment{Name: "argocd-sample-dex-server", Namespace: ns.Name}
 			Eventually(dexDepl).Should(k8sFixture.ExistByName())
 			Expect(dexDepl).Should(deploymentFixture.HaveTemplateLabelWithValue("custom", "label"))
 			Expect(dexDepl).Should(deploymentFixture.HaveTemplateLabelWithValue("custom2", "dex"))

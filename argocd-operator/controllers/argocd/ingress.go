@@ -16,6 +16,7 @@ package argocd
 
 import (
 	"context"
+	"maps"
 	"reflect"
 	"strings"
 
@@ -40,11 +41,9 @@ func getPathOrDefault(path string) string {
 // newIngress returns a new Ingress instance for the given ArgoCD.
 func newIngress(cr *argoproj.ArgoCD) *networkingv1.Ingress {
 	return &networkingv1.Ingress{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      cr.Name,
-			Namespace: cr.Namespace,
-			Labels:    argoutil.LabelsForCluster(cr),
-		},
+		Name:      cr.Name,
+		Namespace: cr.Namespace,
+		Labels:    argoutil.LabelsForCluster(cr),
 	}
 }
 
@@ -132,21 +131,19 @@ func (r *ReconcileArgoCD) reconcileArgoServerIngress(cr *argoproj.ArgoCD) error 
 	ingress.Spec.Rules = []networkingv1.IngressRule{
 		{
 			Host: getArgoServerHost(cr),
-			IngressRuleValue: networkingv1.IngressRuleValue{
-				HTTP: &networkingv1.HTTPIngressRuleValue{
-					Paths: []networkingv1.HTTPIngressPath{
-						{
-							Path: getPathOrDefault(cr.Spec.Server.Ingress.Path),
-							Backend: networkingv1.IngressBackend{
-								Service: &networkingv1.IngressServiceBackend{
-									Name: nameWithSuffix("server", cr),
-									Port: networkingv1.ServiceBackendPort{
-										Name: backendPort,
-									},
+			HTTP: &networkingv1.HTTPIngressRuleValue{
+				Paths: []networkingv1.HTTPIngressPath{
+					{
+						Path: getPathOrDefault(cr.Spec.Server.Ingress.Path),
+						Backend: networkingv1.IngressBackend{
+							Service: &networkingv1.IngressServiceBackend{
+								Name: nameWithSuffix("server", cr),
+								Port: networkingv1.ServiceBackendPort{
+									Name: backendPort,
 								},
 							},
-							PathType: &pathType,
 						},
+						PathType: &pathType,
 					},
 				},
 			},
@@ -217,21 +214,19 @@ func (r *ReconcileArgoCD) reconcileArgoServerGRPCIngress(cr *argoproj.ArgoCD) er
 	ingress.Spec.Rules = []networkingv1.IngressRule{
 		{
 			Host: getArgoServerGRPCHost(cr),
-			IngressRuleValue: networkingv1.IngressRuleValue{
-				HTTP: &networkingv1.HTTPIngressRuleValue{
-					Paths: []networkingv1.HTTPIngressPath{
-						{
-							Path: getPathOrDefault(cr.Spec.Server.GRPC.Ingress.Path),
-							Backend: networkingv1.IngressBackend{
-								Service: &networkingv1.IngressServiceBackend{
-									Name: nameWithSuffix("server", cr),
-									Port: networkingv1.ServiceBackendPort{
-										Name: "https",
-									},
+			HTTP: &networkingv1.HTTPIngressRuleValue{
+				Paths: []networkingv1.HTTPIngressPath{
+					{
+						Path: getPathOrDefault(cr.Spec.Server.GRPC.Ingress.Path),
+						Backend: networkingv1.IngressBackend{
+							Service: &networkingv1.IngressServiceBackend{
+								Name: nameWithSuffix("server", cr),
+								Port: networkingv1.ServiceBackendPort{
+									Name: "https",
 								},
 							},
-							PathType: &pathType,
 						},
+						PathType: &pathType,
 					},
 				},
 			},
@@ -366,21 +361,19 @@ func (r *ReconcileArgoCD) reconcileApplicationSetControllerIngress(cr *argoproj.
 	ingress.Spec.Rules = []networkingv1.IngressRule{
 		{
 			Host: httpServerHost,
-			IngressRuleValue: networkingv1.IngressRuleValue{
-				HTTP: &networkingv1.HTTPIngressRuleValue{
-					Paths: []networkingv1.HTTPIngressPath{
-						{
-							Path: "/api/webhook",
-							Backend: networkingv1.IngressBackend{
-								Service: &networkingv1.IngressServiceBackend{
-									Name: nameWithSuffix(common.ApplicationSetServiceNameSuffix, cr),
-									Port: networkingv1.ServiceBackendPort{
-										Name: "webhook",
-									},
+			HTTP: &networkingv1.HTTPIngressRuleValue{
+				Paths: []networkingv1.HTTPIngressPath{
+					{
+						Path: "/api/webhook",
+						Backend: networkingv1.IngressBackend{
+							Service: &networkingv1.IngressServiceBackend{
+								Name: nameWithSuffix(common.ApplicationSetServiceNameSuffix, cr),
+								Port: networkingv1.ServiceBackendPort{
+									Name: "webhook",
 								},
 							},
-							PathType: &pathType,
 						},
+						PathType: &pathType,
 					},
 				},
 			},
@@ -435,11 +428,7 @@ func (r *ReconcileArgoCD) updateIngress(cr *argoproj.ArgoCD, existing, desired *
 // mergeAnnotations returns base overlaid with overrides; neither input is modified.
 func mergeAnnotations(base, overrides map[string]string) map[string]string {
 	merged := make(map[string]string, len(base)+len(overrides))
-	for k, v := range base {
-		merged[k] = v
-	}
-	for k, v := range overrides {
-		merged[k] = v
-	}
+	maps.Copy(merged, base)
+	maps.Copy(merged, overrides)
 	return merged
 }

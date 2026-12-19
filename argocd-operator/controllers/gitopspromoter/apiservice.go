@@ -24,10 +24,8 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	apiregistrationv1 "k8s.io/kube-aggregator/pkg/apis/apiregistration/v1"
-	"k8s.io/utils/ptr"
 
 	argoproj "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
@@ -116,10 +114,8 @@ func ReconcilePromoterAPIServerAPIService(client client.Client, compName string,
 // buildAPIService creates the basic object for the API Service
 func buildAPIService(compName string, cr *argoproj.ArgoCD) *apiregistrationv1.APIService {
 	return &apiregistrationv1.APIService{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:   "v1alpha1.view.promoter.argoproj.io",
-			Labels: buildLabelsForPromoterResources(compName, cr),
-		},
+		Name:   "v1alpha1.view.promoter.argoproj.io",
+		Labels: buildLabelsForPromoterResources(compName, cr),
 	}
 }
 
@@ -133,7 +129,7 @@ func buildAPIServiceSpec(client client.Client, compName string, cr *argoproj.Arg
 		Service: &apiregistrationv1.ServiceReference{
 			Name:      generatePromoterResourceName(compName, cr),
 			Namespace: cr.Namespace,
-			Port:      ptr.To(int32(APIServerPort)),
+			Port:      new(int32(APIServerPort)),
 		},
 	}
 

@@ -12,7 +12,6 @@ import (
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -40,7 +39,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			expectAppSetIsReady := func() {
 				Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
-				appSetDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-applicationset-controller", Namespace: ns.Name}}
+				appSetDepl := &appsv1.Deployment{Name: "argocd-applicationset-controller", Namespace: ns.Name}
 
 				Eventually(appSetDepl).Should(k8sFixture.ExistByName())
 				//check for ReadyReplicas to make sure the pod is actually running.
@@ -48,7 +47,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			}
 
 			argoCD = &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Name: "argocd", Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					ApplicationSet: &argov1beta1api.ArgoCDApplicationSet{},
 				},
@@ -67,7 +66,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			expectAppSetIsReady()
 
 			By("verifying the new command arguments are present in the Deployment spec")
-			appSetDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-applicationset-controller", Namespace: ns.Name}}
+			appSetDepl := &appsv1.Deployment{Name: "argocd-applicationset-controller", Namespace: ns.Name}
 
 			expectedArg := "--debug"
 
