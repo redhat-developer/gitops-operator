@@ -930,9 +930,6 @@ func (r *ReconcileArgoCD) reconcileApplicationControllerStatefulSet(cr *argoproj
 			changes = append(changes, "image pull policy")
 		}
 		desiredCommand := getArgoApplicationControllerCommand(cr, useTLSForRedis)
-		if isRepoServerTLSVerificationRequested(cr) {
-			desiredCommand = append(desiredCommand, "--repo-server-strict-tls")
-		}
 
 		changes = append(changes, updateNodePlacementStateful(existing, ss)...)
 
