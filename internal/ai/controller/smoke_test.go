@@ -50,7 +50,7 @@ func TestOpenShiftAgenticAPISmoke(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	ns, err := kube.CoreV1().Namespaces().Create(ctx, &corev1.Namespace{GenerateName: "agentic-api-smoke-"}, metav1.CreateOptions{})
+	ns, err := kube.CoreV1().Namespaces().Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{GenerateName: "agentic-api-smoke-"}}, metav1.CreateOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestOpenShiftAgenticAPISmoke(t *testing.T) {
 			t.Errorf("cleanup %s: %v", ns.Name, err)
 		}
 	})
-	sa, err := kube.CoreV1().ServiceAccounts(ns.Name).Create(ctx, &corev1.ServiceAccount{Name: notificationsSAName}, metav1.CreateOptions{})
+	sa, err := kube.CoreV1().ServiceAccounts(ns.Name).Create(ctx, &corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: notificationsSAName}}, metav1.CreateOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,8 +90,8 @@ func TestOpenShiftAgenticAPISmoke(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := kube.CoreV1().ConfigMaps(ns.Name).Create(ctx, &corev1.ConfigMap{
-		Name: aiconfig.EnrollmentConfigMapName, Namespace: ns.Name, Labels: map[string]string{aiconfig.EnrollmentManagedByLabel: aiconfig.EnrollmentManager},
-		Data: map[string]string{ns.Name: string(enrollment)},
+		ObjectMeta: metav1.ObjectMeta{Name: aiconfig.EnrollmentConfigMapName, Namespace: ns.Name, Labels: map[string]string{aiconfig.EnrollmentManagedByLabel: aiconfig.EnrollmentManager}},
+		Data:       map[string]string{ns.Name: string(enrollment)},
 	}, metav1.CreateOptions{}); err != nil {
 		t.Fatal(err)
 	}

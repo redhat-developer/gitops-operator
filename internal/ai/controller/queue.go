@@ -50,7 +50,8 @@ func (s *TriggerService) processNextWorkItem(ctx context.Context) bool {
 			s.queue.Forget(key)
 			return true
 		}
-		if _, ok := errors.AsType[*terminalDiagnosisError](err); ok {
+		var terminal *terminalDiagnosisError
+		if errors.As(err, &terminal) {
 			if !apierrors.IsNotFound(err) {
 				s.logger.Error(err, "Application diagnosis cannot proceed until persisted state or ownership changes", "app", key)
 			}

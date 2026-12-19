@@ -28,6 +28,7 @@ import (
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -54,7 +55,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{
@@ -69,7 +70,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("verifying ArgoCD CR defaults to resourceTrackingMethod: annotation")
-			argocdConfigMap := &corev1.ConfigMap{Name: "argocd-cm", Namespace: ns.Name}
+			argocdConfigMap := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "argocd-cm", Namespace: ns.Name}}
 			Eventually(argocdConfigMap).Should(k8sFixture.ExistByName())
 
 			Eventually(argocdConfigMap).Should(configmapFixture.HaveStringDataKeyValue("application.resourceTrackingMethod", "annotation"))

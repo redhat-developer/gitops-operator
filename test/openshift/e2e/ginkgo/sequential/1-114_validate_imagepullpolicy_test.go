@@ -30,15 +30,14 @@ import (
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 	Context("1-114_validate_imagepullpolicy", func() {
-		// Cannot be parallelized: most specs modify the operator Subscription env vars
-		// (ARGOCD_CLUSTER_CONFIG_NAMESPACES, IMAGE_PULL_POLICY). The specs use their own Argo CD instances, not
-		// the default one.
+		// TODO: check if this test can use a new ArgoCD instance instead of the default openshift-gitops instance
 
 		var (
 			k8sClient client.Client
@@ -60,7 +59,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("creating an ArgoCD instance with imagePullPolicy set to Always")
 			policy := corev1.PullAlways
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					ImagePullPolicy: policy,
 					Notifications: argov1beta1api.ArgoCDNotifications{
@@ -86,7 +85,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			for _, deplName := range deploymentNames {
 				depl := &appsv1.Deployment{
-					Name: deplName, Namespace: ns.Name,
+					ObjectMeta: metav1.ObjectMeta{Name: deplName, Namespace: ns.Name},
 				}
 				Eventually(depl, "3m", "5s").Should(k8sFixture.ExistByName())
 				Eventually(depl, "2m", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
@@ -102,8 +101,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying ArgoCD application-controller statefulset has imagePullPolicy set to Always")
 			ss := &appsv1.StatefulSet{
-				Name:      "argocd-application-controller",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd-application-controller",
+					Namespace: ns.Name,
+				},
 			}
 			Eventually(ss, "3m", "5s").Should(k8sFixture.ExistByName())
 			Eventually(ss, "2m", "5s").Should(statefulsetFixture.HaveReadyReplicas(1))
@@ -127,7 +128,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("verifying all deployments have been updated to use IfNotPresent imagePullPolicy")
 			for _, deplName := range deploymentNames {
 				depl := &appsv1.Deployment{
-					Name: deplName, Namespace: ns.Name,
+					ObjectMeta: metav1.ObjectMeta{Name: deplName, Namespace: ns.Name},
 				}
 				Eventually(depl).Should(k8sFixture.ExistByName())
 
@@ -183,7 +184,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			for _, deplName := range deploymentNames {
 				depl := &appsv1.Deployment{
-					Name: deplName, Namespace: ArgocdNamespace.Name,
+					ObjectMeta: metav1.ObjectMeta{Name: deplName, Namespace: ArgocdNamespace.Name},
 				}
 				Eventually(depl).Should(k8sFixture.ExistByName())
 
@@ -193,8 +194,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying openshift-gitops statefulset has imagePullPolicy set to Always")
 			ss := &appsv1.StatefulSet{
-				Name:      argocdInstance.Name + "-application-controller",
-				Namespace: ArgocdNamespace.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      argocdInstance.Name + "-application-controller",
+					Namespace: ArgocdNamespace.Name,
+				},
 			}
 			Eventually(ss).Should(k8sFixture.ExistByName())
 
@@ -231,7 +234,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			for _, deplName := range deploymentNames {
 				depl := &appsv1.Deployment{
-					Name: deplName, Namespace: ArgocdNamespace.Name,
+					ObjectMeta: metav1.ObjectMeta{Name: deplName, Namespace: ArgocdNamespace.Name},
 				}
 				Eventually(depl).Should(k8sFixture.ExistByName())
 
@@ -241,8 +244,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying openshift-gitops statefulset has imagePullPolicy set to default(IfNotPresent)")
 			ss := &appsv1.StatefulSet{
-				Name:      argocdInstance.Name + "-application-controller",
-				Namespace: ArgocdNamespace.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      argocdInstance.Name + "-application-controller",
+					Namespace: ArgocdNamespace.Name,
+				},
 			}
 			Eventually(ss).Should(k8sFixture.ExistByName())
 
@@ -264,8 +269,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating an ArgoCD instance without explicitly setting imagePullPolicy")
 			argoCD1 := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: ns1.Name,
-				Spec: argov1beta1api.ArgoCDSpec{},
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns1.Name},
+				Spec:       argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD1)).To(Succeed())
 			defer func() {
@@ -292,8 +297,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying operator has restarted with IMAGE_PULL_POLICY environment variable set")
 			operatorControllerDepl := &appsv1.Deployment{
-				Name:      "openshift-gitops-operator-controller-manager",
-				Namespace: "openshift-gitops-operator",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "openshift-gitops-operator-controller-manager",
+					Namespace: "openshift-gitops-operator",
+				},
 			}
 			Eventually(operatorControllerDepl).Should(k8sFixture.ExistByName())
 			Eventually(operatorControllerDepl).Should(deploymentFixture.HaveAvailableReplicas(1))
@@ -302,7 +309,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("verifying first ArgoCD deployment has ImagePullPolicy set to Always")
 			for _, deplName := range deploymentNames {
 				depl := &appsv1.Deployment{
-					Name: deplName, Namespace: ns1.Name,
+					ObjectMeta: metav1.ObjectMeta{Name: deplName, Namespace: ns1.Name},
 				}
 				Eventually(depl, "3m", "5s").Should(k8sFixture.ExistByName())
 
@@ -312,8 +319,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying first ArgoCD statefulset inherits operator-level imagePullPolicy (Always)")
 			ss1 := &appsv1.StatefulSet{
-				Name:      "argocd-application-controller",
-				Namespace: ns1.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd-application-controller",
+					Namespace: ns1.Name,
+				},
 			}
 			Eventually(ss1, "3m", "5s").Should(k8sFixture.ExistByName())
 
@@ -326,8 +335,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating a second ArgoCD instance without explicitly setting imagePullPolicy")
 			argoCD2 := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: ns2.Name,
-				Spec: argov1beta1api.ArgoCDSpec{},
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns2.Name},
+				Spec:       argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD2)).To(Succeed())
 			defer func() {
@@ -340,7 +349,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("verifying second ArgoCD deployments inherits operator-level imagePullPolicy (Always)")
 			for _, deplName := range deploymentNames {
 				depl := &appsv1.Deployment{
-					Name: deplName, Namespace: ns2.Name,
+					ObjectMeta: metav1.ObjectMeta{Name: deplName, Namespace: ns2.Name},
 				}
 				Eventually(depl, "3m", "5s").Should(k8sFixture.ExistByName())
 
@@ -350,8 +359,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying second ArgoCD statefulset inherits operator-level imagePullPolicy (Always)")
 			ss2 := &appsv1.StatefulSet{
-				Name:      "argocd-application-controller",
-				Namespace: ns2.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd-application-controller",
+					Namespace: ns2.Name,
+				},
 			}
 			Eventually(ss2, "3m", "5s").Should(k8sFixture.ExistByName())
 
@@ -365,7 +376,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("creating a third ArgoCD instance with explicit imagePullPolicy set to IfNotPresent (overriding operator default)")
 			policy := corev1.PullIfNotPresent
 			argoCD3 := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: ns3.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns3.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					ImagePullPolicy: policy,
 				},
@@ -381,7 +392,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("verifying third ArgoCD deployments use explicit imagePullPolicy (IfNotPresent) instead of operator default")
 			for _, deplName := range deploymentNames {
 				depl := &appsv1.Deployment{
-					Name: deplName, Namespace: ns3.Name,
+					ObjectMeta: metav1.ObjectMeta{Name: deplName, Namespace: ns3.Name},
 				}
 				Eventually(depl, "3m", "5s").Should(k8sFixture.ExistByName())
 
@@ -391,8 +402,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying third ArgoCD statefulset uses explicit imagePullPolicy (IfNotPresent)")
 			ss3 := &appsv1.StatefulSet{
-				Name:      "argocd-application-controller",
-				Namespace: ns3.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd-application-controller",
+					Namespace: ns3.Name,
+				},
 			}
 			Eventually(ss3, "3m", "5s").Should(k8sFixture.ExistByName())
 

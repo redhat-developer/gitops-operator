@@ -24,6 +24,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
 	resourcev1 "k8s.io/apimachinery/pkg/api/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -34,10 +35,12 @@ import (
 // Helper function to create a test deployment
 func makeTestDeployment(cr *argoproj.ArgoCD) *appsv1.Deployment {
 	return &appsv1.Deployment{
-		Name:      generateAgentResourceName(cr.Name, testAgentCompName),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
-		Spec:      buildAgentSpec(testAgentCompName, generateAgentResourceName(cr.Name, testAgentCompName), cr),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testAgentCompName),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgent(cr.Name, testAgentCompName),
+		},
+		Spec: buildAgentSpec(testAgentCompName, generateAgentResourceName(cr.Name, testAgentCompName), cr),
 	}
 }
 

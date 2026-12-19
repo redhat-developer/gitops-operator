@@ -60,9 +60,9 @@ func TestImageUpdaterWebhookEnv(t *testing.T) {
 		return corev1.EnvVar{
 			Name: envName,
 			ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{
-				Name:     ArgocdImageUpdaterSecret,
-				Key:      key,
-				Optional: new(true),
+				LocalObjectReference: corev1.LocalObjectReference{Name: ArgocdImageUpdaterSecret},
+				Key:                  key,
+				Optional:             new(true),
 			}},
 		}
 	}
@@ -108,9 +108,9 @@ func TestImageUpdaterWebhookEnv(t *testing.T) {
 		assert.Equal(t, &corev1.EnvVar{
 			Name: "QUAY_WEBHOOK_SECRET",
 			ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{
-				Name:     "my-quay",
-				Key:      "token",
-				Optional: new(true),
+				LocalObjectReference: corev1.LocalObjectReference{Name: "my-quay"},
+				Key:                  "token",
+				Optional:             new(true),
 			}},
 		}, argoutil.EnvGet(env, "QUAY_WEBHOOK_SECRET"))
 		assert.Equal(t, "my-harbor", argoutil.EnvGet(env, "HARBOR_WEBHOOK_SECRET").ValueFrom.SecretKeyRef.Name)
@@ -173,7 +173,7 @@ func TestReconcileImageUpdaterWebhookService_AutoTLSFollowsRouteTermination(t *t
 	assert.NotContains(t, svc.Annotations, common.AnnotationOpenShiftServiceCA)
 
 	// The webhook server still serves TLS, from a certificate the user places in the same Secret.
-	sa := &corev1.ServiceAccount{Name: "sa", Namespace: testNamespace}
+	sa := &corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa", Namespace: testNamespace}}
 	require.NoError(t, r.reconcileImageUpdaterDeployment(cr, sa, "", nil))
 	deployment := &appsv1.Deployment{}
 	require.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: testArgoCDName + "-argocd-image-updater-controller", Namespace: testNamespace}, deployment))
@@ -205,8 +205,8 @@ func TestReconcileImageUpdaterWebhookRoute(t *testing.T) {
 	setRouteAPIFoundForTest(t)
 	cr := makeImageUpdaterWebhookArgoCD()
 	ingressConfig := &configv1.Ingress{
-		Name: "cluster",
-		Spec: configv1.IngressSpec{Domain: "apps.example.com"},
+		ObjectMeta: metav1.ObjectMeta{Name: "cluster"},
+		Spec:       configv1.IngressSpec{Domain: "apps.example.com"},
 	}
 	r := makeImageUpdaterWebhookReconciler(t, cr, ingressConfig)
 	key := types.NamespacedName{Name: testArgoCDName + "-image-updater-webhook", Namespace: testNamespace}
@@ -368,7 +368,7 @@ func TestReconcileImageUpdaterWebhookIngress_OpenShiftRouteTermination(t *testin
 
 func TestReconcileImageUpdaterDeployment_Webhook(t *testing.T) {
 	setRouteAPIFoundForTest(t)
-	sa := &corev1.ServiceAccount{Name: "sa", Namespace: testNamespace}
+	sa := &corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa", Namespace: testNamespace}}
 	deploymentKey := types.NamespacedName{Name: testArgoCDName + "-argocd-image-updater-controller", Namespace: testNamespace}
 
 	getDeployment := func(t *testing.T, r *ReconcileArgoCD) *appsv1.Deployment {
@@ -440,17 +440,17 @@ func TestReconcileImageUpdaterDeployment_Webhook(t *testing.T) {
 
 		// The serving certificate is issued after the pod first starts.
 		tlsSecret := &corev1.Secret{
-			Name: testArgoCDName + "-image-updater-webhook-tls", Namespace: testNamespace,
-			Type: corev1.SecretTypeTLS,
-			Data: map[string][]byte{corev1.TLSCertKey: []byte("crt"), corev1.TLSPrivateKeyKey: []byte("key")},
+			ObjectMeta: metav1.ObjectMeta{Name: testArgoCDName + "-image-updater-webhook-tls", Namespace: testNamespace},
+			Type:       corev1.SecretTypeTLS,
+			Data:       map[string][]byte{corev1.TLSCertKey: []byte("crt"), corev1.TLSPrivateKeyKey: []byte("key")},
 		}
 		require.NoError(t, r.Create(context.TODO(), tlsSecret))
 		withCert := checksum()
 		assert.NotEqual(t, initial, withCert)
 
 		quaySecret := &corev1.Secret{
-			Name: "quay-webhook", Namespace: testNamespace,
-			Data: map[string][]byte{"secret": []byte("v1")},
+			ObjectMeta: metav1.ObjectMeta{Name: "quay-webhook", Namespace: testNamespace},
+			Data:       map[string][]byte{"secret": []byte("v1")},
 		}
 		require.NoError(t, r.Create(context.TODO(), quaySecret))
 		withQuay := checksum()
@@ -463,8 +463,8 @@ func TestReconcileImageUpdaterDeployment_Webhook(t *testing.T) {
 		// Fallback keys in argocd-image-updater-secret are also tracked.
 		before := checksum()
 		require.NoError(t, r.Create(context.TODO(), &corev1.Secret{
-			Name: ArgocdImageUpdaterSecret, Namespace: testNamespace,
-			Data: map[string][]byte{"webhook.docker-secret": []byte("docker")},
+			ObjectMeta: metav1.ObjectMeta{Name: ArgocdImageUpdaterSecret, Namespace: testNamespace},
+			Data:       map[string][]byte{"webhook.docker-secret": []byte("docker")},
 		}))
 		assert.NotEqual(t, before, checksum())
 	})
@@ -478,8 +478,8 @@ func TestReconcileImageUpdaterDeployment_Webhook(t *testing.T) {
 		})
 		quaySecret := func(uid types.UID) *corev1.Secret {
 			return &corev1.Secret{
-				Name: "quay-webhook", Namespace: testNamespace, UID: uid,
-				Data: map[string][]byte{"secret": []byte("guessable")},
+				ObjectMeta: metav1.ObjectMeta{Name: "quay-webhook", Namespace: testNamespace, UID: uid},
+				Data:       map[string][]byte{"secret": []byte("guessable")},
 			}
 		}
 		checksumWith := func(secret *corev1.Secret) string {
@@ -522,8 +522,8 @@ func TestImageUpdaterWebhookConfigIssues(t *testing.T) {
 				}
 			},
 			objs: []client.Object{&corev1.Secret{
-				Name: "s", Namespace: testNamespace,
-				Data: map[string][]byte{"k": []byte("v")},
+				ObjectMeta: metav1.ObjectMeta{Name: "s", Namespace: testNamespace},
+				Data:       map[string][]byte{"k": []byte("v")},
 			}},
 			wantIssues: 0,
 		},
@@ -545,8 +545,8 @@ func TestImageUpdaterWebhookConfigIssues(t *testing.T) {
 				}
 			},
 			objs: []client.Object{&corev1.Secret{
-				Name: "s", Namespace: testNamespace,
-				Data: map[string][]byte{"k": []byte("v")},
+				ObjectMeta: metav1.ObjectMeta{Name: "s", Namespace: testNamespace},
+				Data:       map[string][]byte{"k": []byte("v")},
 			}},
 			wantIssues: 1,
 		},
@@ -561,8 +561,8 @@ func TestImageUpdaterWebhookConfigIssues(t *testing.T) {
 			name: "secret set in argocd-image-updater-secret",
 			opts: func(a *argoproj.ArgoCD) {},
 			objs: []client.Object{&corev1.Secret{
-				Name: ArgocdImageUpdaterSecret, Namespace: testNamespace,
-				Data: map[string][]byte{"webhook.quay-secret": []byte("s")},
+				ObjectMeta: metav1.ObjectMeta{Name: ArgocdImageUpdaterSecret, Namespace: testNamespace},
+				Data:       map[string][]byte{"webhook.quay-secret": []byte("s")},
 			}},
 			wantIssues: 0,
 		},
@@ -615,8 +615,8 @@ func TestImageUpdaterWebhookConfigIssues(t *testing.T) {
 				a.Spec.ImageUpdater.Env = []corev1.EnvVar{
 					{Name: "WEBHOOK_REQUIRE_SECRET", Value: "false"},
 					{Name: "DISABLE_TLS", ValueFrom: &corev1.EnvVarSource{ConfigMapKeyRef: &corev1.ConfigMapKeySelector{
-						Name: ArgocdImageUpdaterConfigCM,
-						Key:  "disable-tls",
+						LocalObjectReference: corev1.LocalObjectReference{Name: ArgocdImageUpdaterConfigCM},
+						Key:                  "disable-tls",
 					}}},
 				}
 			},
@@ -631,8 +631,8 @@ func TestImageUpdaterWebhookConfigIssues(t *testing.T) {
 				}
 			},
 			objs: []client.Object{&corev1.Secret{
-				Name: "s", Namespace: testNamespace,
-				Data: map[string][]byte{"k": []byte("v")},
+				ObjectMeta: metav1.ObjectMeta{Name: "s", Namespace: testNamespace},
+				Data:       map[string][]byte{"k": []byte("v")},
 			}},
 			wantIssues: 1,
 		},
@@ -831,9 +831,9 @@ func TestReconcileImageUpdaterWebhookCondition(t *testing.T) {
 }
 
 func TestImageUpdaterWebhookSecretMapper(t *testing.T) {
-	request := reconcile.Request{Name: testArgoCDName, Namespace: testNamespace}
+	request := reconcile.Request{NamespacedName: types.NamespacedName{Name: testArgoCDName, Namespace: testNamespace}}
 	secret := func(name string) *corev1.Secret {
-		return &corev1.Secret{Name: name, Namespace: testNamespace}
+		return &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace}}
 	}
 
 	referencing := makeImageUpdaterWebhookArgoCD(func(a *argoproj.ArgoCD) {
@@ -847,7 +847,7 @@ func TestImageUpdaterWebhookSecretMapper(t *testing.T) {
 	assert.Equal(t, []reconcile.Request{request}, r.imageUpdaterWebhookSecretMapper(context.TODO(), secret("registry-secret")))
 	assert.Empty(t, r.imageUpdaterWebhookSecretMapper(context.TODO(), secret("unrelated")))
 
-	otherNamespace := &corev1.Secret{Name: "registry-secret", Namespace: "elsewhere"}
+	otherNamespace := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "registry-secret", Namespace: "elsewhere"}}
 	assert.Empty(t, r.imageUpdaterWebhookSecretMapper(context.TODO(), otherNamespace))
 
 	// The fallback argocd-image-updater-secret may predate the operator, so it has no owner reference.
@@ -872,7 +872,7 @@ func TestImageUpdaterWebhookSecretMapper(t *testing.T) {
 }
 
 func TestImageUpdaterWebhookTLSSecretIsOfInterest(t *testing.T) {
-	secret := &corev1.Secret{Name: "argocd-image-updater-webhook-tls"}
+	secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "argocd-image-updater-webhook-tls"}}
 	assert.True(t, isSecretOfInterest(secret))
 	assert.True(t, isOwnerOfInterest(metav1.OwnerReference{Kind: "Service", Name: "argocd-image-updater-webhook"}))
 }
@@ -920,8 +920,8 @@ func TestImageUpdaterWebhook_UpgradeWithoutOptIn(t *testing.T) {
 		{Name: "WEBHOOK_PORT", Value: "8082"},
 		{Name: "TLS_CERT_PATH", Value: "/app/config/tls/tls.crt"},
 		{Name: "QUAY_WEBHOOK_SECRET", ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{
-			Name: ArgocdImageUpdaterSecret,
-			Key:  "webhook.quay-secret",
+			LocalObjectReference: corev1.LocalObjectReference{Name: ArgocdImageUpdaterSecret},
+			Key:                  "webhook.quay-secret",
 		}}},
 	}
 	cr := makeTestArgoCD(func(a *argoproj.ArgoCD) {
@@ -932,17 +932,17 @@ func TestImageUpdaterWebhook_UpgradeWithoutOptIn(t *testing.T) {
 	// Objects created by hand under the names the operator now uses, to expose the webhook server.
 	name := testArgoCDName + "-image-updater-webhook"
 	manualService := &corev1.Service{
-		Name: name, Namespace: testNamespace,
+		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace},
 		Spec: corev1.ServiceSpec{
 			Ports:    []corev1.ServicePort{{Name: "http", Port: 8080, TargetPort: intstr.FromInt32(8082)}},
 			Selector: map[string]string{"app": "custom"},
 		},
 	}
 	manualRoute := &routev1.Route{
-		Name: name, Namespace: testNamespace,
-		Spec: routev1.RouteSpec{To: routev1.RouteTargetReference{Kind: "Service", Name: name}},
+		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace},
+		Spec:       routev1.RouteSpec{To: routev1.RouteTargetReference{Kind: "Service", Name: name}},
 	}
-	manualIngress := &networkingv1.Ingress{Name: name, Namespace: testNamespace}
+	manualIngress := &networkingv1.Ingress{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace}}
 	r := makeImageUpdaterWebhookReconciler(t, cr, manualService, manualRoute, manualIngress)
 	key := types.NamespacedName{Name: name, Namespace: testNamespace}
 
@@ -960,7 +960,7 @@ func TestImageUpdaterWebhook_UpgradeWithoutOptIn(t *testing.T) {
 	})
 
 	t.Run("deployment keeps the user's webhook env and is not rolled", func(t *testing.T) {
-		sa := &corev1.ServiceAccount{Name: "sa", Namespace: testNamespace}
+		sa := &corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa", Namespace: testNamespace}}
 		require.NoError(t, r.reconcileImageUpdaterDeployment(cr, sa, "", nil))
 		deploymentKey := types.NamespacedName{Name: testArgoCDName + "-argocd-image-updater-controller", Namespace: testNamespace}
 		deployment := &appsv1.Deployment{}
@@ -990,8 +990,8 @@ func TestImageUpdaterWebhook_UpgradeWithoutOptIn(t *testing.T) {
 		cr.Spec.ImageUpdater.WebhookServer.Insecure = true
 		cr.Spec.ImageUpdater.WebhookServer.Route.Enabled = true
 		require.NoError(t, r.Create(context.TODO(), &configv1.Ingress{
-			Name: "cluster",
-			Spec: configv1.IngressSpec{Domain: "apps.example.com"},
+			ObjectMeta: metav1.ObjectMeta{Name: "cluster"},
+			Spec:       configv1.IngressSpec{Domain: "apps.example.com"},
 		}))
 		require.NoError(t, r.reconcileImageUpdaterWebhookNetworking(cr))
 
@@ -1027,15 +1027,17 @@ func TestImageUpdaterWebhook_ObjectControlledByAnotherOwner(t *testing.T) {
 	})
 	name := testArgoCDName + "-image-updater-webhook"
 	foreign := &corev1.Service{
-		Name:      name,
-		Namespace: testNamespace,
-		OwnerReferences: []metav1.OwnerReference{{
-			APIVersion: "apps/v1",
-			Kind:       "Deployment",
-			Name:       "someone-else",
-			UID:        "other-uid",
-			Controller: new(true),
-		}},
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      name,
+			Namespace: testNamespace,
+			OwnerReferences: []metav1.OwnerReference{{
+				APIVersion: "apps/v1",
+				Kind:       "Deployment",
+				Name:       "someone-else",
+				UID:        "other-uid",
+				Controller: new(true),
+			}},
+		},
 		Spec: corev1.ServiceSpec{Ports: []corev1.ServicePort{{Name: "http", Port: 9000}}},
 	}
 	r := makeImageUpdaterWebhookReconciler(t, cr, foreign)

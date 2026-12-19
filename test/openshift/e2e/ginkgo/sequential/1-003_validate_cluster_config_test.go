@@ -36,6 +36,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -53,27 +54,29 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 		checkClusterConfig := func(argoCDInstance *argov1beta1api.ArgoCD) {
 			By("verifying ClusterRole/Bindings exist")
 			appController := argocd.GenerateUniqueResourceName(common.ArgoCDApplicationControllerComponent, argoCDInstance)
-			appcontrollerCRB := &rbacv1.ClusterRoleBinding{Name: appController}
+			appcontrollerCRB := &rbacv1.ClusterRoleBinding{ObjectMeta: metav1.ObjectMeta{Name: appController}}
 			Eventually(appcontrollerCRB).Should(k8sFixture.ExistByName())
-			appControllerCR := &rbacv1.ClusterRole{Name: appController}
+			appControllerCR := &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: appController}}
 			Eventually(appControllerCR).Should(k8sFixture.ExistByName())
 
 			server := argocd.GenerateUniqueResourceName(common.ArgoCDServerComponent, argoCDInstance)
-			serverCRB := &rbacv1.ClusterRoleBinding{Name: server}
+			serverCRB := &rbacv1.ClusterRoleBinding{ObjectMeta: metav1.ObjectMeta{Name: server}}
 			Eventually(serverCRB).Should(k8sFixture.ExistByName())
-			serverCR := &rbacv1.ClusterRole{Name: server}
+			serverCR := &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: server}}
 			Eventually(serverCR).Should(k8sFixture.ExistByName())
 
 			appSet := argocd.GenerateUniqueResourceName(common.ArgoCDApplicationSetControllerComponent, argoCDInstance)
-			appSetClusterRole := &rbacv1.ClusterRole{Name: appSet}
+			appSetClusterRole := &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: appSet}}
 			Eventually(appSetClusterRole).Should(k8sFixture.ExistByName())
-			appSetCRB := &rbacv1.ClusterRoleBinding{Name: appSet}
+			appSetCRB := &rbacv1.ClusterRoleBinding{ObjectMeta: metav1.ObjectMeta{Name: appSet}}
 			Eventually(appSetCRB).Should(k8sFixture.ExistByName())
 
 			By("verifying ConfigMap 'argocd-ssh-known-hosts-cm' has the value from InitialSSHKnownHosts")
 			knownHostsCM := &corev1.ConfigMap{
-				Name:      "argocd-ssh-known-hosts-cm",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd-ssh-known-hosts-cm",
+					Namespace: ns.Name,
+				},
 			}
 			Eventually(knownHostsCM).Should(k8sFixture.ExistByName())
 			Eventually(knownHostsCM).Should(configmapFixture.HaveStringDataKeyValue("ssh_known_hosts", "github.com ssh-rsa AAAAB3NzaC1yc2EAAAABIwAAAQEAq2A7hRGmdnm9tUDbO9IDSwBK6TbQa+PXYPCPy6rbTrTtw7PHkccKrpp0yVhp5HdEIcKr6pLlVDBfOLX9QUsyCOV0wzfjIJNlGEYsdlLJizHhbn2mUjvSAHQqZETYP81eFzLQNnPHt4EVVUh7VfDESU84KezmD5QlWpXLmvU31/yMf+Se8xhHTvKSCZIFImWwoG6mbUoWf9nzpIoaSjB+weqqUUmpaaasXVal72J+UX2B+2RPW3RcT0eOzQgqlJL3RKrTJvdsjE3JEAvGq3lGHSZXy28G3skua2SmVi/w4yCE6gbODqnTWlg7+wC604ydGXA8VJiS5ap43JXiUFFAaQ=="))
@@ -109,7 +112,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			defer cleanupFunc()
 
 			argoCDInstance := &argov1beta1api.ArgoCD{
-				Name: "example-argocd", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					InitialSSHKnownHosts: argov1beta1api.SSHHostsSpec{
 						ExcludeDefaultHosts: true,
@@ -143,7 +146,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating simple namespace-scoped ArgoCD instance .spec.initialSSHKnownHosts set")
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					InitialSSHKnownHosts: argov1beta1api.SSHHostsSpec{
 						ExcludeDefaultHosts: true,
@@ -173,7 +176,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Eventually(openshiftGitopsArgoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("verifying the default AppProject exists in openshift-gitops")
-			Eventually(&argocdv1alpha1.AppProject{Name: "default", Namespace: openshiftGitopsArgoCD.Namespace}).Should(k8sFixture.ExistByName())
+			Eventually(&argocdv1alpha1.AppProject{ObjectMeta: metav1.ObjectMeta{Name: "default", Namespace: openshiftGitopsArgoCD.Namespace}}).Should(k8sFixture.ExistByName())
 
 			By("preserving any pre-existing policy-configmap ConfigMap in the openshift-config namespace")
 			preExistingConfigMap := &corev1.ConfigMap{}
@@ -185,7 +188,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating an Argo CD Application in openshift-gitops that targets the openshift-config namespace")
 			app := &argocdv1alpha1.Application{
-				Name: "policy-configmap", Namespace: openshiftGitopsArgoCD.Namespace,
+				ObjectMeta: metav1.ObjectMeta{Name: "policy-configmap", Namespace: openshiftGitopsArgoCD.Namespace},
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Source: &argocdv1alpha1.ApplicationSource{
 						Path:           "test/examples/scheduler",
@@ -211,7 +214,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				// ConfigMap that pre-existed, rather than leaving it deleted or overwritten.
 				_ = k8sClient.Delete(ctx, app)
 
-				testManagedConfigMap := &corev1.ConfigMap{Name: "policy-configmap", Namespace: "openshift-config"}
+				testManagedConfigMap := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "policy-configmap", Namespace: "openshift-config"}}
 				_ = k8sClient.Delete(ctx, testManagedConfigMap)
 
 				if configMapPreExisted {
@@ -227,7 +230,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Eventually(app, "5m", "5s").Should(appFixture.HaveSyncStatusCode(argocdv1alpha1.SyncStatusCodeSynced))
 
 			By("verifying the ConfigMap was created in the openshift-config namespace")
-			Eventually(&corev1.ConfigMap{Name: "policy-configmap", Namespace: "openshift-config"}).Should(k8sFixture.ExistByName())
+			Eventually(&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "policy-configmap", Namespace: "openshift-config"}}).Should(k8sFixture.ExistByName())
 
 		})
 

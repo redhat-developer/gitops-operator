@@ -22,6 +22,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -57,7 +58,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd-github", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-github", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{Enabled: true},
@@ -70,13 +71,13 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("waiting for argocd-secret to exist")
-			argocdSecret := &corev1.Secret{Name: "argocd-secret", Namespace: ns.Name}
+			argocdSecret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "argocd-secret", Namespace: ns.Name}}
 			Eventually(argocdSecret, "2m", "3s").Should(k8sFixture.ExistByName())
 
 			By("creating user Secret with GitHub webhook token")
 			expectedToken := "e2e-github-webhook-secret-token"
 			userSecret := &corev1.Secret{
-				Name: "github-webhook-credentials", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "github-webhook-credentials", Namespace: ns.Name},
 				Type:       corev1.SecretTypeOpaque,
 				StringData: map[string]string{"token": expectedToken},
 			}
@@ -106,7 +107,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{Enabled: true},
@@ -119,13 +120,13 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("waiting for argocd-secret to exist")
-			argocdSecret := &corev1.Secret{Name: "argocd-secret", Namespace: ns.Name}
+			argocdSecret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "argocd-secret", Namespace: ns.Name}}
 			Eventually(argocdSecret, "2m", "3s").Should(k8sFixture.ExistByName())
 
 			By("creating user Secret with GitLab webhook credentials")
 			expected := "e2e-gitlab-webhook-secret-value"
 			userSecret := &corev1.Secret{
-				Name: "gitlab-webhook-credentials", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "gitlab-webhook-credentials", Namespace: ns.Name},
 				Type:       corev1.SecretTypeOpaque,
 				StringData: map[string]string{"secret": expected},
 			}
@@ -155,7 +156,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd-ado", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-ado", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{Enabled: true},
@@ -168,15 +169,15 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("waiting for argocd-secret to exist")
-			argocdSecret := &corev1.Secret{Name: "argocd-secret", Namespace: ns.Name}
+			argocdSecret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "argocd-secret", Namespace: ns.Name}}
 			Eventually(argocdSecret, "2m", "3s").Should(k8sFixture.ExistByName())
 
 			By("creating user Secret with Azure DevOps webhook credentials")
 			expectedUser := "e2e-ado-username"
 			expectedPass := "e2e-ado-password-or-pat"
 			userSecret := &corev1.Secret{
-				Name: "ado-webhook-credentials", Namespace: ns.Name,
-				Type: corev1.SecretTypeOpaque,
+				ObjectMeta: metav1.ObjectMeta{Name: "ado-webhook-credentials", Namespace: ns.Name},
+				Type:       corev1.SecretTypeOpaque,
 				StringData: map[string]string{
 					"username": expectedUser,
 					"password": expectedPass,
@@ -215,7 +216,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd-multi", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-multi", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{Enabled: true},
@@ -228,19 +229,19 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("waiting for argocd-secret to exist")
-			argocdSecret := &corev1.Secret{Name: "argocd-secret", Namespace: ns.Name}
+			argocdSecret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "argocd-secret", Namespace: ns.Name}}
 			Eventually(argocdSecret, "2m", "3s").Should(k8sFixture.ExistByName())
 
 			By("creating user Secrets for GitHub and GitLab webhook credentials")
 			ghToken := "e2e-combined-github-token"
 			glSecret := "e2e-combined-gitlab-secret"
 			Expect(k8sClient.Create(ctx, &corev1.Secret{
-				Name: "gh-creds", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "gh-creds", Namespace: ns.Name},
 				Type:       corev1.SecretTypeOpaque,
 				StringData: map[string]string{"token": ghToken},
 			})).To(Succeed())
 			Expect(k8sClient.Create(ctx, &corev1.Secret{
-				Name: "gl-creds", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "gl-creds", Namespace: ns.Name},
 				Type:       corev1.SecretTypeOpaque,
 				StringData: map[string]string{"secret": glSecret},
 			})).To(Succeed())
@@ -272,7 +273,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd-bb-gogs", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-bb-gogs", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{Enabled: true},
@@ -285,7 +286,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("waiting for argocd-secret to exist")
-			argocdSecret := &corev1.Secret{Name: "argocd-secret", Namespace: ns.Name}
+			argocdSecret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "argocd-secret", Namespace: ns.Name}}
 			Eventually(argocdSecret, "2m", "3s").Should(k8sFixture.ExistByName())
 
 			By("creating user Secrets for Bitbucket Cloud, Bitbucket Server, and Gogs")
@@ -293,17 +294,17 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			bbSrv := "e2e-bb-server-secret"
 			gogsVal := "e2e-gogs-secret"
 			Expect(k8sClient.Create(ctx, &corev1.Secret{
-				Name: "bb-cloud-creds", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "bb-cloud-creds", Namespace: ns.Name},
 				Type:       corev1.SecretTypeOpaque,
 				StringData: map[string]string{"uuid": bbUUID},
 			})).To(Succeed())
 			Expect(k8sClient.Create(ctx, &corev1.Secret{
-				Name: "bb-server-creds", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "bb-server-creds", Namespace: ns.Name},
 				Type:       corev1.SecretTypeOpaque,
 				StringData: map[string]string{"secret": bbSrv},
 			})).To(Succeed())
 			Expect(k8sClient.Create(ctx, &corev1.Secret{
-				Name: "gogs-creds", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "gogs-creds", Namespace: ns.Name},
 				Type:       corev1.SecretTypeOpaque,
 				StringData: map[string]string{"secret": gogsVal},
 			})).To(Succeed())
@@ -338,7 +339,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd-manual-github-webhook", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-manual-github-webhook", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{Enabled: true},
@@ -347,7 +348,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
-			argocdSecret := &corev1.Secret{Name: "argocd-secret", Namespace: ns.Name}
+			argocdSecret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "argocd-secret", Namespace: ns.Name}}
 			By("waiting for argocd-secret and operator-populated keys")
 			Eventually(argocdSecret, "5m", "5s").Should(k8sFixture.ExistByName())
 			Eventually(argocdSecret, "5m", "5s").Should(secretFixture.HaveNonEmptyKeyValue(common.ArgoCDKeyAdminPassword))
@@ -377,7 +378,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd-nil-whole-webhooksecrets", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-nil-whole-webhooksecrets", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{Enabled: true},
@@ -386,14 +387,14 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
-			argocdSecret := &corev1.Secret{Name: "argocd-secret", Namespace: ns.Name}
+			argocdSecret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "argocd-secret", Namespace: ns.Name}}
 			By("waiting for argocd-secret and operator-populated keys")
 			Eventually(argocdSecret, "5m", "5s").Should(k8sFixture.ExistByName())
 			Eventually(argocdSecret, "5m", "5s").Should(secretFixture.HaveNonEmptyKeyValue(common.ArgoCDKeyAdminPassword))
 
 			token := "e2e-nil-stanza-github-token"
 			Expect(k8sClient.Create(ctx, &corev1.Secret{
-				Name: "gh-nil-stanza-creds", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "gh-nil-stanza-creds", Namespace: ns.Name},
 				Type:       corev1.SecretTypeOpaque,
 				StringData: map[string]string{"token": token},
 			})).To(Succeed())
@@ -428,7 +429,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd-clear-gh", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-clear-gh", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{Enabled: true},
@@ -441,12 +442,12 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("waiting for argocd-secret to exist")
-			argocdSecret := &corev1.Secret{Name: "argocd-secret", Namespace: ns.Name}
+			argocdSecret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "argocd-secret", Namespace: ns.Name}}
 			Eventually(argocdSecret, "2m", "3s").Should(k8sFixture.ExistByName())
 
 			token := "e2e-clear-github-token"
 			Expect(k8sClient.Create(ctx, &corev1.Secret{
-				Name: "gh-clear-creds", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "gh-clear-creds", Namespace: ns.Name},
 				Type:       corev1.SecretTypeOpaque,
 				StringData: map[string]string{"token": token},
 			})).To(Succeed())
@@ -480,7 +481,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd-partial-gl", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-partial-gl", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{Enabled: true},
@@ -493,18 +494,18 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("waiting for argocd-secret to exist")
-			argocdSecret := &corev1.Secret{Name: "argocd-secret", Namespace: ns.Name}
+			argocdSecret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "argocd-secret", Namespace: ns.Name}}
 			Eventually(argocdSecret, "2m", "3s").Should(k8sFixture.ExistByName())
 
 			ghTok := "e2e-partial-gh-token"
 			glSec := "e2e-partial-gl-secret"
 			Expect(k8sClient.Create(ctx, &corev1.Secret{
-				Name: "partial-gh", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "partial-gh", Namespace: ns.Name},
 				Type:       corev1.SecretTypeOpaque,
 				StringData: map[string]string{"token": ghTok},
 			})).To(Succeed())
 			Expect(k8sClient.Create(ctx, &corev1.Secret{
-				Name: "partial-gl", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "partial-gl", Namespace: ns.Name},
 				Type:       corev1.SecretTypeOpaque,
 				StringData: map[string]string{"secret": glSec},
 			})).To(Succeed())
@@ -549,7 +550,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd-drop-ado", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-drop-ado", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{Enabled: true},
@@ -562,13 +563,13 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("waiting for argocd-secret to exist")
-			argocdSecret := &corev1.Secret{Name: "argocd-secret", Namespace: ns.Name}
+			argocdSecret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "argocd-secret", Namespace: ns.Name}}
 			Eventually(argocdSecret, "2m", "3s").Should(k8sFixture.ExistByName())
 
 			u := "e2e-drop-ado-user"
 			p := "e2e-drop-ado-pass"
 			Expect(k8sClient.Create(ctx, &corev1.Secret{
-				Name: "ado-drop-creds", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "ado-drop-creds", Namespace: ns.Name},
 				Type:       corev1.SecretTypeOpaque,
 				StringData: map[string]string{"username": u, "password": p},
 			})).To(Succeed())
@@ -611,7 +612,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd-ado-atomic", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-ado-atomic", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{Enabled: true},
@@ -621,13 +622,13 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
-			argocdSecret := &corev1.Secret{Name: "argocd-secret", Namespace: ns.Name}
+			argocdSecret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "argocd-secret", Namespace: ns.Name}}
 			Eventually(argocdSecret, "2m", "3s").Should(k8sFixture.ExistByName())
 
 			u := "e2e-ado-atomic-user"
 			p := "e2e-ado-atomic-pass"
 			Expect(k8sClient.Create(ctx, &corev1.Secret{
-				Name: "ado-atomic-creds", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "ado-atomic-creds", Namespace: ns.Name},
 				Type:       corev1.SecretTypeOpaque,
 				StringData: map[string]string{"username": u, "password": p},
 			})).To(Succeed())
@@ -672,7 +673,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			invalid := &argov1beta1api.ArgoCD{
-				Name: "example-argocd-invalid-ado-pair", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-invalid-ado-pair", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{Enabled: true},

@@ -25,6 +25,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 	"github.com/redhat-developer/gitops-operator/argocd-operator/tests/ginkgo/fixture"
@@ -59,8 +60,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			defer cleanupFunc()
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: ns.Name,
-				Spec: argov1beta1api.ArgoCDSpec{},
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Spec:       argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
@@ -81,7 +82,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD).Should(argocdFixture.HaveSSOStatus("Failed"))
 
 			By("verifying dex is not ready for same reason")
-			depl := &appsv1.Deployment{Name: "argocd-dex-server", Namespace: ns.Name}
+			depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-dex-server", Namespace: ns.Name}}
 			Consistently(depl).ShouldNot(deployment.HaveReadyReplicas(1))
 
 			By("adding a simple placeholder configuration dex config field")
@@ -96,32 +97,40 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD).Should(argocdFixture.HaveSSOStatus("Running"))
 
 			By("verifying dex Deployment is now running")
-			depl = &appsv1.Deployment{Name: "argocd-dex-server", Namespace: ns.Name}
+			depl = &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-dex-server", Namespace: ns.Name}}
 			Eventually(depl).Should(k8sFixture.ExistByName())
 			Eventually(depl).Should(deployment.HaveReadyReplicas(1))
 
 			By("verifying other Dex-related resources have been created")
 			sa := &corev1.ServiceAccount{
-				Name:      "argocd-argocd-dex-server",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd-argocd-dex-server",
+					Namespace: ns.Name,
+				},
 			}
 			Eventually(sa).Should(k8sFixture.ExistByName())
 
 			rb := &rbacv1.RoleBinding{
-				Name:      "argocd-argocd-dex-server",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd-argocd-dex-server",
+					Namespace: ns.Name,
+				},
 			}
 			Eventually(rb).Should(k8sFixture.ExistByName())
 
 			r := &rbacv1.Role{
-				Name:      "argocd-argocd-dex-server",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd-argocd-dex-server",
+					Namespace: ns.Name,
+				},
 			}
 			Eventually(r).Should(k8sFixture.ExistByName())
 
 			service := &corev1.Service{
-				Name:      "argocd-dex-server",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd-dex-server",
+					Namespace: ns.Name,
+				},
 			}
 			Eventually(service).Should(k8sFixture.ExistByName())
 
@@ -171,8 +180,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("creating a new SSO secret")
 
 			secret := &corev1.Secret{
-				Name:      "argo-workflows-sso",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argo-workflows-sso",
+					Namespace: ns.Name,
+				},
 				StringData: map[string]string{
 					"client-id":     "YXJnby13b3JrZmxvd3Mtc3Nv",
 					"client-secret": "aGk=",
@@ -192,8 +203,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 									Name: "ARGO_WORKFLOWS_SSO_CLIENT_SECRET",
 									ValueFrom: &corev1.EnvVarSource{
 										SecretKeyRef: &corev1.SecretKeySelector{
-											Name: "argo-workflows-sso",
-											Key:  "client-secret",
+											LocalObjectReference: corev1.LocalObjectReference{
+												Name: "argo-workflows-sso",
+											},
+											Key: "client-secret",
 										},
 									},
 								},
@@ -232,8 +245,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 						Name: "ARGO_WORKFLOWS_SSO_CLIENT_SECRET",
 						ValueFrom: &corev1.EnvVarSource{
 							SecretKeyRef: &corev1.SecretKeySelector{
-								Name: "argo-workflows-sso",
-								Key:  "client-secret",
+								LocalObjectReference: corev1.LocalObjectReference{
+									Name: "argo-workflows-sso",
+								},
+								Key: "client-secret",
 							},
 						},
 					}})

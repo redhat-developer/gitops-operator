@@ -23,6 +23,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
@@ -515,9 +516,11 @@ func buildPrincipalHealthzServiceSpec(compName string, cr *argoproj.ArgoCD) core
 
 func buildService(name, compName string, cr *argoproj.ArgoCD) *corev1.Service {
 	return &corev1.Service{
-		Name:      name,
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, compName),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      name,
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, compName),
+		},
 	}
 }
 

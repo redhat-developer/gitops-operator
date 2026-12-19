@@ -32,13 +32,14 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 // newArgoCDForDexOpenShiftOAuthE2E returns the ArgoCD CR.
 func newArgoCDForDexOpenShiftOAuthE2E(namespace string) *argov1beta1api.ArgoCD {
 	return &argov1beta1api.ArgoCD{
-		Name: "example-argocd", Namespace: namespace,
+		ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: namespace},
 		Spec: argov1beta1api.ArgoCDSpec{
 			SSO: &argov1beta1api.ArgoCDSSOSpec{
 				Provider: argov1beta1api.SSOProviderTypeDex,
@@ -84,7 +85,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			dexSAName := "example-argocd-argocd-dex-server"
-			serviceAccount := &corev1.ServiceAccount{Name: dexSAName, Namespace: ns.Name}
+			serviceAccount := &corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: dexSAName, Namespace: ns.Name}}
 			Eventually(serviceAccount).Should(k8sFixture.ExistByName())
 
 			By("verifying no additional non-expiring kubernetes.io/service-account-token Secrets exist for the Dex SA beyond platform-created ones (OCP <4.16 creates one for image registry)")
@@ -109,7 +110,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			}, "20s", "4s").Should(BeTrue(), "operator should not create additional legacy kubernetes.io/service-account-token Secrets beyond platform-created ones")
 
 			By("verifying argocd-cm ConfigMap is not leaking oidc dex client secret")
-			argocdCM := &corev1.ConfigMap{Name: "argocd-cm", Namespace: ns.Name}
+			argocdCM := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "argocd-cm", Namespace: ns.Name}}
 			Eventually(argocdCM).Should(k8sFixture.ExistByName())
 
 			Eventually(func() bool {
@@ -138,7 +139,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Consistently(dexSANoLegacyTokenRefs, "20s", "4s").Should(BeTrue(), "Dex SA .secrets must keep no legacy non-expiring token Secret references")
 
 			By("verifying the dedicated short-lived Dex token Secret was created by the operator")
-			tokenSecret := &corev1.Secret{Name: "example-argocd-argocd-dex-server-token", Namespace: ns.Name}
+			tokenSecret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "example-argocd-argocd-dex-server-token", Namespace: ns.Name}}
 			Eventually(tokenSecret, "2m", "5s").Should(k8sFixture.ExistByName())
 			Eventually(tokenSecret).Should(secretFixture.HaveNonEmptyKeyValue("token"))
 			Eventually(tokenSecret).Should(secretFixture.HaveNonEmptyKeyValue("expiry"))
@@ -158,7 +159,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			}, "2m", "5s").Should(BeTrue(), "Dex token 'expiry' must be a valid RFC3339 timestamp in the future")
 
 			By("validating that the Dex client secret in argocd-secret matches the token in the dedicated token Secret")
-			argocdSecret := &corev1.Secret{Name: "argocd-secret", Namespace: ns.Name}
+			argocdSecret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "argocd-secret", Namespace: ns.Name}}
 			Eventually(argocdSecret).Should(k8sFixture.ExistByName())
 			Eventually(argocdSecret).Should(secretFixture.HaveNonEmptyKeyValue("oidc.dex.clientSecret"))
 
@@ -187,19 +188,21 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			dexSAName := "example-argocd-argocd-dex-server"
-			dexSA := &corev1.ServiceAccount{Name: dexSAName, Namespace: ns.Name}
+			dexSA := &corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: dexSAName, Namespace: ns.Name}}
 			Eventually(dexSA).Should(k8sFixture.ExistByName())
 
 			legacyName := dexSAName + "-token-e2elegacy"
 			By("creating a legacy non-expiring kubernetes.io/service-account-token Secret for the Dex SA (operator-tracked label required for cleanup list)")
 			legacySecret := &corev1.Secret{
-				Name:      legacyName,
-				Namespace: ns.Name,
-				Labels: map[string]string{
-					common.ArgoCDTrackedByOperatorLabel: common.ArgoCDAppName,
-				},
-				Annotations: map[string]string{
-					corev1.ServiceAccountNameKey: dexSAName,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      legacyName,
+					Namespace: ns.Name,
+					Labels: map[string]string{
+						common.ArgoCDTrackedByOperatorLabel: common.ArgoCDAppName,
+					},
+					Annotations: map[string]string{
+						corev1.ServiceAccountNameKey: dexSAName,
+					},
 				},
 				Type: corev1.SecretTypeServiceAccountToken,
 			}

@@ -24,7 +24,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 	"time"
 
@@ -41,6 +40,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/wait"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -181,7 +181,9 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			// Create ClusterRoleBindings to grant admin permissions to application controllers for creating routes/deployments (required for gitops-operator, see above for details why)
 			adminCRBManagedAgent = &rbacv1.ClusterRoleBinding{
-				Name: fmt.Sprintf("%s-admin-crb", namespaceManagedAgent),
+				ObjectMeta: metav1.ObjectMeta{
+					Name: fmt.Sprintf("%s-admin-crb", namespaceManagedAgent),
+				},
 				RoleRef: rbacv1.RoleRef{
 					APIGroup: rbacv1.GroupName,
 					Kind:     "ClusterRole",
@@ -204,7 +206,9 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, adminCRBManagedAgent)).To(Succeed())
 
 			adminCRBAutonomousAgent = &rbacv1.ClusterRoleBinding{
-				Name: fmt.Sprintf("%s-admin-crb", namespaceAutonomousAgent),
+				ObjectMeta: metav1.ObjectMeta{
+					Name: fmt.Sprintf("%s-admin-crb", namespaceAutonomousAgent),
+				},
 				RoleRef: rbacv1.RoleRef{
 					APIGroup: rbacv1.GroupName,
 					Kind:     "ClusterRole",
@@ -244,24 +248,36 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			createAdminCRBsForGitOpsOperator()
 
 			clusterRolePrincipal = &rbacv1.ClusterRole{
-				Name: fmt.Sprintf("%s-%s-agent-principal", argoCDAgentInstanceNamePrincipal, namespaceAgentPrincipal),
+				ObjectMeta: metav1.ObjectMeta{
+					Name: fmt.Sprintf("%s-%s-agent-principal", argoCDAgentInstanceNamePrincipal, namespaceAgentPrincipal),
+				},
 			}
 			clusterRoleBindingPrincipal = &rbacv1.ClusterRoleBinding{
-				Name: fmt.Sprintf("%s-%s-agent-principal", argoCDAgentInstanceNamePrincipal, namespaceAgentPrincipal),
+				ObjectMeta: metav1.ObjectMeta{
+					Name: fmt.Sprintf("%s-%s-agent-principal", argoCDAgentInstanceNamePrincipal, namespaceAgentPrincipal),
+				},
 			}
 
 			clusterRoleManagedAgent = &rbacv1.ClusterRole{
-				Name: fmt.Sprintf("%s-%s-agent-agent", argoCDAgentInstanceNameAgent, namespaceManagedAgent),
+				ObjectMeta: metav1.ObjectMeta{
+					Name: fmt.Sprintf("%s-%s-agent-agent", argoCDAgentInstanceNameAgent, namespaceManagedAgent),
+				},
 			}
 			clusterRoleBindingManagedAgent = &rbacv1.ClusterRoleBinding{
-				Name: fmt.Sprintf("%s-%s-agent-agent", argoCDAgentInstanceNameAgent, namespaceManagedAgent),
+				ObjectMeta: metav1.ObjectMeta{
+					Name: fmt.Sprintf("%s-%s-agent-agent", argoCDAgentInstanceNameAgent, namespaceManagedAgent),
+				},
 			}
 
 			clusterRoleAutonomousAgent = &rbacv1.ClusterRole{
-				Name: fmt.Sprintf("%s-%s-agent-agent", argoCDAgentInstanceNameAgent, namespaceAutonomousAgent),
+				ObjectMeta: metav1.ObjectMeta{
+					Name: fmt.Sprintf("%s-%s-agent-agent", argoCDAgentInstanceNameAgent, namespaceAutonomousAgent),
+				},
 			}
 			clusterRoleBindingAutonomousAgent = &rbacv1.ClusterRoleBinding{
-				Name: fmt.Sprintf("%s-%s-agent-agent", argoCDAgentInstanceNameAgent, namespaceAutonomousAgent),
+				ObjectMeta: metav1.ObjectMeta{
+					Name: fmt.Sprintf("%s-%s-agent-agent", argoCDAgentInstanceNameAgent, namespaceAutonomousAgent),
+				},
 			}
 
 			// Create required namespaces and cleanup functions
@@ -598,8 +614,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			_ = k8sClient.Delete(ctx, adminCRBAutonomousAgent)
 
 			By("Cleanup namespaces created in this test")
-			for _, cleanupFunc := range slices.Backward(cleanupFuncs) {
-				cleanupFunc()
+			for i := len(cleanupFuncs) - 1; i >= 0; i-- {
+				cleanupFuncs[i]()
 			}
 		})
 
@@ -637,8 +653,10 @@ func deployPrincipal(ctx context.Context, k8sClient client.Client, registerClean
 	additionalSANs := []string{}
 	if waitForLoadBalancer {
 		principalService := &corev1.Service{
-			Name:      deploymentNameAgentPrincipal,
-			Namespace: nsPrincipal.Name,
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      deploymentNameAgentPrincipal,
+				Namespace: nsPrincipal.Name,
+			},
 		}
 
 		err := wait.PollUntilContextTimeout(ctx, 5*time.Second, 3*time.Minute, true, func(ctx context.Context) (bool, error) {
@@ -680,9 +698,9 @@ func deployPrincipal(ctx context.Context, k8sClient client.Client, registerClean
 
 	By("Verify that principal deployment is in Ready state")
 
-	Eventually(&appsv1.Deployment{
+	Eventually(&appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{
 		Name:      deploymentNameAgentPrincipal,
-		Namespace: nsPrincipal.Name}, "240s", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
+		Namespace: nsPrincipal.Name}}, "240s", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
 
 	By("Verify principal logs contain expected messages")
 
@@ -744,7 +762,7 @@ func deployAgent(ctx context.Context, k8sClient client.Client, registerCleanup f
 
 	By("Verifying " + string(agentMode) + " agent deployment is in Ready state")
 
-	Eventually(&appsv1.Deployment{Name: deploymentNameAgent, Namespace: nsAgent.Name}, "120s", "5s").
+	Eventually(&appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: deploymentNameAgent, Namespace: nsAgent.Name}}, "120s", "5s").
 		Should(deploymentFixture.HaveReadyReplicas(1))
 
 	By("Verifying " + string(agentMode) + " agent logs contain expected messages")
@@ -757,8 +775,10 @@ func buildArgoCDResource(argoCDName string, componentType argov1beta1api.AgentCo
 	agentMode argov1beta1api.AgentMode, ns *corev1.Namespace) *argov1beta1api.ArgoCD {
 
 	argoCD := &argov1beta1api.ArgoCD{
-		Name:      argoCDName,
-		Namespace: ns.Name,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      argoCDName,
+			Namespace: ns.Name,
+		},
 	}
 
 	// Principal configurations
@@ -844,8 +864,10 @@ func buildArgoCDResource(argoCDName string, componentType argov1beta1api.AgentCo
 // This function builds the AppProject resource for the managed or autonomous agent.
 func buildAppProjectResource(nsName string, agentMode argov1beta1api.AgentMode) *argocdv1alpha1.AppProject {
 	appProject := &argocdv1alpha1.AppProject{
-		Name:      agentAppProjectName,
-		Namespace: nsName,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      agentAppProjectName,
+			Namespace: nsName,
+		},
 		Spec: argocdv1alpha1.AppProjectSpec{
 			ClusterResourceWhitelist: []argocdv1alpha1.ClusterResourceRestrictionItem{{
 				Group: "*",
@@ -879,8 +901,10 @@ func buildApplicationResource(applicationName, nsName, agentName, argocdInstance
 	agentMode argov1beta1api.AgentMode) *argocdv1alpha1.Application {
 
 	application := &argocdv1alpha1.Application{
-		Name:      applicationName,
-		Namespace: nsName,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      applicationName,
+			Namespace: nsName,
+		},
 		Spec: argocdv1alpha1.ApplicationSpec{
 			Project: agentAppProjectName,
 			Source: &argocdv1alpha1.ApplicationSource{
@@ -920,7 +944,9 @@ func buildApplicationResource(applicationName, nsName, agentName, argocdInstance
 func createRBACForResourceProxyTest(agentK8sClient client.Client, agentInstallNamespace string) func() {
 	ctx := context.Background()
 	resourceProxyClusterRole := &rbacv1.ClusterRole{
-		Name: "resource-proxy-e2e-test-cluster-role",
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "resource-proxy-e2e-test-cluster-role",
+		},
 		Rules: []rbacv1.PolicyRule{
 			{
 				APIGroups: []string{"apps"},
@@ -938,7 +964,9 @@ func createRBACForResourceProxyTest(agentK8sClient client.Client, agentInstallNa
 	Expect(agentK8sClient.Create(ctx, resourceProxyClusterRole)).To(Succeed())
 
 	resourceProxyClusterRoleBinding := &rbacv1.ClusterRoleBinding{
-		Name: "resource-proxy-e2e-test-cluster-role-binding",
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "resource-proxy-e2e-test-cluster-role-binding",
+		},
 		Subjects: []rbacv1.Subject{
 			{
 				Kind:      "ServiceAccount",

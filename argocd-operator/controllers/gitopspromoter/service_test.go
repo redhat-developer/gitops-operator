@@ -20,6 +20,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -47,10 +48,12 @@ func makeTestServiceSpec() corev1.ServiceSpec {
 
 func makeExistingService(cr *argoproj.ArgoCD) *corev1.Service {
 	return &corev1.Service{
-		Name:      generatePromoterResourceName(testCompName, cr),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForPromoterResources(testCompName, cr),
-		Spec:      makeTestServiceSpec(),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generatePromoterResourceName(testCompName, cr),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForPromoterResources(testCompName, cr),
+		},
+		Spec: makeTestServiceSpec(),
 	}
 }
 

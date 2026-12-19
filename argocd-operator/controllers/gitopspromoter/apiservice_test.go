@@ -24,15 +24,19 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/stretchr/testify/assert"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	apiregistrationv1 "k8s.io/kube-aggregator/pkg/apis/apiregistration/v1"
+	"k8s.io/utils/ptr"
 
 	argoproj "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 )
 
 func makeExistingAPIService(cr *argoproj.ArgoCD) *apiregistrationv1.APIService {
 	return &apiregistrationv1.APIService{
-		Name:   "v1alpha1.view.promoter.argoproj.io",
-		Labels: buildLabelsForPromoterResources(testCompName, cr),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:   "v1alpha1.view.promoter.argoproj.io",
+			Labels: buildLabelsForPromoterResources(testCompName, cr),
+		},
 		Spec: apiregistrationv1.APIServiceSpec{
 			Group:                "view.promoter.argoproj.io",
 			Version:              "v1alpha1",
@@ -41,7 +45,7 @@ func makeExistingAPIService(cr *argoproj.ArgoCD) *apiregistrationv1.APIService {
 			Service: &apiregistrationv1.ServiceReference{
 				Name:      generatePromoterResourceName(testCompName, cr),
 				Namespace: cr.Namespace,
-				Port:      new(int32(APIServerPort)),
+				Port:      ptr.To(int32(APIServerPort)),
 			},
 		},
 	}
@@ -49,8 +53,10 @@ func makeExistingAPIService(cr *argoproj.ArgoCD) *apiregistrationv1.APIService {
 
 func makeCABundleSecret(key string, cr *argoproj.ArgoCD) *corev1.Secret {
 	return &corev1.Secret{
-		Name:      testCACertName,
-		Namespace: cr.Namespace,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      testCACertName,
+			Namespace: cr.Namespace,
+		},
 		Data: map[string][]byte{
 			key: []byte(testCACertData),
 		},
@@ -106,7 +112,7 @@ func TestReconcilePromoterAPIServerAPIService_DoesNotExist_PromoterEnabled_APISe
 	assert.Equal(t, int32(APIServerAPIServiceVersionPriority), retrievedAPIService.Spec.VersionPriority)
 	assert.Equal(t, generatePromoterResourceName(testCompName, cr), retrievedAPIService.Spec.Service.Name)
 	assert.Equal(t, cr.Namespace, retrievedAPIService.Spec.Service.Namespace)
-	assert.Equal(t, new(int32(APIServerPort)), retrievedAPIService.Spec.Service.Port)
+	assert.Equal(t, ptr.To(int32(APIServerPort)), retrievedAPIService.Spec.Service.Port)
 }
 
 func TestReconcilePromoterAPIServerAPIService_DoesNotExist_PromoterNotSet_APIServerNotSet(t *testing.T) {
@@ -182,7 +188,7 @@ func TestReconcilePromoterAPIServerAPIService_DoesNotExist_PromoterEnabled_APISe
 	assert.Equal(t, int32(APIServerAPIServiceVersionPriority), retrievedAPIService.Spec.VersionPriority)
 	assert.Equal(t, generatePromoterResourceName(testCompName, cr), retrievedAPIService.Spec.Service.Name)
 	assert.Equal(t, cr.Namespace, retrievedAPIService.Spec.Service.Namespace)
-	assert.Equal(t, new(int32(APIServerPort)), retrievedAPIService.Spec.Service.Port)
+	assert.Equal(t, ptr.To(int32(APIServerPort)), retrievedAPIService.Spec.Service.Port)
 }
 
 func TestReconcilePromoterAPIServerAPIService_Exists_PromoterEnabled_APIServerDisabled(t *testing.T) {
@@ -363,7 +369,7 @@ func TestReconcilePromoterAPIServerAPIService_BuiltIn_PreservesCABundle(t *testi
 
 	existingAPIService := makeExistingAPIService(cr)
 	existingAPIService.Spec.CABundle = []byte(testCACertData)
-	existingAPIService.Spec.Service.Port = new(int32(25565))
+	existingAPIService.Spec.Service.Port = ptr.To(int32(25565))
 
 	resObjs := []client.Object{cr, existingAPIService}
 	sch := makeTestReconcilerScheme()
@@ -378,7 +384,7 @@ func TestReconcilePromoterAPIServerAPIService_BuiltIn_PreservesCABundle(t *testi
 	}, retrievedAPIService)
 	assert.NoError(t, err)
 	assert.Equal(t, []byte(testCACertData), retrievedAPIService.Spec.CABundle)
-	assert.Equal(t, new(int32(APIServerPort)), retrievedAPIService.Spec.Service.Port)
+	assert.Equal(t, ptr.To(int32(APIServerPort)), retrievedAPIService.Spec.Service.Port)
 }
 
 func TestReconcilePromoterAPIServerAPIService_Exists_Update(t *testing.T) {
@@ -388,7 +394,7 @@ func TestReconcilePromoterAPIServerAPIService_Exists_Update(t *testing.T) {
 	cr := makeTestArgoCD(withPromoterEnabled(true), withPromoterAPIServerEnabled(true))
 
 	existingAPIService := makeExistingAPIService(cr)
-	existingAPIService.Spec.Service.Port = new(int32(25565))
+	existingAPIService.Spec.Service.Port = ptr.To(int32(25565))
 
 	resObjs := []client.Object{cr, existingAPIService}
 	sch := makeTestReconcilerScheme()
@@ -406,7 +412,7 @@ func TestReconcilePromoterAPIServerAPIService_Exists_Update(t *testing.T) {
 
 	assert.Equal(t, generatePromoterResourceName(testCompName, cr), retrievedAPIService.Spec.Service.Name)
 	assert.Equal(t, cr.Namespace, retrievedAPIService.Spec.Service.Namespace)
-	assert.Equal(t, new(int32(APIServerPort)), retrievedAPIService.Spec.Service.Port)
+	assert.Equal(t, ptr.To(int32(APIServerPort)), retrievedAPIService.Spec.Service.Port)
 }
 
 func TestReconcilePromoterAPIServerAPIService_MultipleCRsPresent(t *testing.T) {

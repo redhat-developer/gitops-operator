@@ -24,6 +24,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
 	argoproj "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
@@ -116,9 +117,11 @@ func ReconcilePromoterService(client client.Client, compName string, cr *argopro
 // buildService creates a Service object with metadata
 func buildService(compName string, cr *argoproj.ArgoCD) *corev1.Service {
 	return &corev1.Service{
-		Name:      generatePromoterResourceName(compName, cr),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForPromoterResources(compName, cr),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generatePromoterResourceName(compName, cr),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForPromoterResources(compName, cr),
+		},
 	}
 }
 

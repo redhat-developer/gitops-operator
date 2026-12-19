@@ -1,7 +1,6 @@
 package argoutil
 
 import (
-	"fmt"
 	"os"
 	"strings"
 
@@ -39,23 +38,6 @@ func (l *LinuxFipsConfigChecker) IsFipsEnabled() (bool, error) {
 		return false, err
 	}
 	return b[0] == '1', err
-}
-
-// IsHostFipsEnabled reports whether the host is running in FIPS mode using the
-// given checker. Logs an error and returns false when the checker is unset or
-// cannot be read. component identifies the caller in log messages
-// (e.g. "gitops-plugin httpd", "Redis", "Redis HAProxy").
-func IsHostFipsEnabled(checker FipsConfigChecker, component string) bool {
-	if checker == nil {
-		log.Error(fmt.Errorf("FIPS config checker is not configured"), "FIPS config checker cannot be nil", "component", component)
-		return false
-	}
-	enabled, err := checker.IsFipsEnabled()
-	if err != nil {
-		log.Error(err, "unable to determine FIPS mode; skipping FIPS TLS group filtering", "component", component)
-		return false
-	}
-	return enabled
 }
 
 // fileExists checks if a file with the given path exists

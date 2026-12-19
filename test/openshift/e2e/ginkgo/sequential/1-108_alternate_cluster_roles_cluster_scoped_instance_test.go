@@ -35,6 +35,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -80,8 +81,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating an ArgoCD instance in the new namespace, and waiting for it to be available")
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: ns.Name,
-				Spec: argov1beta1api.ArgoCDSpec{},
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Spec:       argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
@@ -89,7 +90,9 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying clusterrole is created for the new namespace")
 			crAppController := &rbacv1.ClusterRole{
-				Name: "argocd-alternate-role-argocd-application-controller",
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "argocd-alternate-role-argocd-application-controller",
+				},
 			}
 			Eventually(crAppController).Should(k8sFixture.ExistByName())
 
@@ -168,7 +171,9 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying the new server clusterrole has the expected permissions")
 			argocdServerCR := &rbacv1.ClusterRole{
-				Name: "argocd-alternate-role-argocd-server",
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "argocd-alternate-role-argocd-server",
+				},
 			}
 			Eventually(argocdServerCR).Should(k8sFixture.ExistByName())
 
@@ -197,24 +202,30 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying the expected ClusterRoleBindings exist, for the new namespce")
 			appControllerCRB := &rbacv1.ClusterRoleBinding{
-				Name: "argocd-alternate-role-argocd-application-controller",
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "argocd-alternate-role-argocd-application-controller",
+				},
 			}
 			Eventually(appControllerCRB).Should(k8sFixture.ExistByName())
 
 			serverCRB := &rbacv1.ClusterRoleBinding{
-				Name: "argocd-alternate-role-argocd-server",
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "argocd-alternate-role-argocd-server",
+				},
 			}
 			Eventually(serverCRB).Should(k8sFixture.ExistByName())
 
 			By("creating a test Argo CD Application that will deploy to the new namespace, from the new namepsace")
 
 			app := &argocdv1alpha1.Application{
-				Name:      "clusterrole-app",
-				Namespace: ns.Name,
-				Labels: map[string]string{
-					"app.kubernetes.io/managed-by": "alternate-role",
-					"app.kubernetes.io/name":       "argocd",
-					"app.kubernetes.io/part-of":    "argocd",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "clusterrole-app",
+					Namespace: ns.Name,
+					Labels: map[string]string{
+						"app.kubernetes.io/managed-by": "alternate-role",
+						"app.kubernetes.io/name":       "argocd",
+						"app.kubernetes.io/part-of":    "argocd",
+					},
 				},
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Source: &argocdv1alpha1.ApplicationSource{
@@ -244,7 +255,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying that the resources defined in the Application CR are deployed and have the expected values")
 			testGitOpsNs = &corev1.Namespace{
-				Name: "test-gitops-ns",
+				ObjectMeta: metav1.ObjectMeta{Name: "test-gitops-ns"},
 			}
 			Eventually(testGitOpsNs).Should(k8sFixture.ExistByName())
 			// The spec deletes and recreates the namespace, so the cleanup has to tolerate it being gone.
@@ -253,7 +264,9 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			})
 
 			pv := &corev1.PersistentVolume{
-				Name: "test-gitops-pv",
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "test-gitops-pv",
+				},
 			}
 			Eventually(pv).Should(k8sFixture.ExistByName())
 			Expect(pv.Spec).To(Equal(corev1.PersistentVolumeSpec{
@@ -263,10 +276,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				Capacity: corev1.ResourceList{
 					corev1.ResourceStorage: resource.MustParse("1Mi"),
 				},
-				HostPath: &corev1.HostPathVolumeSource{
+				PersistentVolumeSource: corev1.PersistentVolumeSource{HostPath: &corev1.HostPathVolumeSource{
 					Path: "/mnt/data",
 					Type: ptr.To(corev1.HostPathUnset),
-				},
+				}},
 				PersistentVolumeReclaimPolicy: corev1.PersistentVolumeReclaimRetain,
 				StorageClassName:              "manual",
 				VolumeMode:                    ptr.To(corev1.PersistentVolumeFilesystem),
@@ -294,7 +307,9 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating a new clusterrole and rolebinding to replace the one we deleted")
 			newClusterRole := &rbacv1.ClusterRole{
-				Name: "argocd-alternate-role-argocd-application-controller",
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "argocd-alternate-role-argocd-application-controller",
+				},
 				Rules: []rbacv1.PolicyRule{
 					{
 						Verbs:     []string{"get", "list", "watch"},
@@ -311,7 +326,9 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, newClusterRole)).To(Succeed())
 
 			newClusterRoleBinding := &rbacv1.ClusterRoleBinding{
-				Name: "argocd-alternate-role-argocd-application-controller",
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "argocd-alternate-role-argocd-application-controller",
+				},
 				Subjects: []rbacv1.Subject{
 					{
 						Kind:      "ServiceAccount",
@@ -367,12 +384,14 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying that Argo CD is again able to deploy the resources defined in the Argo CD Application")
 			testGitOpsNs = &corev1.Namespace{
-				Name: "test-gitops-ns",
+				ObjectMeta: metav1.ObjectMeta{Name: "test-gitops-ns"},
 			}
 			Eventually(testGitOpsNs, "5m", "5s").Should(k8sFixture.ExistByName())
 
 			pv = &corev1.PersistentVolume{
-				Name: "test-gitops-pv",
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "test-gitops-pv",
+				},
 			}
 			Eventually(pv, "5m", "5s").Should(k8sFixture.ExistByName())
 			Expect(pv.Spec).To(Equal(corev1.PersistentVolumeSpec{
@@ -382,10 +401,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				Capacity: corev1.ResourceList{
 					corev1.ResourceStorage: resource.MustParse("1Mi"),
 				},
-				HostPath: &corev1.HostPathVolumeSource{
+				PersistentVolumeSource: corev1.PersistentVolumeSource{HostPath: &corev1.HostPathVolumeSource{
 					Path: "/mnt/data",
 					Type: ptr.To(corev1.HostPathUnset),
-				},
+				}},
 				PersistentVolumeReclaimPolicy: corev1.PersistentVolumeReclaimRetain,
 				StorageClassName:              "manual",
 				VolumeMode:                    ptr.To(corev1.PersistentVolumeFilesystem),

@@ -11,6 +11,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
@@ -25,7 +26,7 @@ func TestAgenticCleanupChecksEveryResourceOwner(t *testing.T) {
 		NewEnrollmentRoleBinding(testServiceNamespace),
 		NewClusterRole(),
 		NewClusterRoleBinding(testServiceNamespace),
-		&corev1.Secret{Name: ServiceName + "-tls", Namespace: testServiceNamespace},
+		&corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: ServiceName + "-tls", Namespace: testServiceNamespace}},
 	}
 	for _, withDeployment := range []bool{false, true} {
 		for _, resource := range resources {
@@ -48,7 +49,7 @@ func TestAgenticCleanupChecksEveryResourceOwner(t *testing.T) {
 						t.Fatal(err)
 					}
 					before := obj.DeepCopyObject().(client.Object)
-					for attempt := range 2 {
+					for attempt := 0; attempt < 2; attempt++ {
 						if err := cleanupAIController(ctx, cl, testServiceNamespace, "lightspeed"); err != nil {
 							t.Fatalf("cleanup attempt %d: %v", attempt+1, err)
 						}
@@ -105,7 +106,7 @@ func TestAgenticCleanupContinuesPastUnownedDeployment(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			for attempt := range 2 {
+			for attempt := 0; attempt < 2; attempt++ {
 				if err := cleanupAIController(ctx, cl, testServiceNamespace, "lightspeed"); err != nil {
 					t.Fatalf("cleanup attempt %d: %v", attempt+1, err)
 				}

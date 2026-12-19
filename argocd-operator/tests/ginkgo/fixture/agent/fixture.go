@@ -22,6 +22,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -126,8 +127,10 @@ func VerifyResourcesDeleted(resources PrincipalResources) {
 			continue
 		}
 		service := &corev1.Service{
-			Name:      serviceName,
-			Namespace: resources.PrincipalNamespaceName,
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      serviceName,
+				Namespace: resources.PrincipalNamespaceName,
+			},
 		}
 		Eventually(service).Should(k8sFixture.NotExistByName())
 	}
@@ -145,8 +148,10 @@ func CreateRequiredSecrets(cfg PrincipalSecretsConfig) {
 
 	jwtKey := generateJWTSigningKey()
 	jwtSecret := &corev1.Secret{
-		Name:      cfg.JWTSecretName,
-		Namespace: cfg.PrincipalNamespaceName,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      cfg.JWTSecretName,
+			Namespace: cfg.PrincipalNamespaceName,
+		},
 		Data: map[string][]byte{
 			"jwt.key": jwtKey,
 		},
@@ -157,9 +162,11 @@ func CreateRequiredSecrets(cfg PrincipalSecretsConfig) {
 	caKeyPEM := certutil.EncodePrivateKeyToPEM(caKey)
 
 	caSecret := &corev1.Secret{
-		Name:      cfg.RootCASecretName,
-		Namespace: cfg.PrincipalNamespaceName,
-		Type:      corev1.SecretTypeTLS,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      cfg.RootCASecretName,
+			Namespace: cfg.PrincipalNamespaceName,
+		},
+		Type: corev1.SecretTypeTLS,
 		Data: map[string][]byte{
 			"tls.crt": caCertPEM,
 			"tls.key": caKeyPEM,
@@ -222,9 +229,11 @@ func CreateRequiredAgentSecrets(cfg AgentSecretsConfig) {
 
 	// Propagate CA certificate without private key to the agent namespace
 	propagatedCASecret := &corev1.Secret{
-		Name:      agentRootCASecretName,
-		Namespace: cfg.AgentNamespace.Name,
-		Type:      corev1.SecretTypeOpaque,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      agentRootCASecretName,
+			Namespace: cfg.AgentNamespace.Name,
+		},
+		Type: corev1.SecretTypeOpaque,
 		Data: map[string][]byte{
 			"tls.crt": caCertPEM,
 			"ca.crt":  caCertPEM,
@@ -281,11 +290,13 @@ func CreateClusterRegistrationSecret(cfg ClusterRegistrationSecretConfig) {
 	Expect(err).ToNot(HaveOccurred())
 
 	secret := &corev1.Secret{
-		Name:      fmt.Sprintf("cluster-%s", cfg.AgentName),
-		Namespace: cfg.PrincipalNamespaceName,
-		Labels: map[string]string{
-			common.ArgoCDSecretTypeLabel:               "cluster",
-			"argocd-agent.argoproj-labs.io/agent-name": cfg.AgentName,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      fmt.Sprintf("cluster-%s", cfg.AgentName),
+			Namespace: cfg.PrincipalNamespaceName,
+			Labels: map[string]string{
+				common.ArgoCDSecretTypeLabel:               "cluster",
+				"argocd-agent.argoproj-labs.io/agent-name": cfg.AgentName,
+			},
 		},
 		Type: corev1.SecretTypeOpaque,
 		Data: map[string][]byte{
@@ -307,8 +318,10 @@ func VerifyExpectedResourcesExist(params VerifyExpectedResourcesExistParams) {
 
 	if params.SecretNames.RedisInitialPasswordSecretName != "" {
 		Eventually(&corev1.Secret{
-			Name:      params.SecretNames.RedisInitialPasswordSecretName,
-			Namespace: params.Namespace.Name,
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      params.SecretNames.RedisInitialPasswordSecretName,
+				Namespace: params.Namespace.Name,
+			},
 		}, "30s", "2s").Should(k8sFixture.ExistByName())
 	}
 
@@ -324,8 +337,10 @@ func VerifyExpectedResourcesExist(params VerifyExpectedResourcesExistParams) {
 			continue
 		}
 		service := &corev1.Service{
-			Name:      serviceName,
-			Namespace: params.Namespace.Name,
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      serviceName,
+				Namespace: params.Namespace.Name,
+			},
 		}
 		Eventually(service).Should(k8sFixture.ExistByName(), "Service '%s' should exist in namespace '%s'", serviceName, params.Namespace.Name)
 
@@ -343,8 +358,10 @@ func VerifyExpectedResourcesExist(params VerifyExpectedResourcesExistParams) {
 			continue
 		}
 		depl := &appsv1.Deployment{
-			Name:      deploymentName,
-			Namespace: params.Namespace.Name,
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      deploymentName,
+				Namespace: params.Namespace.Name,
+			},
 		}
 		Eventually(depl).Should(k8sFixture.ExistByName(), "Deployment '%s' should exist in namespace '%s'", deploymentName, params.Namespace.Name)
 	}
@@ -377,9 +394,11 @@ func VerifyLogs(deploymentName, namespace string, requiredMessages []string) {
 
 func createTLSSecret(ctx context.Context, k8sClient client.Client, namespace, secretName string, certPEM, keyPEM, caCertPEM []byte) {
 	secret := &corev1.Secret{
-		Name:      secretName,
-		Namespace: namespace,
-		Type:      corev1.SecretTypeTLS,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      secretName,
+			Namespace: namespace,
+		},
+		Type: corev1.SecretTypeTLS,
 		Data: map[string][]byte{
 			"tls.crt": certPEM,
 			"tls.key": keyPEM,

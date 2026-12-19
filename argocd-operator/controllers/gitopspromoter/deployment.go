@@ -31,6 +31,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/intstr"
+	"k8s.io/utils/ptr"
 
 	configv1 "github.com/openshift/api/config/v1"
 
@@ -221,8 +222,8 @@ func ReconcilePromoterDeployment(client client.Client, compName string, sa *core
 			changed = true
 		}
 
-		if !reflect.DeepEqual(deployment.Spec.Template.Spec.TerminationGracePeriodSeconds, new(int64(10))) {
-			deployment.Spec.Template.Spec.TerminationGracePeriodSeconds = new(int64(10))
+		if !reflect.DeepEqual(deployment.Spec.Template.Spec.TerminationGracePeriodSeconds, ptr.To(int64(10))) {
+			deployment.Spec.Template.Spec.TerminationGracePeriodSeconds = ptr.To(int64(10))
 			changed = true
 		}
 
@@ -272,9 +273,11 @@ func ReconcilePromoterDeployment(client client.Client, compName string, sa *core
 // buildDeployment creates a Deployment object with meta data
 func buildDeployment(cr *argoproj.ArgoCD, compName string) *appsv1.Deployment {
 	return &appsv1.Deployment{
-		Name:      generatePromoterResourceName(compName, cr),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForPromoterResources(compName, cr),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generatePromoterResourceName(compName, cr),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForPromoterResources(compName, cr),
+		},
 	}
 }
 
@@ -306,7 +309,7 @@ func buildDeploymentSpec(compName string, sa *corev1.ServiceAccount, cr *argopro
 					},
 				},
 				ServiceAccountName:            sa.Name,
-				TerminationGracePeriodSeconds: new(int64(10)),
+				TerminationGracePeriodSeconds: ptr.To(int64(10)),
 				Volumes:                       cfg.volumes,
 			},
 		},
@@ -341,9 +344,9 @@ func selectImage(cr *argoproj.ArgoCD) string {
 // buildControllerSecurityContext builds the SecurityContext for the Controller's container within its Deployment
 func buildControllerSecurityContext() *corev1.SecurityContext {
 	return &corev1.SecurityContext{
-		RunAsNonRoot:             new(true),
-		AllowPrivilegeEscalation: new(false),
-		ReadOnlyRootFilesystem:   new(true),
+		RunAsNonRoot:             ptr.To(true),
+		AllowPrivilegeEscalation: ptr.To(false),
+		ReadOnlyRootFilesystem:   ptr.To(true),
 		SeccompProfile: &corev1.SeccompProfile{
 			Type: corev1.SeccompProfileTypeRuntimeDefault,
 		},
@@ -356,9 +359,9 @@ func buildControllerSecurityContext() *corev1.SecurityContext {
 // buildAPIServerSecurityContext builds the SecurityContext for the API Server's container within its Deployment
 func buildAPIServerSecurityContext() *corev1.SecurityContext {
 	return &corev1.SecurityContext{
-		RunAsNonRoot:             new(true),
-		AllowPrivilegeEscalation: new(false),
-		ReadOnlyRootFilesystem:   new(true),
+		RunAsNonRoot:             ptr.To(true),
+		AllowPrivilegeEscalation: ptr.To(false),
+		ReadOnlyRootFilesystem:   ptr.To(true),
 		SeccompProfile: &corev1.SeccompProfile{
 			Type: corev1.SeccompProfileTypeRuntimeDefault,
 		},
@@ -380,10 +383,12 @@ func getResources(cr *argoproj.ArgoCD) corev1.ResourceRequirements {
 // buildControllerReadinessProbe builds the LivenessProbe for the Controller's container within its Deployment
 func buildControllerLivenessProbe() *corev1.Probe {
 	return &corev1.Probe{
-		HTTPGet: &corev1.HTTPGetAction{
-			Scheme: corev1.URISchemeHTTP,
-			Path:   "/healthz",
-			Port:   intstr.FromInt(9081),
+		ProbeHandler: corev1.ProbeHandler{
+			HTTPGet: &corev1.HTTPGetAction{
+				Scheme: corev1.URISchemeHTTP,
+				Path:   "/healthz",
+				Port:   intstr.FromInt(9081),
+			},
 		},
 		TimeoutSeconds:      1,
 		SuccessThreshold:    1,
@@ -396,10 +401,12 @@ func buildControllerLivenessProbe() *corev1.Probe {
 // buildControllerReadinessProbe builds the ReadinessProbe for the Controller's container within its Deployment
 func buildControllerReadinessProbe() *corev1.Probe {
 	return &corev1.Probe{
-		HTTPGet: &corev1.HTTPGetAction{
-			Scheme: corev1.URISchemeHTTP,
-			Path:   "/readyz",
-			Port:   intstr.FromInt(9081),
+		ProbeHandler: corev1.ProbeHandler{
+			HTTPGet: &corev1.HTTPGetAction{
+				Scheme: corev1.URISchemeHTTP,
+				Path:   "/readyz",
+				Port:   intstr.FromInt(9081),
+			},
 		},
 		TimeoutSeconds:      1,
 		SuccessThreshold:    1,
@@ -423,10 +430,12 @@ func buildAPIServerPorts() []corev1.ContainerPort {
 // buildAPIServerLivenessProbe builds the LivenessProbe for the API Server's container within its Deployment
 func buildAPIServerLivenessProbe() *corev1.Probe {
 	return &corev1.Probe{
-		HTTPGet: &corev1.HTTPGetAction{
-			Path:   "/livez",
-			Port:   intstr.FromString("https"),
-			Scheme: corev1.URISchemeHTTPS,
+		ProbeHandler: corev1.ProbeHandler{
+			HTTPGet: &corev1.HTTPGetAction{
+				Path:   "/livez",
+				Port:   intstr.FromString("https"),
+				Scheme: corev1.URISchemeHTTPS,
+			},
 		},
 		TimeoutSeconds:      1,
 		SuccessThreshold:    1,
@@ -439,10 +448,12 @@ func buildAPIServerLivenessProbe() *corev1.Probe {
 // buildAPIServerReadinessProbe builds the ReadinessProbe for the API Server's container within its Deployment
 func buildAPIServerReadinessProbe() *corev1.Probe {
 	return &corev1.Probe{
-		HTTPGet: &corev1.HTTPGetAction{
-			Path:   "/readyz",
-			Port:   intstr.FromString("https"),
-			Scheme: corev1.URISchemeHTTPS,
+		ProbeHandler: corev1.ProbeHandler{
+			HTTPGet: &corev1.HTTPGetAction{
+				Path:   "/readyz",
+				Port:   intstr.FromString("https"),
+				Scheme: corev1.URISchemeHTTPS,
+			},
 		},
 		TimeoutSeconds:      1,
 		SuccessThreshold:    1,
@@ -455,10 +466,12 @@ func buildAPIServerReadinessProbe() *corev1.Probe {
 // buildAPIServerStartupProbe waits for built-in serving certs to be issued before liveness.
 func buildAPIServerStartupProbe() *corev1.Probe {
 	return &corev1.Probe{
-		HTTPGet: &corev1.HTTPGetAction{
-			Path:   "/livez",
-			Port:   intstr.FromString("https"),
-			Scheme: corev1.URISchemeHTTPS,
+		ProbeHandler: corev1.ProbeHandler{
+			HTTPGet: &corev1.HTTPGetAction{
+				Path:   "/livez",
+				Port:   intstr.FromString("https"),
+				Scheme: corev1.URISchemeHTTPS,
+			},
 		},
 		PeriodSeconds:    5,
 		FailureThreshold: 60,
@@ -547,8 +560,10 @@ func buildAPIServerArgs() []string {
 func buildControllerVolumes() []corev1.Volume {
 	return []corev1.Volume{
 		{
-			Name:     "tmp",
-			EmptyDir: &corev1.EmptyDirVolumeSource{},
+			Name: "tmp",
+			VolumeSource: corev1.VolumeSource{
+				EmptyDir: &corev1.EmptyDirVolumeSource{},
+			},
 		},
 	}
 }
@@ -567,12 +582,12 @@ func buildControllerVolumeMounts() []corev1.VolumeMount {
 func buildAPIServerVolumes(cr *argoproj.ArgoCD) []corev1.Volume {
 	secretVolume := &corev1.SecretVolumeSource{
 		SecretName:  getAPIServerServingCertSecretName(cr),
-		DefaultMode: new(int32(420)),
+		DefaultMode: ptr.To(int32(420)),
 	}
 	if usesBuiltInAPIServerCerts(cr) {
 		// Secret starts empty; project only the serving key pair and mark optional so the
 		// pod can schedule before the controller issues the cert. CA private key stays out.
-		secretVolume.Optional = new(true)
+		secretVolume.Optional = ptr.To(true)
 		secretVolume.Items = []corev1.KeyToPath{
 			{Key: "tls.crt", Path: "tls.crt"},
 			{Key: "tls.key", Path: "tls.key"},
@@ -581,12 +596,16 @@ func buildAPIServerVolumes(cr *argoproj.ArgoCD) []corev1.Volume {
 
 	return []corev1.Volume{
 		{
-			Name:   apiServerTLSVolumeName,
-			Secret: secretVolume,
+			Name: apiServerTLSVolumeName,
+			VolumeSource: corev1.VolumeSource{
+				Secret: secretVolume,
+			},
 		},
 		{
-			Name:     "tmp",
-			EmptyDir: &corev1.EmptyDirVolumeSource{},
+			Name: "tmp",
+			VolumeSource: corev1.VolumeSource{
+				EmptyDir: &corev1.EmptyDirVolumeSource{},
+			},
 		},
 	}
 }

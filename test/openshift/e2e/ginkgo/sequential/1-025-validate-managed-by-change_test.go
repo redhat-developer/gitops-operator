@@ -32,6 +32,7 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -75,14 +76,14 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			DeferCleanup(cleanup3)
 
 			argoCDtest_1_25_argo1 := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: test_1_25_argo1.Name,
-				Spec: argov1beta1api.ArgoCDSpec{},
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: test_1_25_argo1.Name},
+				Spec:       argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCDtest_1_25_argo1)).To(Succeed())
 
 			argoCDtest_1_25_argo2 := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: test_1_25_argo2.Name,
-				Spec: argov1beta1api.ArgoCDSpec{},
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: test_1_25_argo2.Name},
+				Spec:       argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCDtest_1_25_argo2)).To(Succeed())
 
@@ -92,7 +93,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("ensuring we can deploy to the managed namespace via the ArgoCD instance in first namespace")
 			app := &argocdv1alpha1.Application{
-				Name: "guestbook", Namespace: argoCDtest_1_25_argo1.Namespace,
+				ObjectMeta: metav1.ObjectMeta{Name: "guestbook", Namespace: argoCDtest_1_25_argo1.Namespace},
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Source: &argocdv1alpha1.ApplicationSource{
 						Path:           "./test/examples/nginx",
@@ -126,7 +127,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			})
 
 			By("verifying that RoleBinding in 'test_1_25_target' is updated to the second namespace")
-			roleBindingIntest_1_25_targetNS := &rbacv1.RoleBinding{Name: "argocd-argocd-application-controller", Namespace: test_1_25_target.Name}
+			roleBindingIntest_1_25_targetNS := &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-application-controller", Namespace: test_1_25_target.Name}}
 			Eventually(roleBindingIntest_1_25_targetNS).Should(rolebindingFixture.HaveSubject(rbacv1.Subject{
 				Kind:      "ServiceAccount",
 				Name:      "argocd-argocd-application-controller",
@@ -143,7 +144,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating a new Argo CD Application in second Argo CD namespace")
 			app_argo2 := &argocdv1alpha1.Application{
-				Name: "guestbook", Namespace: argoCDtest_1_25_argo2.Namespace,
+				ObjectMeta: metav1.ObjectMeta{Name: "guestbook", Namespace: argoCDtest_1_25_argo2.Namespace},
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Source: &argocdv1alpha1.ApplicationSource{
 						Path:           "./test/examples/nginx",

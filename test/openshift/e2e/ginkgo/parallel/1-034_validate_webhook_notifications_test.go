@@ -66,8 +66,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("creating webhook workload and configuration that will output to console when webhooks are received")
 
 			service := &corev1.Service{
-				Name:      "webhook",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "webhook",
+					Namespace: ns.Name,
+				},
 				Spec: corev1.ServiceSpec{
 					Selector: map[string]string{
 						"app": "webhook",
@@ -83,8 +85,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, service)).To(Succeed())
 
 			cm := &corev1.ConfigMap{
-				Name:      "webhook-config",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "webhook-config",
+					Namespace: ns.Name,
+				},
 				Data: map[string]string{
 					"hooks.yaml": `- id: example
   execute-command: "/usr/bin/date"
@@ -99,8 +103,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, cm)).To(Succeed())
 
 			secret := &corev1.Secret{
-				Name:      "webhook-tls",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "webhook-tls",
+					Namespace: ns.Name,
+				},
 				StringData: map[string]string{
 					// certificate is valid till 2123
 					"tls.crt": `-----BEGIN CERTIFICATE-----
@@ -194,10 +200,12 @@ Xq+NinfrqOLJkIZ/u/PJu4KqN3M=
 			Expect(k8sClient.Create(ctx, secret)).To(Succeed())
 
 			depl := &appsv1.Deployment{
-				Name:      "webhook",
-				Namespace: ns.Name,
-				Labels: map[string]string{
-					"app": "webhook",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "webhook",
+					Namespace: ns.Name,
+					Labels: map[string]string{
+						"app": "webhook",
+					},
 				},
 				Spec: appsv1.DeploymentSpec{
 					Replicas: new((int32)(1)),
@@ -251,15 +259,19 @@ Xq+NinfrqOLJkIZ/u/PJu4KqN3M=
 							}},
 							Volumes: []corev1.Volume{
 								{
-									Name: "webhook-tls",
-									Secret: &corev1.SecretVolumeSource{
-										SecretName: "webhook-tls",
+									Name: "webhook-tls", VolumeSource: corev1.VolumeSource{
+										Secret: &corev1.SecretVolumeSource{
+											SecretName: "webhook-tls",
+										},
 									},
 								},
 								{
-									Name: "webhook-config",
-									ConfigMap: &corev1.ConfigMapVolumeSource{
-										Name: "webhook-config",
+									Name: "webhook-config", VolumeSource: corev1.VolumeSource{
+										ConfigMap: &corev1.ConfigMapVolumeSource{
+											LocalObjectReference: corev1.LocalObjectReference{
+												Name: "webhook-config",
+											},
+										},
 									},
 								},
 							},
@@ -272,8 +284,10 @@ Xq+NinfrqOLJkIZ/u/PJu4KqN3M=
 			Eventually(depl, "4m", "5s").Should(deploymentFixture.HaveAvailableReplicas(1))
 
 			argocd := &argov1beta1api.ArgoCD{
-				Name:      "argocd",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd",
+					Namespace: ns.Name,
+				},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Notifications: argov1beta1api.ArgoCDNotifications{
 						Enabled: true,
@@ -329,8 +343,10 @@ UVwpFuaKz5vTCD36Gmmy/u8y
 
 			By("creating a NotificationsConfiguration that will post a message to webhook container when an app is created")
 			nc := &argov1alpha1api.NotificationsConfiguration{
-				Name:      "default-notifications-configuration",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "default-notifications-configuration",
+					Namespace: ns.Name,
+				},
 			}
 			Eventually(nc).Should(k8sFixture.ExistByName())
 
@@ -355,18 +371,22 @@ UVwpFuaKz5vTCD36Gmmy/u8y
 			By("waiting for NotificationsConfiguration reconciler to modify argocd-notifications-cm, which will be picked up by ArgoCD")
 
 			notifConfigMap := &corev1.ConfigMap{
-				Name:      "argocd-notifications-cm",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd-notifications-cm",
+					Namespace: ns.Name,
+				},
 			}
 			Eventually(notifConfigMap).Should(k8sFixture.ExistByName())
 			Eventually(notifConfigMap).Should(configmapFixture.HaveStringDataKeyValueContainsSubstring("template.test-app-created", `{"created":"{{.app.metadata.name}}","type":"{{(call .repo.GetAppDetails).Type}}"}`))
 
 			By("creating an Argo CD Application that contains a notification annotation, which will trigger the notifications controller")
 			app := &argocdv1alpha1.Application{
-				Name:      "my-app-3",
-				Namespace: ns.Name,
-				Annotations: map[string]string{
-					"notifications.argoproj.io/subscribe.test-on-created.test-webhook": "",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "my-app-3",
+					Namespace: ns.Name,
+					Annotations: map[string]string{
+						"notifications.argoproj.io/subscribe.test-on-created.test-webhook": "",
+					},
 				},
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Source: &argocdv1alpha1.ApplicationSource{

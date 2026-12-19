@@ -1004,11 +1004,13 @@ func (r *ReconcileArgoCD) reconcileImagePullSecrets(cr *argoproj.ArgoCD) error {
 					"secret", src.Name, "from", operatorNS, "to", cr.Namespace)
 
 				dst := &corev1.Secret{
-					Name:      src.Name,
-					Namespace: cr.Namespace,
-					Labels: map[string]string{
-						common.ArgoCDImagePullSecretCopiedLabel: src.Name,
-						common.ArgoCDTrackedByOperatorLabel:     common.ArgoCDAppName,
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      src.Name,
+						Namespace: cr.Namespace,
+						Labels: map[string]string{
+							common.ArgoCDImagePullSecretCopiedLabel: src.Name,
+							common.ArgoCDTrackedByOperatorLabel:     common.ArgoCDAppName,
+						},
 					},
 					Type: src.Type,
 					Data: src.Data,

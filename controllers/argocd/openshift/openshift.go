@@ -176,8 +176,10 @@ echo "Done!"
 	// Replace distro CA certs with empty volume when the image CA's are supposed to be dropped
 	if cr.Spec.Repo.SystemCATrust.DropImageCertificates {
 		o.Spec.Template.Spec.Volumes = append(o.Spec.Template.Spec.Volumes, corev1.Volume{
-			Name:     "distro-ca-trust-source",
-			EmptyDir: &corev1.EmptyDirVolumeSource{},
+			Name: "distro-ca-trust-source",
+			VolumeSource: corev1.VolumeSource{
+				EmptyDir: &corev1.EmptyDirVolumeSource{},
+			},
 		})
 		initContainer.VolumeMounts = append(initContainer.VolumeMounts, corev1.VolumeMount{
 			Name:      "distro-ca-trust-source",

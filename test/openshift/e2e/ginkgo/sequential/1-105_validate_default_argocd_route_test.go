@@ -26,6 +26,7 @@ import (
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	routeFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/route"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 )
 
@@ -51,15 +52,17 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("verify the argocd-server-tls secret is created by the OpenShift's service CA")
 
 			secret := &corev1.Secret{
-				Name:      "argocd-server-tls",
-				Namespace: argoCD.Namespace,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd-server-tls",
+					Namespace: argoCD.Namespace,
+				},
 			}
 			Eventually(secret).Should(k8sFixture.ExistByName())
 			Expect(secret.Type).To(Equal(corev1.SecretTypeTLS))
 
 			By("verifying gitops server Route exists in openshift-gitops, and has expected default settings")
 			serverRoute := &routev1.Route{
-				Name: "openshift-gitops-server", Namespace: "openshift-gitops",
+				ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-server", Namespace: "openshift-gitops"},
 			}
 			Eventually(serverRoute).Should(k8sFixture.ExistByName())
 

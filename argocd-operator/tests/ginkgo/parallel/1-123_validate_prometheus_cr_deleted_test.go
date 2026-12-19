@@ -24,6 +24,7 @@ import (
 	. "github.com/onsi/gomega"
 	networkingv1 "k8s.io/api/networking/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	routev1 "github.com/openshift/api/route/v1"
@@ -63,7 +64,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating ArgoCD instance with prometheus.enabled: true")
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Prometheus: argov1beta1api.ArgoCDPrometheusSpec{
 						Enabled: true,
@@ -77,41 +78,51 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying Prometheus CR is NOT created as it is deprecated")
 			prometheusCR := &monitoringv1.Prometheus{
-				Name:      "example-argocd",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "example-argocd",
+					Namespace: ns.Name,
+				},
 			}
 			Eventually(prometheusCR, "1m", "5s").Should(k8sFixture.NotExistByName())
 			Consistently(prometheusCR, "30s", "5s").Should(k8sFixture.NotExistByName())
 
 			By("verifying ServiceMonitor for application-controller metrics is created")
 			metricsServiceMonitor := &monitoringv1.ServiceMonitor{
-				Name:      "example-argocd-metrics",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "example-argocd-metrics",
+					Namespace: ns.Name,
+				},
 			}
 			Eventually(metricsServiceMonitor, "2m", "5s").Should(k8sFixture.ExistByName())
 
 			By("verifying ServiceMonitor for repo-server is created")
 			repoServerServiceMonitor := &monitoringv1.ServiceMonitor{
-				Name:      "example-argocd-repo-server-metrics",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "example-argocd-repo-server-metrics",
+					Namespace: ns.Name,
+				},
 			}
 			Eventually(repoServerServiceMonitor, "2m", "5s").Should(k8sFixture.ExistByName())
 
 			By("verifying ServiceMonitor for server is created")
 			serverServiceMonitor := &monitoringv1.ServiceMonitor{
-				Name:      "example-argocd-server-metrics",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "example-argocd-server-metrics",
+					Namespace: ns.Name,
+				},
 			}
 			Eventually(serverServiceMonitor, "2m", "5s").Should(k8sFixture.ExistByName())
 
 			By("manually creating a Prometheus CR to simulate existing installation")
 			// Simulate a Prometheus CR that might have existed from a previous version
 			prometheusCR = &monitoringv1.Prometheus{
-				Name:      "example-argocd",
-				Namespace: ns.Name,
-				Labels: map[string]string{
-					"app.kubernetes.io/name":    "prometheus",
-					"app.kubernetes.io/part-of": "argocd",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "example-argocd",
+					Namespace: ns.Name,
+					Labels: map[string]string{
+						"app.kubernetes.io/name":    "prometheus",
+						"app.kubernetes.io/part-of": "argocd",
+					},
 				},
 				Spec: monitoringv1.PrometheusSpec{
 					CommonPrometheusFields: monitoringv1.CommonPrometheusFields{
@@ -163,8 +174,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying PrometheusRule is created when monitoring is enabled")
 			prometheusRule := &monitoringv1.PrometheusRule{
-				Name:      "argocd-component-status-alert",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd-component-status-alert",
+					Namespace: ns.Name,
+				},
 			}
 			Eventually(prometheusRule, "2m", "5s").Should(k8sFixture.ExistByName())
 
@@ -179,7 +192,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating ArgoCD instance with prometheus enabled")
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Prometheus: argov1beta1api.ArgoCDPrometheusSpec{
 						Enabled: true,
@@ -193,19 +206,23 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying Prometheus Ingress is NOT created")
 			prometheusIngress := &networkingv1.Ingress{
-				Name:      "example-argocd-prometheus",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "example-argocd-prometheus",
+					Namespace: ns.Name,
+				},
 			}
 			Eventually(prometheusIngress, "1m", "5s").Should(k8sFixture.NotExistByName())
 			Consistently(prometheusIngress, "30s", "5s").Should(k8sFixture.NotExistByName())
 
 			By("manually creating a Prometheus Route to simulate existing installation")
 			prometheusRoute := &routev1.Route{
-				Name:      "example-argocd-prometheus",
-				Namespace: ns.Name,
-				Labels: map[string]string{
-					"app.kubernetes.io/name":    "prometheus",
-					"app.kubernetes.io/part-of": "argocd",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "example-argocd-prometheus",
+					Namespace: ns.Name,
+					Labels: map[string]string{
+						"app.kubernetes.io/name":    "prometheus",
+						"app.kubernetes.io/part-of": "argocd",
+					},
 				},
 				Spec: routev1.RouteSpec{
 					To: routev1.RouteTargetReference{
@@ -240,8 +257,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying ServiceMonitors are created")
 			metricsServiceMonitor := &monitoringv1.ServiceMonitor{
-				Name:      "example-argocd-metrics",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "example-argocd-metrics",
+					Namespace: ns.Name,
+				},
 			}
 			Eventually(metricsServiceMonitor, "2m", "5s").Should(k8sFixture.ExistByName())
 		})

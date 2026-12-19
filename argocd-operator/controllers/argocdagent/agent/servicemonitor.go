@@ -98,9 +98,11 @@ func buildAgentServiceMonitor(name, compName string, cr *argoproj.ArgoCD) *monit
 	}
 
 	return &monitoringv1.ServiceMonitor{
-		Name:      name,
-		Namespace: cr.Namespace,
-		Labels:    lbls,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      name,
+			Namespace: cr.Namespace,
+			Labels:    lbls,
+		},
 		Spec: monitoringv1.ServiceMonitorSpec{
 			Selector: metav1.LabelSelector{
 				MatchLabels: map[string]string{

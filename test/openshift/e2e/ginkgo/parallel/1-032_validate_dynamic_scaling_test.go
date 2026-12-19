@@ -29,6 +29,7 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -55,7 +56,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			ns := fixture.CreatePerTestNs()
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Controller: argov1beta1api.ArgoCDApplicationControllerSpec{
 						Sharding: argov1beta1api.ArgoCDApplicationControllerShardSpec{
@@ -75,10 +76,12 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("create 2 cluster secrets")
 			createSecret := func(nameSuffix string) *corev1.Secret {
 				res := &corev1.Secret{
-					Name:      "cluster-" + nameSuffix,
-					Namespace: ns.Name,
-					Labels: map[string]string{
-						"argocd.argoproj.io/secret-type": "cluster",
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      "cluster-" + nameSuffix,
+						Namespace: ns.Name,
+						Labels: map[string]string{
+							"argocd.argoproj.io/secret-type": "cluster",
+						},
 					},
 					StringData: map[string]string{
 						"name":   "mycluster-" + nameSuffix + ".com",
@@ -96,8 +99,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("verifying that application controller replicas increases to 3, based on the Secrets created")
 
 			appControllerSS := &appsv1.StatefulSet{
-				Name:      "argocd-application-controller",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd-application-controller",
+					Namespace: ns.Name,
+				},
 			}
 			Eventually(appControllerSS, "90s", "5s").Should(statefulsetFixture.HaveReplicas(3))
 
@@ -121,8 +126,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			for x := 2; x <= 6; x++ {
 
 				secretToDelete := &corev1.Secret{
-					Name:      fmt.Sprintf("cluster-%d", x),
-					Namespace: ns.Name,
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      fmt.Sprintf("cluster-%d", x),
+						Namespace: ns.Name,
+					},
 				}
 				Expect(k8sClient.Delete(ctx, secretToDelete)).To(Succeed())
 

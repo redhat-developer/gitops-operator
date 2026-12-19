@@ -28,6 +28,7 @@ import (
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -57,14 +58,16 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("creating simple cluster-scoped Argo Rollouts instance via RolloutManager in openshift-gitops namespace")
 
 			rm := &rolloutmanagerv1alpha1.RolloutManager{
-				Name:      "example-rollout-manager",
-				Namespace: namespace.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "example-rollout-manager",
+					Namespace: namespace.Name,
+				},
 			}
 			Expect(k8sClient.Create(ctx, rm)).To(Succeed())
 
 			By("verifying deplyment exists")
 			deplName := "argo-rollouts"
-			depl := &appsv1.Deployment{Name: deplName, Namespace: namespace.Name}
+			depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: deplName, Namespace: namespace.Name}}
 			Eventually(depl).Should(k8sFixture.ExistByName())
 			Eventually(depl, "4m", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
 
@@ -79,8 +82,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("creating simple cluster-scoped Argo Rollouts instance via RolloutManager in openshift-gitops namespace with imagePullPolicy set to Always")
 
 			rm := &rolloutmanagerv1alpha1.RolloutManager{
-				Name:      "example-rollout-manager",
-				Namespace: namespace.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "example-rollout-manager",
+					Namespace: namespace.Name,
+				},
 				Spec: rolloutmanagerv1alpha1.RolloutManagerSpec{
 					ImagePullPolicy: corev1.PullAlways,
 				},
@@ -89,7 +94,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying deplyment exists")
 			deplName := "argo-rollouts"
-			depl := &appsv1.Deployment{Name: deplName, Namespace: namespace.Name}
+			depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: deplName, Namespace: namespace.Name}}
 			Eventually(depl).Should(k8sFixture.ExistByName())
 			Eventually(depl, "4m", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
 
@@ -131,14 +136,16 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating simple cluster-scoped Argo Rollouts instance via RolloutManager in openshift-gitops namespace")
 			rm := &rolloutmanagerv1alpha1.RolloutManager{
-				Name:      "example-rollout-manager",
-				Namespace: namespace.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "example-rollout-manager",
+					Namespace: namespace.Name,
+				},
 			}
 			Expect(k8sClient.Create(ctx, rm)).To(Succeed())
 
 			By("verifying deplyment exists")
 			deplName := "argo-rollouts"
-			depl := &appsv1.Deployment{Name: deplName, Namespace: namespace.Name}
+			depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: deplName, Namespace: namespace.Name}}
 			Eventually(depl).Should(k8sFixture.ExistByName())
 			Eventually(depl, "4m", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
 

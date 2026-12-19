@@ -1,7 +1,6 @@
 package argoutil
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -9,30 +8,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	corev1 "k8s.io/api/core/v1"
 )
-
-type mockFipsChecker struct {
-	enabled bool
-	err     error
-}
-
-func (m *mockFipsChecker) IsFipsEnabled() (bool, error) {
-	return m.enabled, m.err
-}
-
-func TestIsHostFipsEnabled(t *testing.T) {
-	t.Run("nil checker returns false", func(t *testing.T) {
-		assert.False(t, IsHostFipsEnabled(nil, "test"))
-	})
-	t.Run("checker error returns false", func(t *testing.T) {
-		assert.False(t, IsHostFipsEnabled(&mockFipsChecker{err: fmt.Errorf("read failed")}, "test"))
-	})
-	t.Run("enabled checker returns true", func(t *testing.T) {
-		assert.True(t, IsHostFipsEnabled(&mockFipsChecker{enabled: true}, "test"))
-	})
-	t.Run("disabled checker returns false", func(t *testing.T) {
-		assert.False(t, IsHostFipsEnabled(&mockFipsChecker{enabled: false}, "test"))
-	})
-}
 
 // TestIsHostRunningInFipsMode validates the FIPS check function that checks if the host is running in FIPS mode.
 func TestIsHostRunningInFipsMode(t *testing.T) {

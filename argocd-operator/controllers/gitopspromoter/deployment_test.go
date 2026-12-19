@@ -27,6 +27,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
+	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	configv1 "github.com/openshift/api/config/v1"
@@ -43,9 +44,11 @@ func makeExistingDeployment(sa *corev1.ServiceAccount, cr *argoproj.ArgoCD) *app
 	}
 
 	return &appsv1.Deployment{
-		Name:      generatePromoterResourceName(testCompName, cr),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForPromoterResources(testCompName, cr),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generatePromoterResourceName(testCompName, cr),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForPromoterResources(testCompName, cr),
+		},
 		Spec: appsv1.DeploymentSpec{
 			Selector: &metav1.LabelSelector{
 				MatchLabels: buildLabelsForPromoterResources(testCompName, cr),
@@ -64,7 +67,7 @@ func makeExistingDeployment(sa *corev1.ServiceAccount, cr *argoproj.ArgoCD) *app
 							Name:            generatePromoterResourceName(testCompName, cr),
 							Env:             env,
 							SecurityContext: &corev1.SecurityContext{
-								AllowPrivilegeEscalation: new(false),
+								AllowPrivilegeEscalation: ptr.To(false),
 								Capabilities: &corev1.Capabilities{
 									Drop: []corev1.Capability{"ALL"},
 								},
@@ -78,17 +81,21 @@ func makeExistingDeployment(sa *corev1.ServiceAccount, cr *argoproj.ArgoCD) *app
 							},
 							Resources: getResources(cr),
 							LivenessProbe: &corev1.Probe{
-								HTTPGet: &corev1.HTTPGetAction{
-									Path: "/healthz",
-									Port: intstr.FromInt(9081),
+								ProbeHandler: corev1.ProbeHandler{
+									HTTPGet: &corev1.HTTPGetAction{
+										Path: "/healthz",
+										Port: intstr.FromInt(9081),
+									},
 								},
 								InitialDelaySeconds: 5,
 								PeriodSeconds:       10,
 							},
 							ReadinessProbe: &corev1.Probe{
-								HTTPGet: &corev1.HTTPGetAction{
-									Path: "/readyz",
-									Port: intstr.FromInt(9081),
+								ProbeHandler: corev1.ProbeHandler{
+									HTTPGet: &corev1.HTTPGetAction{
+										Path: "/readyz",
+										Port: intstr.FromInt(9081),
+									},
 								},
 								InitialDelaySeconds: 5,
 								PeriodSeconds:       10,
@@ -102,12 +109,14 @@ func makeExistingDeployment(sa *corev1.ServiceAccount, cr *argoproj.ArgoCD) *app
 						},
 					},
 					ServiceAccountName:            sa.Name,
-					TerminationGracePeriodSeconds: new(int64(10)),
+					TerminationGracePeriodSeconds: ptr.To(int64(10)),
 					Volumes: []corev1.Volume{
 						{
 							Name: "test-vol",
-							Secret: &corev1.SecretVolumeSource{
-								SecretName: "test-secret",
+							VolumeSource: corev1.VolumeSource{
+								Secret: &corev1.SecretVolumeSource{
+									SecretName: "test-secret",
+								},
 							},
 						},
 					},
@@ -359,7 +368,7 @@ func TestReconcilePromoterDeployment_Exists_PromoterEnabled_Update(t *testing.T)
 		},
 	}
 	updatedDeployment.Spec.Template.Spec.Containers[0].SecurityContext = &corev1.SecurityContext{
-		AllowPrivilegeEscalation: new(true),
+		AllowPrivilegeEscalation: ptr.To(true),
 	}
 	updatedDeployment.Spec.Template.Spec.Containers[0].Resources = corev1.ResourceRequirements{
 		Limits: corev1.ResourceList{
@@ -378,7 +387,7 @@ func TestReconcilePromoterDeployment_Exists_PromoterEnabled_Update(t *testing.T)
 	updatedDeployment.Spec.Template.Spec.Containers[0].ReadinessProbe = &corev1.Probe{}
 	updatedDeployment.Spec.Template.Spec.Containers[0].VolumeMounts = []corev1.VolumeMount{}
 	updatedDeployment.Spec.Template.Spec.ServiceAccountName = "not a real service account"
-	updatedDeployment.Spec.Template.Spec.TerminationGracePeriodSeconds = new(int64(999))
+	updatedDeployment.Spec.Template.Spec.TerminationGracePeriodSeconds = ptr.To(int64(999))
 	updatedDeployment.Spec.Template.Spec.Volumes = []corev1.Volume{}
 
 	resObjs := []client.Object{cr, updatedDeployment}

@@ -71,8 +71,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			ns := fixture.CreatePerTestNs()
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: ns.Name,
-				Spec: argov1beta1api.ArgoCDSpec{},
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Spec:       argov1beta1api.ArgoCDSpec{},
 			}
 			argoCD.Spec.SSO = &argov1beta1api.ArgoCDSSOSpec{
 				Provider: argov1beta1api.SSOProviderTypeDex,
@@ -117,8 +117,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("creating a new Argo CD instance with dex")
 
 			newArgoCD := &argov1beta1api.ArgoCD{
-				Name:      "argocd",
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "argocd",
+					Namespace: ns.Name,
+				},
 				Spec: argov1beta1api.ArgoCDSpec{
 					SSO: &argov1beta1api.ArgoCDSSOSpec{
 						Provider: "dex",
@@ -143,20 +145,20 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(newArgoCD, "5m", "5s").Should(
 				SatisfyAll(argocdFixture.BeAvailable(), argocdFixture.HaveSSOStatus("Running")))
 
-			dexDepl := &appsv1.Deployment{Name: "argocd-dex-server", Namespace: ns.Name}
+			dexDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "argocd-dex-server", Namespace: ns.Name}}
 			Eventually(dexDepl).Should(k8sFixture.ExistByName())
 			Eventually(dexDepl).Should(deploymentFixture.HaveReadyReplicas(1))
 
-			sa := &corev1.ServiceAccount{Name: "argocd-argocd-dex-server", Namespace: ns.Name}
+			sa := &corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-dex-server", Namespace: ns.Name}}
 			Eventually(sa).Should(k8sFixture.ExistByName())
 
-			rb := &rbacv1.RoleBinding{Name: "argocd-argocd-dex-server", Namespace: ns.Name}
+			rb := &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-dex-server", Namespace: ns.Name}}
 			Eventually(rb).Should(k8sFixture.ExistByName())
 
-			r := &rbacv1.Role{Name: "argocd-argocd-dex-server", Namespace: ns.Name}
+			r := &rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-dex-server", Namespace: ns.Name}}
 			Eventually(r).Should(k8sFixture.ExistByName())
 
-			service := &corev1.Service{Name: "argocd-dex-server", Namespace: ns.Name}
+			service := &corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: "argocd-dex-server", Namespace: ns.Name}}
 			Eventually(service).Should(k8sFixture.ExistByName())
 
 			By("disabling SSO")

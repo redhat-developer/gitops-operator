@@ -23,6 +23,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	v1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -191,16 +192,20 @@ func buildRoleRef(name, kind string) v1.RoleRef {
 
 func buildRoleBinding(compName string, cr *argoproj.ArgoCD) *v1.RoleBinding {
 	return &v1.RoleBinding{
-		Name:      generateAgentResourceName(cr.Name, compName),
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, compName),
-		Namespace: cr.Namespace,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, compName),
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, compName),
+			Namespace: cr.Namespace,
+		},
 	}
 }
 
 func buildClusterRoleBinding(compName string, cr *argoproj.ArgoCD) *v1.ClusterRoleBinding {
 	return &v1.ClusterRoleBinding{
-		Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, compName),
-		Labels: buildLabelsForAgentPrincipal(cr.Name, compName),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:   generateAgentResourceName(cr.Name+"-"+cr.Namespace, compName),
+			Labels: buildLabelsForAgentPrincipal(cr.Name, compName),
+		},
 	}
 }
 

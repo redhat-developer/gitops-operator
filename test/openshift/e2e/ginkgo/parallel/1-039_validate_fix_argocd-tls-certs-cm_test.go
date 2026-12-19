@@ -28,6 +28,7 @@ import (
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -55,7 +56,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{
@@ -72,7 +73,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("modifying argocd-tls-certs-cm to add valid, empty certificate")
 
 			tlsCertsConfigMap := &corev1.ConfigMap{
-				Name: "argocd-tls-certs-cm", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd-tls-certs-cm", Namespace: ns.Name},
 			}
 			Eventually(tlsCertsConfigMap).Should(k8sFixture.ExistByName())
 

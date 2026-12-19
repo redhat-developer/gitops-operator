@@ -51,8 +51,10 @@ func getArgoExportContainerEnv(cr *argoproj.ArgoCDExport) []corev1.EnvVar {
 			Name: "AWS_ACCESS_KEY_ID",
 			ValueFrom: &corev1.EnvVarSource{
 				SecretKeyRef: &corev1.SecretKeySelector{
-					Name: argoutil.FetchStorageSecretName(cr),
-					Key:  "aws.access.key.id",
+					LocalObjectReference: corev1.LocalObjectReference{
+						Name: argoutil.FetchStorageSecretName(cr),
+					},
+					Key: "aws.access.key.id",
 				},
 			},
 		})
@@ -61,8 +63,10 @@ func getArgoExportContainerEnv(cr *argoproj.ArgoCDExport) []corev1.EnvVar {
 			Name: "AWS_SECRET_ACCESS_KEY",
 			ValueFrom: &corev1.EnvVarSource{
 				SecretKeyRef: &corev1.SecretKeySelector{
-					Name: argoutil.FetchStorageSecretName(cr),
-					Key:  "aws.secret.access.key",
+					LocalObjectReference: corev1.LocalObjectReference{
+						Name: argoutil.FetchStorageSecretName(cr),
+					},
+					Key: "aws.secret.access.key",
 				},
 			},
 		})
@@ -112,10 +116,13 @@ func getArgoExportVolumeMounts() []corev1.VolumeMount {
 func getArgoSecretVolume(name string, cr *argoproj.ArgoCDExport) corev1.Volume {
 	volume := corev1.Volume{
 		Name: name,
+	}
 
+	volume.VolumeSource = corev1.VolumeSource{
 		Secret: &corev1.SecretVolumeSource{
 			SecretName: argoutil.FetchStorageSecretName(cr),
-		}}
+		},
+	}
 
 	return volume
 }
@@ -144,18 +151,22 @@ func getArgoStorageVolume(name string, cr *argoproj.ArgoCDExport) corev1.Volume 
 // newJob returns a new Job instance for the given ArgoCDExport.
 func newJob(cr *argoproj.ArgoCDExport) *batchv1.Job {
 	return &batchv1.Job{
-		Name:      cr.Name,
-		Namespace: cr.Namespace,
-		Labels:    common.DefaultLabels(cr.Name),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      cr.Name,
+			Namespace: cr.Namespace,
+			Labels:    common.DefaultLabels(cr.Name),
+		},
 	}
 }
 
 // newCronJob returns a new CronJob instance for the given ArgoCDExport.
 func newCronJob(cr *argoproj.ArgoCDExport) *batchv1.CronJob {
 	return &batchv1.CronJob{
-		Name:      cr.Name,
-		Namespace: cr.Namespace,
-		Labels:    common.DefaultLabels(cr.Name),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      cr.Name,
+			Namespace: cr.Namespace,
+			Labels:    common.DefaultLabels(cr.Name),
+		},
 	}
 }
 
@@ -179,7 +190,7 @@ func newExportPodSpec(cr *argoproj.ArgoCDExport, argocdName string, client clien
 	pod.Volumes = []corev1.Volume{
 		getArgoStorageVolume("backup-storage", cr),
 		getArgoSecretVolume("secret-storage", cr),
-		{Name: "tmp", EmptyDir: &corev1.EmptyDirVolumeSource{}},
+		{Name: "tmp", VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}},
 	}
 
 	// Configure runAsUser, runAsGroup and fsGroup so that the job can write to the PV
@@ -197,10 +208,12 @@ func newExportPodSpec(cr *argoproj.ArgoCDExport, argocdName string, client clien
 
 func newPodTemplateSpec(cr *argoproj.ArgoCDExport, argocdName string, client client.Client) corev1.PodTemplateSpec {
 	return corev1.PodTemplateSpec{
-		Name:      cr.Name,
-		Namespace: cr.Namespace,
-		Labels:    common.DefaultLabels(cr.Name),
-		Spec:      newExportPodSpec(cr, argocdName, client),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      cr.Name,
+			Namespace: cr.Namespace,
+			Labels:    common.DefaultLabels(cr.Name),
+		},
+		Spec: newExportPodSpec(cr, argocdName, client),
 	}
 }
 

@@ -28,6 +28,7 @@ import (
 	ssFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/statefulset"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -64,7 +65,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("Creating ArgoCD CR with controller.resource.health.persist=true, which is the default")
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "example-argocd", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					CmdParams: map[string]string{
 						"controller.resource.health.persist": "true",
@@ -75,15 +76,18 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("Waiting for Application Controller to be ready")
-			ss := &appsv1.StatefulSet{
+			ss := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{
 				Name:      argoCDName + "-application-controller",
-				Namespace: ns.Name}
+				Namespace: ns.Name,
+			}}
 			Eventually(ss).Should(ssFixture.HaveReadyReplicas(1))
 
 			By("Creating ArgoCD Application CR")
 			app := &argoprojv1a1.Application{
-				Name:      appName,
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      appName,
+					Namespace: ns.Name,
+				},
 				Spec: argoprojv1a1.ApplicationSpec{
 					Project: "default",
 					Source: &argoprojv1a1.ApplicationSource{
@@ -138,7 +142,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("Creating ArgoCD CR with controller.resource.health.persist=false")
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: argoCDName, Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: argoCDName, Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					CmdParams: map[string]string{
 						"controller.resource.health.persist": "false",
@@ -148,14 +152,15 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
-			ss := &appsv1.StatefulSet{
+			ss := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{
 				Name:      argoCDName + "-application-controller",
-				Namespace: ns.Name}
+				Namespace: ns.Name,
+			}}
 			Eventually(ss).Should(ssFixture.HaveReadyReplicas(1))
 
 			By("Creating ArgoCD Application CR")
 			app := &argoprojv1a1.Application{
-				Name: appName, Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: appName, Namespace: ns.Name},
 				Spec: argoprojv1a1.ApplicationSpec{
 					Project: "default",
 					Source: &argoprojv1a1.ApplicationSource{

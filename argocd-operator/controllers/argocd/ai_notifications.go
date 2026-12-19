@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"reflect"
 	"strings"
@@ -394,7 +393,9 @@ func (r *ReconcileArgoCD) reconcileAINotificationOwnership(cr *argoproj.ArgoCD, 
 		if current == nil {
 			current = map[string]string{}
 		}
-		maps.Copy(current, annotations)
+		for key, value := range annotations {
+			current[key] = value
+		}
 		obj.SetAnnotations(current)
 	}
 	if reflect.DeepEqual(before.GetLabels(), obj.GetLabels()) && reflect.DeepEqual(before.GetAnnotations(), obj.GetAnnotations()) {
@@ -457,9 +458,11 @@ func (r *ReconcileArgoCD) reconcileAIEnrollment(cr *argoproj.ArgoCD, enroll bool
 				return nil
 			}
 			return r.Create(ctx, &corev1.ConfigMap{
-				Name: key.Name, Namespace: key.Namespace,
-				Labels: map[string]string{aiconfig.EnrollmentManagedByLabel: aiconfig.EnrollmentManager},
-				Data:   map[string]string{cr.Namespace: desired},
+				ObjectMeta: metav1.ObjectMeta{
+					Name: key.Name, Namespace: key.Namespace,
+					Labels: map[string]string{aiconfig.EnrollmentManagedByLabel: aiconfig.EnrollmentManager},
+				},
+				Data: map[string]string{cr.Namespace: desired},
 			})
 		} else if err != nil {
 			return err

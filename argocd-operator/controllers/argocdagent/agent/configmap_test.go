@@ -206,16 +206,18 @@ func TestReconcileAgentParamsConfigMap_DoesNotTouchThePrincipalsConfigMap(t *tes
 	cr.Spec.ArgoCDAgent.Principal = &argoproj.PrincipalSpec{Enabled: new(true), LogLevel: "debug"}
 
 	principalCM := &corev1.ConfigMap{
-		Name:      common.ArgoCDAgentParamsConfigMapName,
-		Namespace: cr.Namespace,
-		Labels:    map[string]string{common.ArgoCDKeyComponent: "principal"},
-		OwnerReferences: []metav1.OwnerReference{{
-			APIVersion: argoproj.GroupVersion.String(),
-			Kind:       "ArgoCD",
-			Name:       cr.Name,
-			UID:        cr.UID,
-			Controller: new(true),
-		}},
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      common.ArgoCDAgentParamsConfigMapName,
+			Namespace: cr.Namespace,
+			Labels:    map[string]string{common.ArgoCDKeyComponent: "principal"},
+			OwnerReferences: []metav1.OwnerReference{{
+				APIVersion: argoproj.GroupVersion.String(),
+				Kind:       "ArgoCD",
+				Name:       cr.Name,
+				UID:        cr.UID,
+				Controller: new(true),
+			}},
+		},
 		Data: map[string]string{common.ArgoCDAgentPrincipalLogLevelKey: "debug"},
 	}
 
@@ -321,7 +323,7 @@ func TestAgentAndPrincipalParamsConfigMapsConverge(t *testing.T) {
 			// Several more passes: the ConfigMap must survive untouched, and nothing may issue
 			// a write. A changing ResourceVersion here would mean the two reconcilers are
 			// fighting, which under the operator's ConfigMap watch is an endless loop.
-			for i := range 5 {
+			for i := 0; i < 5; i++ {
 				reconcileBoth()
 				again := getParamsConfigMap(t, cl, cr.Namespace)
 				assert.Equal(t, tt.wantData, again.Data, "pass %d changed the data", i+2)

@@ -29,6 +29,7 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -54,7 +55,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			ns := fixture.CreatePerTestNs()
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{
@@ -91,7 +92,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			deployments := []string{"argocd-server", "argocd-repo-server"}
 			for _, deployment := range deployments {
-				depl := &appsv1.Deployment{Name: deployment, Namespace: ns.Name}
+				depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: deployment, Namespace: ns.Name}}
 
 				By("verifying the Deployment " + depl.Name + " has expected log settings")
 
@@ -104,7 +105,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				}, "60s", "1s").Should(BeTrue())
 			}
 
-			statefulSet := &appsv1.StatefulSet{Name: "argocd-application-controller", Namespace: ns.Name}
+			statefulSet := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "argocd-application-controller", Namespace: ns.Name}}
 			By("verifying the StatefulSet " + statefulSet.Name + " has expected log settings")
 			Eventually(statefulSet).Should(k8sFixture.ExistByName())
 			Eventually(func() bool {
@@ -125,7 +126,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("creating ArgoCD CR using the deprecated lowercase logformat field on applicationSet and notifications")
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name: "argocd", Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{Enabled: true},
@@ -149,7 +150,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			deploymentCommandContains := func(deplName, flag, value string) bool {
 				depl := &appsv1.Deployment{
-					Name: deplName, Namespace: ns.Name,
+					ObjectMeta: metav1.ObjectMeta{Name: deplName, Namespace: ns.Name},
 				}
 				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(depl), depl); err != nil {
 					GinkgoWriter.Println("error fetching deployment", deplName, ":", err)

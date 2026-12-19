@@ -12,6 +12,7 @@ import (
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -56,9 +57,11 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			ns, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
 
 			argoCD := &argov1beta1api.ArgoCD{
-				Name:      "test1",
-				Namespace: ns.Name,
-				Labels:    map[string]string{"example": "basic"},
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "test1",
+					Namespace: ns.Name,
+					Labels:    map[string]string{"example": "basic"},
+				},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
@@ -89,7 +92,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
-			configMap := &corev1.ConfigMap{Name: "argocd-rbac-cm", Namespace: ns.Name}
+			configMap := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "argocd-rbac-cm", Namespace: ns.Name}}
 			Eventually(configMap).Should(k8sFixture.ExistByName())
 			Expect(strings.TrimSpace(configMap.Data["policy.csv"])).To(Equal("g, system:cluster-admins, role:admin\ng, cluster-admins, role:admin"))
 			Expect(configMap.Data["policy.default"]).To(Equal("role:readonly"))
@@ -111,7 +114,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("verifying that Argo CD argocd-rbac-cm ConfigMap has not changed, since ArgoCD does not have the required foo=bar label")
 
-			configMap = &corev1.ConfigMap{Name: "argocd-rbac-cm", Namespace: ns.Name}
+			configMap = &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "argocd-rbac-cm", Namespace: ns.Name}}
 			Eventually(configMap).Should(k8sFixture.ExistByName())
 			Expect(strings.TrimSpace(configMap.Data["policy.csv"])).To(Equal("g, system:cluster-admins, role:admin\ng, cluster-admins, role:admin"))
 			Expect(configMap.Data["policy.default"]).To(Equal("role:readonly"))

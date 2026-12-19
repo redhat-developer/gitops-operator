@@ -155,29 +155,45 @@ func checkExpectedDeploymentValues(t *testing.T, r *ReconcileArgoCD, deployment 
 	volumes := []v1.Volume{
 		{
 			Name: "ssh-known-hosts",
-			ConfigMap: &v1.ConfigMapVolumeSource{
-				Name: common.ArgoCDKnownHostsConfigMapName,
+			VolumeSource: v1.VolumeSource{
+				ConfigMap: &v1.ConfigMapVolumeSource{
+					LocalObjectReference: v1.LocalObjectReference{
+						Name: common.ArgoCDKnownHostsConfigMapName,
+					},
+				},
 			},
 		},
 		{
 			Name: "tls-certs",
-			ConfigMap: &v1.ConfigMapVolumeSource{
-				Name: common.ArgoCDTLSCertsConfigMapName,
+			VolumeSource: v1.VolumeSource{
+				ConfigMap: &v1.ConfigMapVolumeSource{
+					LocalObjectReference: v1.LocalObjectReference{
+						Name: common.ArgoCDTLSCertsConfigMapName,
+					},
+				},
 			},
 		},
 		{
 			Name: "gpg-keys",
-			ConfigMap: &v1.ConfigMapVolumeSource{
-				Name: common.ArgoCDGPGKeysConfigMapName,
+			VolumeSource: v1.VolumeSource{
+				ConfigMap: &v1.ConfigMapVolumeSource{
+					LocalObjectReference: v1.LocalObjectReference{
+						Name: common.ArgoCDGPGKeysConfigMapName,
+					},
+				},
 			},
 		},
 		{
-			Name:     "gpg-keyring",
-			EmptyDir: &v1.EmptyDirVolumeSource{},
+			Name: "gpg-keyring",
+			VolumeSource: v1.VolumeSource{
+				EmptyDir: &v1.EmptyDirVolumeSource{},
+			},
 		},
 		{
-			Name:     "tmp",
-			EmptyDir: &v1.EmptyDirVolumeSource{},
+			Name: "tmp",
+			VolumeSource: v1.VolumeSource{
+				EmptyDir: &v1.EmptyDirVolumeSource{},
+			},
 		},
 	}
 
@@ -188,8 +204,12 @@ func checkExpectedDeploymentValues(t *testing.T, r *ReconcileArgoCD, deployment 
 		if exists {
 			volumes = append(volumes, v1.Volume{
 				Name: "appset-gitlab-scm-tls-cert",
-				ConfigMap: &v1.ConfigMapVolumeSource{
-					Name: common.ArgoCDAppSetGitlabSCMTLSCertsConfigMapName,
+				VolumeSource: v1.VolumeSource{
+					ConfigMap: &v1.ConfigMapVolumeSource{
+						LocalObjectReference: v1.LocalObjectReference{
+							Name: common.ArgoCDAppSetGitlabSCMTLSCertsConfigMapName,
+						},
+					},
 				},
 			})
 		}
@@ -276,7 +296,9 @@ func TestReconcileApplicationSetProxyConfiguration(t *testing.T) {
 			Name: common.ArgoCDApplicationSetControllerTokenRefStrictModeEnvName,
 			ValueFrom: &v1.EnvVarSource{
 				ConfigMapKeyRef: &v1.ConfigMapKeySelector{
-					Name:     common.ArgoCDCmdParamsConfigMapName,
+					LocalObjectReference: v1.LocalObjectReference{
+						Name: common.ArgoCDCmdParamsConfigMapName,
+					},
 					Key:      common.ArgoCDApplicationSetControllerTokenRefStrictModeCmdParamKey,
 					Optional: new(true),
 				},
@@ -326,8 +348,10 @@ func TestReconcileApplicationSetVolumes(t *testing.T) {
 
 	extraVolumes := []v1.Volume{
 		{
-			Name:     "example-volume",
-			EmptyDir: &v1.EmptyDirVolumeSource{},
+			Name: "example-volume",
+			VolumeSource: v1.VolumeSource{
+				EmptyDir: &v1.EmptyDirVolumeSource{},
+			},
 		},
 	}
 
@@ -381,8 +405,10 @@ func TestReconcileApplicationSet_UpdateExistingDeployments(t *testing.T) {
 	a.Spec.ApplicationSet = &argoproj.ArgoCDApplicationSet{}
 
 	existingDeployment := &appsv1.Deployment{
-		Name:      a.Name + "-applicationset-controller",
-		Namespace: a.Namespace,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      a.Name + "-applicationset-controller",
+			Namespace: a.Namespace,
+		},
 		Spec: appsv1.DeploymentSpec{
 			Template: v1.PodTemplateSpec{
 				Spec: v1.PodSpec{
@@ -636,10 +662,14 @@ func TestReconcileApplicationSet_Deployments_Command(t *testing.T) {
 			defer os.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", "")
 
 			ns1 := v1.Namespace{
-				Name: "foo",
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "foo",
+				},
 			}
 			ns2 := v1.Namespace{
-				Name: "bar",
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "bar",
+				},
 			}
 			resObjs := []client.Object{a, &ns1, &ns2}
 			subresObjs := []client.Object{a}
@@ -725,7 +755,7 @@ func TestReconcileApplicationSet_ClusterRBACCreationAndCleanup(t *testing.T) {
 		Enabled: new(true),
 	}
 
-	sa := &v1.ServiceAccount{Name: "sa-name"}
+	sa := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa-name"}}
 
 	// test: ArgoCD is not cluster-scoped, resources shouldn't be created
 	role, err := r.reconcileApplicationSetClusterRole(a)
@@ -987,8 +1017,8 @@ func TestReconcileApplicationSet_RoleBinding(t *testing.T) {
 		Enabled: new(true),
 	}
 
-	role := &rbacv1.Role{Name: "role-name"}
-	sa := &v1.ServiceAccount{Name: "sa-name"}
+	role := &rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "role-name"}}
+	sa := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa-name"}}
 
 	err := r.reconcileApplicationSetRoleBinding(a, role, sa)
 	assert.NoError(t, err)
@@ -1243,7 +1273,9 @@ func TestArgoCDApplicationSetEnv(t *testing.T) {
 			Name: common.ArgoCDApplicationSetControllerTokenRefStrictModeEnvName,
 			ValueFrom: &v1.EnvVarSource{
 				ConfigMapKeyRef: &v1.ConfigMapKeySelector{
-					Name:     common.ArgoCDCmdParamsConfigMapName,
+					LocalObjectReference: v1.LocalObjectReference{
+						Name: common.ArgoCDCmdParamsConfigMapName,
+					},
 					Key:      common.ArgoCDApplicationSetControllerTokenRefStrictModeCmdParamKey,
 					Optional: new(true),
 				},
@@ -1330,8 +1362,8 @@ func TestArgoCDApplicationSet_getApplicationSetSourceNamespaces(t *testing.T) {
 				SourceNamespaces: []string{"foo", "bar"},
 			},
 			namespaces: []client.Object{
-				&v1.Namespace{Name: "foo"},
-				&v1.Namespace{Name: "bar"},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "foo"}},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "bar"}},
 			},
 			expected: []string{"foo", "bar"},
 		},
@@ -1341,11 +1373,11 @@ func TestArgoCDApplicationSet_getApplicationSetSourceNamespaces(t *testing.T) {
 				SourceNamespaces: []string{"team-*"},
 			},
 			namespaces: []client.Object{
-				&v1.Namespace{Name: "team-1"},
-				&v1.Namespace{Name: "team-2"},
-				&v1.Namespace{Name: "team-frontend"},
-				&v1.Namespace{Name: "team-backend"},
-				&v1.Namespace{Name: "other-ns"},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-1"}},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-2"}},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-frontend"}},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-backend"}},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "other-ns"}},
 			},
 			expected: []string{"team-1", "team-2", "team-backend", "team-frontend"},
 		},
@@ -1355,10 +1387,10 @@ func TestArgoCDApplicationSet_getApplicationSetSourceNamespaces(t *testing.T) {
 				SourceNamespaces: []string{"/^team-(1|2)$/"},
 			},
 			namespaces: []client.Object{
-				&v1.Namespace{Name: "team-1"},
-				&v1.Namespace{Name: "team-2"},
-				&v1.Namespace{Name: "team-frontend"},
-				&v1.Namespace{Name: "team-10"},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-1"}},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-2"}},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-frontend"}},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-10"}},
 			},
 			expected: []string{"team-1", "team-2"},
 		},
@@ -1368,11 +1400,11 @@ func TestArgoCDApplicationSet_getApplicationSetSourceNamespaces(t *testing.T) {
 				SourceNamespaces: []string{"/team-.*/"},
 			},
 			namespaces: []client.Object{
-				&v1.Namespace{Name: "team-1"},
-				&v1.Namespace{Name: "team-2"},
-				&v1.Namespace{Name: "team-frontend"},
-				&v1.Namespace{Name: "other-ns"},
-				&v1.Namespace{Name: "not-team"},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-1"}},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-2"}},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-frontend"}},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "other-ns"}},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "not-team"}},
 			},
 			expected: []string{"team-1", "team-2", "team-frontend"},
 		},
@@ -1382,10 +1414,10 @@ func TestArgoCDApplicationSet_getApplicationSetSourceNamespaces(t *testing.T) {
 				SourceNamespaces: []string{"/^team-[0-9]+$/"},
 			},
 			namespaces: []client.Object{
-				&v1.Namespace{Name: "team-1"},
-				&v1.Namespace{Name: "team-2"},
-				&v1.Namespace{Name: "team-10"},
-				&v1.Namespace{Name: "team-frontend"},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-1"}},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-2"}},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-10"}},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-frontend"}},
 			},
 			expected: []string{"team-1", "team-10", "team-2"},
 		},
@@ -1395,11 +1427,11 @@ func TestArgoCDApplicationSet_getApplicationSetSourceNamespaces(t *testing.T) {
 				SourceNamespaces: []string{"team-*", "app-*"},
 			},
 			namespaces: []client.Object{
-				&v1.Namespace{Name: "team-1"},
-				&v1.Namespace{Name: "team-2"},
-				&v1.Namespace{Name: "app-frontend"},
-				&v1.Namespace{Name: "app-backend"},
-				&v1.Namespace{Name: "other-ns"},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-1"}},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "team-2"}},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "app-frontend"}},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "app-backend"}},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "other-ns"}},
 			},
 			expected: []string{"app-backend", "app-frontend", "team-1", "team-2"},
 		},
@@ -1409,10 +1441,10 @@ func TestArgoCDApplicationSet_getApplicationSetSourceNamespaces(t *testing.T) {
 				SourceNamespaces: []string{"/^prod-.*/"},
 			},
 			namespaces: []client.Object{
-				&v1.Namespace{Name: "prod-frontend"},
-				&v1.Namespace{Name: "prod-backend"},
-				&v1.Namespace{Name: "dev-frontend"},
-				&v1.Namespace{Name: "staging-prod"},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "prod-frontend"}},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "prod-backend"}},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "dev-frontend"}},
+				&v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "staging-prod"}},
 			},
 			expected: []string{"prod-backend", "prod-frontend"},
 		},
@@ -1456,13 +1488,17 @@ func TestArgoCDApplicationSet_getApplicationSetSourceNamespaces(t *testing.T) {
 func TestArgoCDApplicationSet_setManagedApplicationSetSourceNamespaces(t *testing.T) {
 	a := makeTestArgoCD()
 	ns1 := v1.Namespace{
-		Name: "test-namespace-1",
-		Labels: map[string]string{
-			common.ArgoCDApplicationSetManagedByClusterArgoCDLabel: testNamespace,
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "test-namespace-1",
+			Labels: map[string]string{
+				common.ArgoCDApplicationSetManagedByClusterArgoCDLabel: testNamespace,
+			},
 		},
 	}
 	ns2 := v1.Namespace{
-		Name: "test-namespace-2",
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "test-namespace-2",
+		},
 	}
 
 	resObjs := []client.Object{a, &ns1, &ns2}

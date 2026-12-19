@@ -19,7 +19,6 @@ package sequential
 import (
 	"context"
 	"fmt"
-	"slices"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -33,6 +32,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/wait"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -111,8 +111,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 		// buildDestMapPrincipalCR builds the principal ArgoCD CR with destination-based mapping enabled.
 		buildDestMapPrincipalCR := func(ns *corev1.Namespace) *argov1beta1api.ArgoCD {
 			argoCD := &argov1beta1api.ArgoCD{
-				Name:      destMapArgoCDPrincipalName,
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      destMapArgoCDPrincipalName,
+					Namespace: ns.Name,
+				},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Controller: argov1beta1api.ArgoCDApplicationControllerSpec{
 						Enabled: new(false),
@@ -157,8 +159,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 		// buildDestMapAgentCR builds the managed agent ArgoCD CR with destination-based mapping enabled.
 		buildDestMapAgentCR := func(ns *corev1.Namespace) *argov1beta1api.ArgoCD {
 			argoCD := &argov1beta1api.ArgoCD{
-				Name:      destMapArgoCDAgentName,
-				Namespace: ns.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      destMapArgoCDAgentName,
+					Namespace: ns.Name,
+				},
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Enabled: new(false),
@@ -206,8 +210,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 		// buildDestMapAppProject builds the AppProject for destination-based mapping tests.
 		buildDestMapAppProject := func(nsName string) *argocdv1alpha1.AppProject {
 			return &argocdv1alpha1.AppProject{
-				Name:      destMapAppProjectName,
-				Namespace: nsName,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      destMapAppProjectName,
+					Namespace: nsName,
+				},
 				Spec: argocdv1alpha1.AppProjectSpec{
 					ClusterResourceWhitelist: []argocdv1alpha1.ClusterResourceRestrictionItem{{
 						Group: "*",
@@ -227,8 +233,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 		// buildDestMapApplication builds the Application CR with destination.name routing.
 		buildDestMapApplication := func() *argocdv1alpha1.Application {
 			return &argocdv1alpha1.Application{
-				Name:      destMapApplicationName,
-				Namespace: destMapNsPrincipal,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      destMapApplicationName,
+					Namespace: destMapNsPrincipal,
+				},
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Project: destMapAppProjectName,
 					Source: &argocdv1alpha1.ApplicationSource{
@@ -274,8 +282,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			additionalSANs := []string{}
 			if fixture.RunningOnOpenShift() {
 				principalService := &corev1.Service{
-					Name:      destMapDeploymentPrincipal,
-					Namespace: nsPrincipal.Name,
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      destMapDeploymentPrincipal,
+						Namespace: nsPrincipal.Name,
+					},
 				}
 				err := wait.PollUntilContextTimeout(ctx, 5*time.Second, 3*time.Minute, true, func(ctx context.Context) (bool, error) {
 					if pollErr := k8sClient.Get(ctx, client.ObjectKeyFromObject(principalService), principalService); pollErr != nil {
@@ -313,9 +323,9 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			})
 
 			By("Verify that principal deployment is in Ready state")
-			Eventually(&appsv1.Deployment{
+			Eventually(&appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{
 				Name:      destMapDeploymentPrincipal,
-				Namespace: nsPrincipal.Name}, "240s", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
+				Namespace: nsPrincipal.Name}}, "240s", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
 
 			By("Verify principal logs contain expected messages")
 			agentFixture.VerifyLogs(destMapDeploymentPrincipal, nsPrincipal.Name, destMapPrincipalStartupLogs)
@@ -358,9 +368,9 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			Expect(k8sClient.Create(ctx, argoCDInstanceAgent)).To(Succeed())
 
 			By("Verify managed agent deployment is in Ready state")
-			Eventually(&appsv1.Deployment{
+			Eventually(&appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{
 				Name:      destMapDeploymentAgent,
-				Namespace: nsAgent.Name}, "120s", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
+				Namespace: nsAgent.Name}}, "120s", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
 
 			By("Verify managed agent logs contain expected messages")
 			agentFixture.VerifyLogs(destMapDeploymentAgent, nsAgent.Name, destMapAgentStartupLogs)
@@ -370,7 +380,9 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 		createAdminCRBForAgent := func() {
 			adminCRBAgent = &rbacv1.ClusterRoleBinding{
-				Name: fmt.Sprintf("%s-admin-crb", destMapNsAgent),
+				ObjectMeta: metav1.ObjectMeta{
+					Name: fmt.Sprintf("%s-admin-crb", destMapNsAgent),
+				},
 				RoleRef: rbacv1.RoleRef{
 					APIGroup: rbacv1.GroupName,
 					Kind:     "ClusterRole",
@@ -409,16 +421,24 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			createAdminCRBForAgent()
 
 			clusterRolePrincipal = &rbacv1.ClusterRole{
-				Name: fmt.Sprintf("%s-%s-agent-principal", destMapArgoCDPrincipalName, destMapNsPrincipal),
+				ObjectMeta: metav1.ObjectMeta{
+					Name: fmt.Sprintf("%s-%s-agent-principal", destMapArgoCDPrincipalName, destMapNsPrincipal),
+				},
 			}
 			clusterRoleBindingPrincipal = &rbacv1.ClusterRoleBinding{
-				Name: fmt.Sprintf("%s-%s-agent-principal", destMapArgoCDPrincipalName, destMapNsPrincipal),
+				ObjectMeta: metav1.ObjectMeta{
+					Name: fmt.Sprintf("%s-%s-agent-principal", destMapArgoCDPrincipalName, destMapNsPrincipal),
+				},
 			}
 			clusterRoleAgent = &rbacv1.ClusterRole{
-				Name: fmt.Sprintf("%s-%s-agent-agent", destMapArgoCDAgentName, destMapNsAgent),
+				ObjectMeta: metav1.ObjectMeta{
+					Name: fmt.Sprintf("%s-%s-agent-agent", destMapArgoCDAgentName, destMapNsAgent),
+				},
 			}
 			clusterRoleBindingAgent = &rbacv1.ClusterRoleBinding{
-				Name: fmt.Sprintf("%s-%s-agent-agent", destMapArgoCDAgentName, destMapNsAgent),
+				ObjectMeta: metav1.ObjectMeta{
+					Name: fmt.Sprintf("%s-%s-agent-agent", destMapArgoCDAgentName, destMapNsAgent),
+				},
 			}
 
 			_, cleanupFuncTarget := fixture.CreateClusterScopedManagedNamespaceWithCleanupFunc(destMapNsTarget, destMapArgoCDAgentName)
@@ -461,8 +481,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("Verify application is routed to agent - check if it appears in agent namespace")
 			agentApp := &argocdv1alpha1.Application{
-				Name:      destMapApplicationName,
-				Namespace: destMapNsAgent,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      destMapApplicationName,
+					Namespace: destMapNsAgent,
+				},
 			}
 			Eventually(agentApp, "180s", "5s").Should(k8sFixture.ExistByNameWithClient(k8sClient),
 				"Application should be routed from principal to agent namespace")
@@ -491,8 +513,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			_ = k8sClient.Delete(ctx, adminCRBAgent)
 
 			By("Cleanup namespaces created in this test")
-			for _, cleanupFunc := range slices.Backward(cleanupFuncs) {
-				cleanupFunc()
+			for i := len(cleanupFuncs) - 1; i >= 0; i-- {
+				cleanupFuncs[i]()
 			}
 		})
 	})

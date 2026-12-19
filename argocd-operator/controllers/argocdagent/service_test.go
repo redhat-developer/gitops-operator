@@ -21,6 +21,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -110,10 +111,12 @@ func TestReconcilePrincipalService_ServiceExists_PrincipalDisabled(t *testing.T)
 
 	// Create existing Service
 	existingSvc := &corev1.Service{
-		Name:      generateAgentResourceName(cr.Name, testCompName),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Spec:      buildPrincipalServiceSpec(testCompName, cr),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testCompName),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Spec: buildPrincipalServiceSpec(testCompName, cr),
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -140,10 +143,12 @@ func TestReconcilePrincipalService_ServiceExists_PrincipalEnabled_SameSpec(t *te
 
 	expectedSpec := buildPrincipalServiceSpec(testCompName, cr)
 	existingSvc := &corev1.Service{
-		Name:      generateAgentResourceName(cr.Name, testCompName),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Spec:      expectedSpec,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testCompName),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Spec: expectedSpec,
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -188,10 +193,12 @@ func TestReconcilePrincipalService_ServiceExists_PrincipalEnabled_DifferentSpec(
 	}
 
 	existingSvc := &corev1.Service{
-		Name:      generateAgentResourceName(cr.Name, testCompName),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Spec:      differentSpec,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testCompName),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Spec: differentSpec,
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -223,10 +230,12 @@ func TestReconcilePrincipalService_ServiceExists_PrincipalNotSet(t *testing.T) {
 
 	// Create existing Service
 	existingSvc := &corev1.Service{
-		Name:      generateAgentResourceName(cr.Name, testCompName),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Spec:      buildPrincipalServiceSpec(testCompName, cr),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testCompName),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Spec: buildPrincipalServiceSpec(testCompName, cr),
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -349,10 +358,12 @@ func TestReconcilePrincipalMetricsService_ServiceExists_PrincipalDisabled(t *tes
 
 	// Create existing Service
 	existingSvc := &corev1.Service{
-		Name:      generateAgentResourceName(cr.Name, testCompName+"-metrics"),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Spec:      buildPrincipalMetricsServiceSpec(testCompName, cr),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testCompName+"-metrics"),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Spec: buildPrincipalMetricsServiceSpec(testCompName, cr),
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -379,10 +390,12 @@ func TestReconcilePrincipalMetricsService_ServiceExists_PrincipalEnabled_SameSpe
 
 	expectedSpec := buildPrincipalMetricsServiceSpec(testCompName, cr)
 	existingSvc := &corev1.Service{
-		Name:      generateAgentResourceName(cr.Name, testCompName+"-metrics"),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Spec:      expectedSpec,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testCompName+"-metrics"),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Spec: expectedSpec,
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -427,10 +440,12 @@ func TestReconcilePrincipalMetricsService_ServiceExists_PrincipalEnabled_Differe
 	}
 
 	existingSvc := &corev1.Service{
-		Name:      generateAgentResourceName(cr.Name, testCompName+"-metrics"),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Spec:      differentSpec,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testCompName+"-metrics"),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Spec: differentSpec,
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -462,10 +477,12 @@ func TestReconcilePrincipalMetricsService_ServiceExists_PrincipalNotSet(t *testi
 
 	// Create existing Service
 	existingSvc := &corev1.Service{
-		Name:      generateAgentResourceName(cr.Name, testCompName+"-metrics"),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Spec:      buildPrincipalMetricsServiceSpec(testCompName, cr),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testCompName+"-metrics"),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Spec: buildPrincipalMetricsServiceSpec(testCompName, cr),
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -666,10 +683,12 @@ func TestReconcilePrincipalRedisProxyService_ServiceExists_PrincipalDisabled(t *
 
 	// Create existing Service
 	existingSvc := &corev1.Service{
-		Name:      argoutil.GenerateAgentPrincipalRedisProxyServiceName(cr.Name),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Spec:      buildPrincipalRedisProxyServiceSpec(testCompName, cr),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      argoutil.GenerateAgentPrincipalRedisProxyServiceName(cr.Name),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Spec: buildPrincipalRedisProxyServiceSpec(testCompName, cr),
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -696,10 +715,12 @@ func TestReconcilePrincipalRedisProxyService_ServiceExists_PrincipalEnabled_Same
 
 	expectedSpec := buildPrincipalRedisProxyServiceSpec(testCompName, cr)
 	existingSvc := &corev1.Service{
-		Name:      argoutil.GenerateAgentPrincipalRedisProxyServiceName(cr.Name),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Spec:      expectedSpec,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      argoutil.GenerateAgentPrincipalRedisProxyServiceName(cr.Name),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Spec: expectedSpec,
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -744,10 +765,12 @@ func TestReconcilePrincipalRedisProxyService_ServiceExists_PrincipalEnabled_Diff
 	}
 
 	existingSvc := &corev1.Service{
-		Name:      argoutil.GenerateAgentPrincipalRedisProxyServiceName(cr.Name),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Spec:      differentSpec,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      argoutil.GenerateAgentPrincipalRedisProxyServiceName(cr.Name),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Spec: differentSpec,
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -779,10 +802,12 @@ func TestReconcilePrincipalRedisProxyService_ServiceExists_PrincipalNotSet(t *te
 
 	// Create existing Service
 	existingSvc := &corev1.Service{
-		Name:      argoutil.GenerateAgentPrincipalRedisProxyServiceName(cr.Name),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Spec:      buildPrincipalRedisProxyServiceSpec(testCompName, cr),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      argoutil.GenerateAgentPrincipalRedisProxyServiceName(cr.Name),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Spec: buildPrincipalRedisProxyServiceSpec(testCompName, cr),
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -931,10 +956,12 @@ func TestReconcilePrincipalResourceProxyService_ServiceExists_PrincipalDisabled(
 
 	// Create existing Service
 	existingSvc := &corev1.Service{
-		Name:      generateAgentResourceName(cr.Name, testCompName+"-resource-proxy"),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Spec:      buildPrincipalResourceProxyServiceSpec(testCompName, cr),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testCompName+"-resource-proxy"),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Spec: buildPrincipalResourceProxyServiceSpec(testCompName, cr),
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -961,10 +988,12 @@ func TestReconcilePrincipalResourceProxyService_ServiceExists_PrincipalEnabled_S
 
 	expectedSpec := buildPrincipalResourceProxyServiceSpec(testCompName, cr)
 	existingSvc := &corev1.Service{
-		Name:      generateAgentResourceName(cr.Name, testCompName+"-resource-proxy"),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Spec:      expectedSpec,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testCompName+"-resource-proxy"),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Spec: expectedSpec,
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -992,9 +1021,11 @@ func TestReconcilePrincipalResourceProxyService_ServiceExists_PrincipalEnabled_D
 
 	// Create existing Service with different spec
 	existingSvc := &corev1.Service{
-		Name:      generateAgentResourceName(cr.Name, testCompName+"-resource-proxy"),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testCompName+"-resource-proxy"),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
 		Spec: corev1.ServiceSpec{
 			Ports: []corev1.ServicePort{
 				{
@@ -1038,10 +1069,12 @@ func TestReconcilePrincipalResourceProxyService_ServiceExists_PrincipalNotSet(t 
 
 	// Create existing Service
 	existingSvc := &corev1.Service{
-		Name:      generateAgentResourceName(cr.Name, testCompName+"-resource-proxy"),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Spec:      buildPrincipalResourceProxyServiceSpec(testCompName, cr),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testCompName+"-resource-proxy"),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Spec: buildPrincipalResourceProxyServiceSpec(testCompName, cr),
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -1193,10 +1226,12 @@ func TestReconcilePrincipalHealthzService_ServiceExists_PrincipalDisabled(t *tes
 
 	// Create existing Service
 	existingSvc := &corev1.Service{
-		Name:      generateAgentResourceName(cr.Name, testCompName+"-healthz"),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Spec:      buildPrincipalHealthzServiceSpec(testCompName, cr),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testCompName+"-healthz"),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Spec: buildPrincipalHealthzServiceSpec(testCompName, cr),
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -1223,10 +1258,12 @@ func TestReconcilePrincipalHealthzService_ServiceExists_PrincipalEnabled_SameSpe
 
 	expectedSpec := buildPrincipalHealthzServiceSpec(testCompName, cr)
 	existingSvc := &corev1.Service{
-		Name:      generateAgentResourceName(cr.Name, testCompName+"-healthz"),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Spec:      expectedSpec,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testCompName+"-healthz"),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Spec: expectedSpec,
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -1254,9 +1291,11 @@ func TestReconcilePrincipalHealthzService_ServiceExists_PrincipalEnabled_Differe
 
 	// Create existing Service with different spec
 	existingSvc := &corev1.Service{
-		Name:      generateAgentResourceName(cr.Name, testCompName+"-healthz"),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testCompName+"-healthz"),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
 		Spec: corev1.ServiceSpec{
 			Ports: []corev1.ServicePort{
 				{
@@ -1300,10 +1339,12 @@ func TestReconcilePrincipalHealthzService_ServiceExists_PrincipalNotSet(t *testi
 
 	// Create existing Service
 	existingSvc := &corev1.Service{
-		Name:      generateAgentResourceName(cr.Name, testCompName+"-healthz"),
-		Namespace: cr.Namespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Spec:      buildPrincipalHealthzServiceSpec(testCompName, cr),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testCompName+"-healthz"),
+			Namespace: cr.Namespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Spec: buildPrincipalHealthzServiceSpec(testCompName, cr),
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -1466,13 +1507,15 @@ func TestReconcilePrincipalService_ServiceAnnotations_PreserveThirdPartyOnClear(
 	}))
 
 	existingSvc := &corev1.Service{
-		Name:      generateAgentResourceName(cr.Name, testCompName),
-		Namespace: testNamespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Annotations: map[string]string{
-			"a.example.io/key":                                "1",
-			"external.example.io/key":                         "keep-me",
-			common.AnnotationOwnedPrincipalServiceAnnotations: "a.example.io/key",
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testCompName),
+			Namespace: testNamespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+			Annotations: map[string]string{
+				"a.example.io/key":                                "1",
+				"external.example.io/key":                         "keep-me",
+				common.AnnotationOwnedPrincipalServiceAnnotations: "a.example.io/key",
+			},
 		},
 		Spec: buildPrincipalServiceSpec(testCompName, cr),
 	}
@@ -1498,7 +1541,9 @@ func TestReconcilePrincipalService_ServiceAnnotations_PreserveThirdPartyOnClear(
 
 func TestReconcilePrincipalServiceAnnotations_IgnoreOwnershipMarker(t *testing.T) {
 	svc := &corev1.Service{
-		Annotations: map[string]string{},
+		ObjectMeta: metav1.ObjectMeta{
+			Annotations: map[string]string{},
+		},
 	}
 	desired := map[string]string{
 		"a.example.io/key": "1",
@@ -1523,10 +1568,12 @@ func TestReconcilePrincipalService_ServiceAnnotations_IgnoreOwnershipMarker_Reco
 
 	expectedSpec := buildPrincipalServiceSpec(testCompName, cr)
 	existingSvc := &corev1.Service{
-		Name:      generateAgentResourceName(cr.Name, testCompName),
-		Namespace: testNamespace,
-		Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
-		Spec:      expectedSpec,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testCompName),
+			Namespace: testNamespace,
+			Labels:    buildLabelsForAgentPrincipal(cr.Name, testCompName),
+		},
+		Spec: expectedSpec,
 	}
 
 	resObjs := []client.Object{cr, existingSvc}
@@ -1559,7 +1606,9 @@ func TestReconcilePrincipalService_ServiceAnnotations_IgnoreOwnershipMarker_Reco
 
 func TestReconcilePrincipalServiceAnnotations_EmptyValue(t *testing.T) {
 	svc := &corev1.Service{
-		Annotations: map[string]string{},
+		ObjectMeta: metav1.ObjectMeta{
+			Annotations: map[string]string{},
+		},
 	}
 	desired := map[string]string{
 		"example.io/empty": "",
@@ -1668,8 +1717,10 @@ func TestReconcilePrincipalService_ServiceType_Update(t *testing.T) {
 
 	// Create existing Service with ClusterIP
 	existingService := &corev1.Service{
-		Name:      generateAgentResourceName(cr.Name, testCompName),
-		Namespace: testNamespace,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      generateAgentResourceName(cr.Name, testCompName),
+			Namespace: testNamespace,
+		},
 		Spec: corev1.ServiceSpec{
 			Type: corev1.ServiceTypeClusterIP,
 			Ports: []corev1.ServicePort{

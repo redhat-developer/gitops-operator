@@ -89,47 +89,13 @@ func getRedisConfigPath() string {
 	return common.ArgoCDDefaultRedisConfigPath
 }
 
-// redisTLSProfileTemplateParams builds redis.conf / sentinel.conf template vars from the
-// central TLS profile (protocols, ciphers, ciphersuites, groups), matching
-// BuildRedisArgsFromClusterTLSProfile used for non-HA Redis CLI args.
-// When fipsEnabled is true, OpenSSL curve preferences that are not FIPS-compliant are omitted.
-func redisTLSProfileTemplateParams(useTLS bool, profile tlsprofile.TLSConfigProfile, fipsEnabled bool, component string) map[string]string {
-	params := map[string]string{
-		"UseTLS": strconv.FormatBool(useTLS),
-	}
-	if !useTLS || profile.DisableClusterTLSProfile {
-		return params
-	}
-
-	protocol := RedisTLSProtocolVersionString(profile.MinVersion)
-	if protocol != "" {
-		params["TLSProtocols"] = protocol
-	}
-
-	ciphers := MapCipherSuites(profile.Ciphers)
-	if len(ciphers) > 0 {
-		cipherString := strings.Join(ciphers, ":")
-		if protocol == "TLSv1.3" {
-			params["TLSCiphersuites"] = cipherString
-		} else {
-			params["TLSCiphers"] = cipherString
-			params["TLSCiphersuites"] = cipherString
-		}
-	}
-
-	if curves := MapOpenShiftTLSGroupsToOpenSSL(profile.CurvePreferences, component, fipsEnabled); curves != "" {
-		params["TLSGroups"] = curves
-	}
-	return params
-}
-
 // GetRedisConf will load the redis configuration from a template on disk for the given ArgoCD.
-// Cluster TLS profile min version, ciphers, and curve preferences are rendered when present.
-// When fipsEnabled is true, OpenSSL curve preferences that are not FIPS-compliant are omitted.
 // If an error occurs, an empty string value will be returned.
-func GetRedisConf(useTLSForRedis bool, centralTLSConfigProfile tlsprofile.TLSConfigProfile, fipsEnabled bool) string {
+func GetRedisConf(useTLSForRedis bool) string {
 	path := fmt.Sprintf("%s/redis.conf.tpl", getRedisConfigPath())
-	params := redisTLSProfileTemplateParams(useTLSForRedis, centralTLSConfigProfile, fipsEnabled, "Redis")
+	params := map[string]string{
+		"UseTLS": strconv.FormatBool(useTLSForRedis),
+	}
 	conf, err := loadTemplateFile(path, params)
 	if err != nil {
 		log.Error(err, "unable to load redis configuration")
@@ -221,9 +187,8 @@ func GetRedisInitScript(cr *argoproj.ArgoCD, useTLSForRedis bool) string {
 }
 
 // GetRedisHAProxyConfig will load the Redis HA Proxy configuration from a template on disk for the given ArgoCD.
-// When fipsEnabled is true, OpenSSL curve preferences that are not FIPS-compliant are omitted.
 // If an error occurs, an empty string value will be returned.
-func GetRedisHAProxyConfig(cr *argoproj.ArgoCD, useTLSForRedis bool, centralTLSConfigProfile tlsprofile.TLSConfigProfile, fipsEnabled bool) string {
+func GetRedisHAProxyConfig(cr *argoproj.ArgoCD, useTLSForRedis bool, centralTLSConfigProfile tlsprofile.TLSConfigProfile) string {
 	path := fmt.Sprintf("%s/haproxy.cfg.tpl", getRedisConfigPath())
 	vars := map[string]string{
 		"ServiceName": NameWithSuffix(cr.ObjectMeta, "redis-ha"),
@@ -238,7 +203,7 @@ func GetRedisHAProxyConfig(cr *argoproj.ArgoCD, useTLSForRedis bool, centralTLSC
 		vars["TLSCiphers"] = strings.Join(centralTLSConfigProfile.Ciphers, ":")
 	}
 
-	if curves := MapOpenShiftTLSGroupsToOpenSSL(centralTLSConfigProfile.CurvePreferences, "Redis HAProxy", fipsEnabled); curves != "" {
+	if curves := MapOpenShiftTLSGroupsToOpenSSL(centralTLSConfigProfile.CurvePreferences, "Redis HAProxy", false); curves != "" {
 		vars["TLSCurves"] = curves
 	}
 
@@ -291,12 +256,12 @@ func GetRedisHAResources(cr *argoproj.ArgoCD) corev1.ResourceRequirements {
 }
 
 // GetRedisSentinelConf will load the redis sentinel configuration from a template on disk for the given ArgoCD.
-// Cluster TLS profile min version, ciphers, and curve preferences are rendered when present.
-// When fipsEnabled is true, OpenSSL curve preferences that are not FIPS-compliant are omitted.
 // If an error occurs, an empty string value will be returned.
-func GetRedisSentinelConf(useTLSForRedis bool, centralTLSConfigProfile tlsprofile.TLSConfigProfile, fipsEnabled bool) string {
+func GetRedisSentinelConf(useTLSForRedis bool) string {
 	path := fmt.Sprintf("%s/sentinel.conf.tpl", getRedisConfigPath())
-	params := redisTLSProfileTemplateParams(useTLSForRedis, centralTLSConfigProfile, fipsEnabled, "Redis Sentinel")
+	params := map[string]string{
+		"UseTLS": strconv.FormatBool(useTLSForRedis),
+	}
 	conf, err := loadTemplateFile(path, params)
 	if err != nil {
 		log.Error(err, "unable to load redis sentinel configuration")
