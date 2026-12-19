@@ -27,7 +27,6 @@ import (
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/yaml"
 )
@@ -587,10 +586,8 @@ spec:
 			Expect(gitopsCSVsFound).To(HaveLen(1), fmt.Sprintf("Exactly one CSV should be found in OperatorGroup namespace: %v", gitopsCSVsFound))
 
 			actualCsv := &olmv1alpha1.ClusterServiceVersion{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      gitopsCSVsFound[0].Name,
-					Namespace: gitopsCSVsFound[0].Namespace,
-				},
+				Name:      gitopsCSVsFound[0].Name,
+				Namespace: gitopsCSVsFound[0].Namespace,
 			}
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(actualCsv), actualCsv)).To(Succeed())
 
@@ -634,9 +631,7 @@ spec:
 			fmt.Println("expectedCRD", expectedCRD)
 
 			actualCRD := &apiextensionsv1.CustomResourceDefinition{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "gitopsservices.pipelines.openshift.io",
-				},
+				Name: "gitopsservices.pipelines.openshift.io",
 			}
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(actualCRD), actualCRD)).To(Succeed())
 

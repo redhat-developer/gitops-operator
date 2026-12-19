@@ -13,7 +13,6 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/util/workqueue"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
@@ -29,7 +28,7 @@ func watchFixture(t *testing.T) (*GitOpsAIControllerReconciler, workqueue.TypedR
 		Client: agenticOperatorFixture(t), EnableAIFeatures: true,
 		OperatorNamespace: watchOperatorNamespace,
 	}
-	request := reconcile.Request{NamespacedName: client.ObjectKey{Name: common.ArgoCDInstanceName, Namespace: testServiceNamespace}}
+	request := reconcile.Request{Name: common.ArgoCDInstanceName, Namespace: testServiceNamespace}
 	if _, err := r.Reconcile(context.Background(), request); err != nil {
 		t.Fatal(err)
 	}
@@ -116,10 +115,9 @@ func TestManagedResourceEventsIgnoreUnrelatedObjects(t *testing.T) {
 			})
 		}
 	}
-	secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{
+	secret := &corev1.Secret{
 		Name: ServiceName, Namespace: watchOperatorNamespace,
-		Labels: map[string]string{utils.ManagedBy: utils.Manager},
-	}}
+		Labels: map[string]string{utils.ManagedBy: utils.Manager}}
 	r.managedResourceEventHandler().Delete(ctx, event.DeleteEvent{Object: secret}, queue)
 	r.managedResourceEventHandler().Delete(ctx, event.DeleteEvent{}, queue)
 	if queue.Len() != 0 {
@@ -230,12 +228,12 @@ func TestManagedResourceRecoveryDoesNotDependOnOriginalInstance(t *testing.T) {
 			r, queue := watchFixture(t)
 			ctx := context.Background()
 			if anotherInstance {
-				second := &argoapp.ArgoCD{ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: "team-b"}}
+				second := &argoapp.ArgoCD{Name: "argocd", Namespace: "team-b"}
 				if err := r.Client.Create(ctx, second); err != nil {
 					t.Fatal(err)
 				}
 			}
-			original := &argoapp.ArgoCD{ObjectMeta: metav1.ObjectMeta{Name: common.ArgoCDInstanceName, Namespace: testServiceNamespace}}
+			original := &argoapp.ArgoCD{Name: common.ArgoCDInstanceName, Namespace: testServiceNamespace}
 			if err := r.Client.Delete(ctx, original); err != nil {
 				t.Fatal(err)
 			}

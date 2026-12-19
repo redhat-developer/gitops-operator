@@ -277,10 +277,8 @@ func GetInitialAdminSecretPassword(argocdCRName string, secretNS string, k8sClie
 
 	// First look for Secret named (argocd CR name)-cluster
 	initialPassword_Secret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      argocdCRName + "-cluster",
-			Namespace: secretNS,
-		},
+		Name:      argocdCRName + "-cluster",
+		Namespace: secretNS,
 	}
 
 	err := k8sClient.Get(context.Background(), client.ObjectKeyFromObject(initialPassword_Secret), initialPassword_Secret)
@@ -289,10 +287,8 @@ func GetInitialAdminSecretPassword(argocdCRName string, secretNS string, k8sClie
 		if apierr.IsNotFound(err) {
 
 			initialPasswordSecret := &corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd-initial-admin-secret",
-					Namespace: secretNS,
-				},
+				Name:      "argocd-initial-admin-secret",
+				Namespace: secretNS,
 			}
 			Eventually(initialPasswordSecret).Should(k8sFixture.ExistByNameWithClient(k8sClient))
 			return string(initialPasswordSecret.Data["password"])

@@ -7,9 +7,8 @@ export class SettingsRepositoriesPage {
 
   constructor(page: Page) {
     this.page = page;
-    this.connectRepoButton = page
-      .getByRole('button', { name: /Connect Repo/i })
-      .or(page.getByText('Connect Repo', { exact: true }));
+    //3.6 nests connect repo in a span inside the button
+    this.connectRepoButton = page.getByRole('button', { name: /Connect Repo/i });
   }
 
   private passwordField() {

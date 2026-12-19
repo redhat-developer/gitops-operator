@@ -28,7 +28,6 @@ import (
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -54,7 +53,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "example-argocd", Namespace: ns.Name},
+				Name: "example-argocd", Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					ExtraConfig: map[string]string{"admin.enabled": "true"},
 				},
@@ -64,7 +63,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("waiting for ArgoCD CR to be reconciled and the instance to be ready")
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
-			argocdConfigMap := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "argocd-cm", Namespace: ns.Name}}
+			argocdConfigMap := &corev1.ConfigMap{Name: "argocd-cm", Namespace: ns.Name}
 			Eventually(argocdConfigMap).Should(k8sFixture.ExistByName())
 
 			By("verifying ConfigMap picks up admin.enabled setting from ArgoCD CR")

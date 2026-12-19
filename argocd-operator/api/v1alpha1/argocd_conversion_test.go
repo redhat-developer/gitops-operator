@@ -8,7 +8,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	v1 "k8s.io/api/networking/v1"
 	resourcev1 "k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/conversion"
 
 	v1beta1 "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
@@ -18,12 +17,10 @@ type argoCDAlphaOpt func(*ArgoCD)
 
 func makeTestArgoCDAlpha(opts ...argoCDAlphaOpt) *ArgoCD {
 	a := &ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test-argocd",
-			Namespace: "default",
-			Labels: map[string]string{
-				"example": "conversion",
-			},
+		Name:      "test-argocd",
+		Namespace: "default",
+		Labels: map[string]string{
+			"example": "conversion",
 		},
 	}
 	for _, o := range opts {
@@ -36,12 +33,10 @@ type argoCDBetaOpt func(*v1beta1.ArgoCD)
 
 func makeTestArgoCDBeta(opts ...argoCDBetaOpt) *v1beta1.ArgoCD {
 	a := &v1beta1.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test-argocd",
-			Namespace: "default",
-			Labels: map[string]string{
-				"example": "conversion",
-			},
+		Name:      "test-argocd",
+		Namespace: "default",
+		Labels: map[string]string{
+			"example": "conversion",
 		},
 	}
 	for _, o := range opts {

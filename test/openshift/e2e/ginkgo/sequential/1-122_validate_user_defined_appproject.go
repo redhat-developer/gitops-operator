@@ -25,7 +25,6 @@ import (
 	. "github.com/onsi/gomega"
 	argov1beta1api "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
@@ -76,8 +75,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			ns, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
-				Spec:       argov1beta1api.ArgoCDSpec{},
+				Name: "argocd", Namespace: ns.Name,
+				Spec: argov1beta1api.ArgoCDSpec{},
 			}
 			Expect(k8sClient.Create(ctx, argoCD)).To(Succeed())
 
@@ -92,10 +91,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("creating and configuring a user-defined AppProject instance with the target namespace")
 			appProjectName := "user-defined-project"
 			appProject := &argocdv1alpha1.AppProject{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      appProjectName,
-					Namespace: ns.Name,
-				},
+				Name:      appProjectName,
+				Namespace: ns.Name,
 				Spec: argocdv1alpha1.AppProjectSpec{
 					SourceRepos: []string{"*"},
 					Destinations: []argocdv1alpha1.ApplicationDestination{
@@ -125,10 +122,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			By("creating and configuring the Application CR to reference the target namespace and user-defined AppProject instance")
 			app := &argocdv1alpha1.Application{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-app",
-					Namespace: ns.Name,
-				},
+				Name:      "test-app",
+				Namespace: ns.Name,
 				Spec: argocdv1alpha1.ApplicationSpec{
 					Project: appProjectName,
 					Source: &argocdv1alpha1.ApplicationSource{

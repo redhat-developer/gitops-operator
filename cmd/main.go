@@ -380,6 +380,7 @@ func main() {
 			Scheme:                mgr.GetScheme(),
 			DisableDefaultInstall: strings.ToLower(os.Getenv(common.DisableDefaultInstallEnvVar)) == "true",
 			CentralTLSProfile:     centralTLSConfigProfile,
+			FipsConfigChecker:     argoutil.NewLinuxFipsConfigChecker(),
 			PluginNamespace:       pluginNamespace,
 		}).SetupWithManager(mgr); err != nil {
 			setupLog.Error(err, "unable to create controller", "controller", "GitopsService")

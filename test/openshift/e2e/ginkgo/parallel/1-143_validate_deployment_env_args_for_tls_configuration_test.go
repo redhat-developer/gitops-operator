@@ -14,7 +14,6 @@ import (
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/uuid"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -52,6 +51,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 	// Intermediate OpenShift TLS profile groups mapped for Go-based components.
 	const (
 		expectedGoTLSCurves = "X25519MLKEM768:X25519:CurveP256:CurveP384"
+		// OpenSSL group names for Redis --tls-groups / tls-groups.
+		expectedRedisTLSGroups = "X25519MLKEM768:X25519:secp256r1:secp384r1"
 		// Numeric CurveIDs for gitops-promoter --tls-curve-preferences.
 		expectedPromoterTLSCurves = "4588,29,23,24"
 		expectedGoTLSCiphers      = "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256:" +
@@ -127,9 +128,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating namespace")
 			ns := &corev1.Namespace{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: argocdNamespace,
-				},
+				Name: argocdNamespace,
 			}
 			Expect(c.Create(ctx, ns)).To(Succeed())
 			DeferCleanup(func() {
@@ -182,10 +181,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating ArgoCD instance with Dex and Image Updater enabled")
 			argo := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      argocdInstanceName,
-					Namespace: argocdNamespace,
-				},
+				Name:      argocdInstanceName,
+				Namespace: argocdNamespace,
 				Spec: argov1beta1api.ArgoCDSpec{
 					SSO: &argov1beta1api.ArgoCDSSOSpec{
 						Provider: argov1beta1api.SSOProviderTypeDex,
@@ -214,10 +211,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			repoDisabled := false
 			redisDisabled := false
 			promoterArgo := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      promoterInstanceName,
-					Namespace: openshiftGitOpsNS,
-				},
+				Name:      promoterInstanceName,
+				Namespace: openshiftGitOpsNS,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Promoter: &argov1beta1api.PromoterSpec{
 						Enabled: &promoterEnabled,
@@ -302,9 +297,11 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 				var tlsProtocols string
 				var tlsCiphersTLS12 string
 				var tlsCiphersTLS13 string
+				var tlsGroups string
 				hasProtocols := false
 				hasCiphersTLS12 := false
 				hasCiphersTLS13 := false
+				hasTLSGroups := false
 				for i := range args {
 					arg := args[i]
 					// --- Handle "--tls-protocols <value>"
@@ -327,6 +324,12 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 							tlsCiphersTLS12 = args[i+1]
 						}
 					}
+					if arg == "--tls-groups" {
+						hasTLSGroups = true
+						if i+1 < len(args) {
+							tlsGroups = args[i+1]
+						}
+					}
 				}
 
 				if !hasCiphersTLS13 || tlsCiphersTLS13 == "" {
@@ -342,9 +345,14 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 					GinkgoWriter.Printf("%s: expected --tls-protocols=TLSv1.2, got %s\n", deployment.Name, tlsProtocols)
 					return false
 				}
+				if !hasTLSGroups || tlsGroups != expectedRedisTLSGroups {
+					GinkgoWriter.Printf("%s: expected --tls-groups=%s, got %q\n", deployment.Name, expectedRedisTLSGroups, tlsGroups)
+					return false
+				}
 				GinkgoWriter.Printf("%s TLS args protocol value: %s\n", deployment.Name, tlsProtocols)
 				GinkgoWriter.Printf("%s TLS args ciphersuites value: %s\n", deployment.Name, tlsCiphersTLS13)
 				GinkgoWriter.Printf("%s TLS args ciphers value: %s\n", deployment.Name, tlsCiphersTLS12)
+				GinkgoWriter.Printf("%s TLS args groups value: %s\n", deployment.Name, tlsGroups)
 				return true
 			}, 60*time.Second, 2*time.Second).Should(BeTrue())
 			By("Validating TLS environment variables in cluster deployment")
@@ -397,13 +405,13 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 					GinkgoWriter.Printf("dex.config missing tlsMinVersion 1.2: %s\n", dexConfig)
 					return false
 				}
-				for _, cipher := range strings.Split(expectedGoTLSCiphers, ":") {
+				for cipher := range strings.SplitSeq(expectedGoTLSCiphers, ":") {
 					if !strings.Contains(dexConfig, cipher) {
 						GinkgoWriter.Printf("dex.config missing tlsCipher %s\n", cipher)
 						return false
 					}
 				}
-				for _, curve := range strings.Split(expectedGoTLSCurves, ":") {
+				for curve := range strings.SplitSeq(expectedGoTLSCurves, ":") {
 					if !strings.Contains(dexConfig, curve) {
 						GinkgoWriter.Printf("dex.config missing tlsCurvePreference %s\n", curve)
 						return false

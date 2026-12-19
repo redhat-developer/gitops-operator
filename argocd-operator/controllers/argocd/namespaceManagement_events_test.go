@@ -9,7 +9,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	testclient "k8s.io/client-go/kubernetes/fake"
@@ -30,15 +29,14 @@ func TestNamespaceManagementPredicateEnqueuesOnConsentWithdrawal(t *testing.T) {
 	)
 	nm := func(managedBy string) *argoproj.NamespaceManagement {
 		return &argoproj.NamespaceManagement{
-			ObjectMeta: metav1.ObjectMeta{Name: "nm", Namespace: target},
-			Spec:       argoproj.NamespaceManagementSpec{ManagedBy: managedBy},
+			Name: "nm", Namespace: target,
+			Spec: argoproj.NamespaceManagementSpec{ManagedBy: managedBy},
 		}
 	}
 	// The CR's own namespace still grants the manager access through its managed-by label.
-	targetLabelled := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{
+	targetLabelled := &corev1.Namespace{
 		Name:   target,
-		Labels: map[string]string{common.ArgoCDManagedByLabel: manager},
-	}}
+		Labels: map[string]string{common.ArgoCDManagedByLabel: manager}}
 
 	tests := []struct {
 		name string
@@ -81,7 +79,7 @@ func TestNamespaceManagementPredicateEnqueuesOnConsentWithdrawal(t *testing.T) {
 			name:        "status-only update is not enqueued",
 			old:         nm(manager),
 			cur:         nm(manager),
-			namespaces:  []client.Object{&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: manager}}},
+			namespaces:  []client.Object{&corev1.Namespace{Name: manager}},
 			wantEnqueue: false,
 		},
 	}
@@ -116,15 +114,15 @@ func TestImageUpdaterRBACRemovedAfterNamespaceManagementConsentWithdrawn(t *test
 		a.Spec.NamespaceManagement = []argoproj.ManagedNamespaces{{Name: target, AllowManagedBy: true}}
 	})
 	nm := &argoproj.NamespaceManagement{
-		ObjectMeta: metav1.ObjectMeta{Name: "nm", Namespace: target},
-		Spec:       argoproj.NamespaceManagementSpec{ManagedBy: a.Namespace},
+		Name: "nm", Namespace: target,
+		Spec: argoproj.NamespaceManagementSpec{ManagedBy: a.Namespace},
 	}
-	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: target}}
+	ns := &corev1.Namespace{Name: target}
 
 	sch := makeTestReconcilerScheme(argoproj.AddToScheme)
 	cl := makeTestReconcilerClient(sch, []client.Object{a, nm, ns}, []client.Object{a, nm}, []runtime.Object{})
 	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
-	sa := &corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa", Namespace: a.Namespace}}
+	sa := &corev1.ServiceAccount{Name: "sa", Namespace: a.Namespace}
 
 	// The consent steps of a reconcile, followed by the Image Updater RBAC.
 	reconcileRBAC := func() {

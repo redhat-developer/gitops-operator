@@ -20,7 +20,6 @@ import (
 
 	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -46,11 +45,9 @@ func makeTestPolicyRule() []rbacv1.PolicyRule {
 
 func makeExistingClusterRole(cr *argoproj.ArgoCD, policyRule []rbacv1.PolicyRule) rbacv1.ClusterRole {
 	return rbacv1.ClusterRole{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:   testClusterRoleName,
-			Labels: buildLabelsForPromoterResources(testCompName, cr),
-		},
-		Rules: policyRule,
+		Name:   testClusterRoleName,
+		Labels: buildLabelsForPromoterResources(testCompName, cr),
+		Rules:  policyRule,
 	}
 }
 

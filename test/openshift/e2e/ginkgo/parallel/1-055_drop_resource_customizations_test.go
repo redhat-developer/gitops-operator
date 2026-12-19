@@ -26,7 +26,6 @@ import (
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
 	argocdFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/argocd"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -53,10 +52,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanupFunc)
 
 			alphaArgoCD := &argov1alpha1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "argocd",
-					Namespace: ns.Name,
-				},
+				Name:      "argocd",
+				Namespace: ns.Name,
 				Spec: argov1alpha1api.ArgoCDSpec{
 					ResourceCustomizations: `PersistentVolumeClaim:
   health.lua: |
@@ -109,7 +106,7 @@ return hs`,
 
 			By("verifying Argo CD is available via v1beta1 API")
 			argoCDBeta := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: ns.Name},
+				Name: "argocd", Namespace: ns.Name,
 			}
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(argoCDBeta), argoCDBeta)).To(Succeed())
 

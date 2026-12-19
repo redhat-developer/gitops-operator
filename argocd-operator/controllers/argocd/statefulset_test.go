@@ -43,64 +43,50 @@ func controllerDefaultVolumes() []corev1.Volume {
 	volumes := []corev1.Volume{
 		{
 			Name: "argocd-repo-server-tls",
-			VolumeSource: corev1.VolumeSource{
-				Secret: &corev1.SecretVolumeSource{
-					SecretName: common.ArgoCDRepoServerTLSSecretName,
-					Optional:   new(true),
-				},
+			Secret: &corev1.SecretVolumeSource{
+				SecretName: common.ArgoCDRepoServerTLSSecretName,
+				Optional:   new(true),
 			},
 		},
 		{
 			Name: common.ArgoCDRedisServerTLSSecretName,
-			VolumeSource: corev1.VolumeSource{
-				Secret: &corev1.SecretVolumeSource{
-					SecretName: common.ArgoCDRedisServerTLSSecretName,
-					Optional:   new(true),
-				},
+			Secret: &corev1.SecretVolumeSource{
+				SecretName: common.ArgoCDRedisServerTLSSecretName,
+				Optional:   new(true),
 			},
 		},
 		{
-			Name: "argocd-home",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "argocd-home",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 		{
 			Name: "argocd-cmd-params-cm",
-			VolumeSource: corev1.VolumeSource{
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: "argocd-cmd-params-cm",
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name:     "argocd-cmd-params-cm",
+				Optional: new(true),
+				Items: []corev1.KeyToPath{
+					{
+						Key:  "controller.profile.enabled",
+						Path: "profiler.enabled",
 					},
-					Optional: new(true),
-					Items: []corev1.KeyToPath{
-						{
-							Key:  "controller.profile.enabled",
-							Path: "profiler.enabled",
-						},
-						{
-							Key:  "controller.resource.health.persist",
-							Path: "controller.resource.health.persist",
-						},
+					{
+						Key:  "controller.resource.health.persist",
+						Path: "controller.resource.health.persist",
 					},
 				},
 			},
 		},
 		{
-			Name: "argocd-application-controller-tmp",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "argocd-application-controller-tmp",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 		{
 			Name: argoutil.RedisAuthVolumeName,
-			VolumeSource: corev1.VolumeSource{
-				Secret: &corev1.SecretVolumeSource{
-					SecretName: "argocd-redis-initial-password",
-					Items: []corev1.KeyToPath{
-						{Key: "auth", Path: "auth"},
-						{Key: "auth_username", Path: "auth_username"},
-					},
+			Secret: &corev1.SecretVolumeSource{
+				SecretName: "argocd-redis-initial-password",
+				Items: []corev1.KeyToPath{
+					{Key: "auth", Path: "auth"},
+					{Key: "auth_username", Path: "auth_username"},
 				},
 			},
 		},
@@ -413,10 +399,8 @@ func TestReconcileArgoCD_reconcileApplicationController_withResources(t *testing
 		}
 	})
 	ex := argoprojv1alpha1.ArgoCDExport{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "testimport",
-			Namespace: a.Namespace,
-		},
+		Name:      "testimport",
+		Namespace: a.Namespace,
 		Spec: argoprojv1alpha1.ArgoCDExportSpec{
 			Storage: &argoprojv1alpha1.ArgoCDExportStorageSpec{},
 		},
@@ -490,15 +474,15 @@ func TestReconcileArgoCD_reconcileApplicationController_withSharding(t *testing.
 			vars: []corev1.EnvVar{
 				{Name: "ARGOCD_APPLICATION_CONTROLLER_PERSIST_RESOURCE_HEALTH", ValueFrom: &corev1.EnvVarSource{
 					ConfigMapKeyRef: &corev1.ConfigMapKeySelector{
-						LocalObjectReference: corev1.LocalObjectReference{Name: common.ArgoCDCmdParamsConfigMapName},
-						Key:                  "controller.resource.health.persist",
+						Name: common.ArgoCDCmdParamsConfigMapName,
+						Key:  "controller.resource.health.persist",
 					},
 				}},
 				{Name: "ARGOCD_RECONCILIATION_TIMEOUT", ValueFrom: &corev1.EnvVarSource{
 					ConfigMapKeyRef: &corev1.ConfigMapKeySelector{
-						LocalObjectReference: corev1.LocalObjectReference{Name: common.ArgoCDConfigMapName},
-						Key:                  common.ArgoCDKeyTimeout,
-						Optional:             new(true),
+						Name:     common.ArgoCDConfigMapName,
+						Key:      common.ArgoCDKeyTimeout,
+						Optional: new(true),
 					},
 				}},
 				{Name: "HOME", Value: "/home/argocd"},
@@ -514,16 +498,16 @@ func TestReconcileArgoCD_reconcileApplicationController_withSharding(t *testing.
 			vars: []corev1.EnvVar{
 				{Name: "ARGOCD_APPLICATION_CONTROLLER_PERSIST_RESOURCE_HEALTH", ValueFrom: &corev1.EnvVarSource{
 					ConfigMapKeyRef: &corev1.ConfigMapKeySelector{
-						LocalObjectReference: corev1.LocalObjectReference{Name: common.ArgoCDCmdParamsConfigMapName},
-						Key:                  "controller.resource.health.persist",
+						Name: common.ArgoCDCmdParamsConfigMapName,
+						Key:  "controller.resource.health.persist",
 					},
 				}},
 				{Name: "ARGOCD_CONTROLLER_REPLICAS", Value: "1"},
 				{Name: "ARGOCD_RECONCILIATION_TIMEOUT", ValueFrom: &corev1.EnvVarSource{
 					ConfigMapKeyRef: &corev1.ConfigMapKeySelector{
-						LocalObjectReference: corev1.LocalObjectReference{Name: common.ArgoCDConfigMapName},
-						Key:                  common.ArgoCDKeyTimeout,
-						Optional:             new(true),
+						Name:     common.ArgoCDConfigMapName,
+						Key:      common.ArgoCDKeyTimeout,
+						Optional: new(true),
 					},
 				}},
 				{Name: "HOME", Value: "/home/argocd"},
@@ -539,16 +523,16 @@ func TestReconcileArgoCD_reconcileApplicationController_withSharding(t *testing.
 			vars: []corev1.EnvVar{
 				{Name: "ARGOCD_APPLICATION_CONTROLLER_PERSIST_RESOURCE_HEALTH", ValueFrom: &corev1.EnvVarSource{
 					ConfigMapKeyRef: &corev1.ConfigMapKeySelector{
-						LocalObjectReference: corev1.LocalObjectReference{Name: common.ArgoCDCmdParamsConfigMapName},
-						Key:                  "controller.resource.health.persist",
+						Name: common.ArgoCDCmdParamsConfigMapName,
+						Key:  "controller.resource.health.persist",
 					},
 				}},
 				{Name: "ARGOCD_CONTROLLER_REPLICAS", Value: "3"},
 				{Name: "ARGOCD_RECONCILIATION_TIMEOUT", ValueFrom: &corev1.EnvVarSource{
 					ConfigMapKeyRef: &corev1.ConfigMapKeySelector{
-						LocalObjectReference: corev1.LocalObjectReference{Name: common.ArgoCDConfigMapName},
-						Key:                  common.ArgoCDKeyTimeout,
-						Optional:             new(true),
+						Name:     common.ArgoCDConfigMapName,
+						Key:      common.ArgoCDKeyTimeout,
+						Optional: new(true),
 					},
 				}},
 				{Name: "HOME", Value: "/home/argocd"},
@@ -567,16 +551,16 @@ func TestReconcileArgoCD_reconcileApplicationController_withSharding(t *testing.
 			vars: []corev1.EnvVar{
 				{Name: "ARGOCD_APPLICATION_CONTROLLER_PERSIST_RESOURCE_HEALTH", ValueFrom: &corev1.EnvVarSource{
 					ConfigMapKeyRef: &corev1.ConfigMapKeySelector{
-						LocalObjectReference: corev1.LocalObjectReference{Name: common.ArgoCDCmdParamsConfigMapName},
-						Key:                  "controller.resource.health.persist",
+						Name: common.ArgoCDCmdParamsConfigMapName,
+						Key:  "controller.resource.health.persist",
 					},
 				}},
 				{Name: "ARGOCD_CONTROLLER_REPLICAS", Value: "2"},
 				{Name: "ARGOCD_RECONCILIATION_TIMEOUT", ValueFrom: &corev1.EnvVarSource{
 					ConfigMapKeyRef: &corev1.ConfigMapKeySelector{
-						LocalObjectReference: corev1.LocalObjectReference{Name: common.ArgoCDConfigMapName},
-						Key:                  common.ArgoCDKeyTimeout,
-						Optional:             new(true),
+						Name:     common.ArgoCDConfigMapName,
+						Key:      common.ArgoCDKeyTimeout,
+						Optional: new(true),
 					},
 				}},
 				{Name: "HOME", Value: "/home/argocd"},
@@ -628,8 +612,8 @@ func TestReconcileArgoCD_reconcileApplicationController_withAppSync(t *testing.T
 	expectedEnv := []corev1.EnvVar{
 		{Name: "ARGOCD_APPLICATION_CONTROLLER_PERSIST_RESOURCE_HEALTH", ValueFrom: &corev1.EnvVarSource{
 			ConfigMapKeyRef: &corev1.ConfigMapKeySelector{
-				LocalObjectReference: corev1.LocalObjectReference{Name: common.ArgoCDCmdParamsConfigMapName},
-				Key:                  "controller.resource.health.persist",
+				Name: common.ArgoCDCmdParamsConfigMapName,
+				Key:  "controller.resource.health.persist",
 			},
 		}},
 		{Name: "ARGOCD_RECONCILIATION_TIMEOUT", Value: "600s"},
@@ -672,15 +656,15 @@ func TestReconcileArgoCD_reconcileApplicationController_withEnv(t *testing.T) {
 	expectedEnv := []corev1.EnvVar{
 		{Name: "ARGOCD_APPLICATION_CONTROLLER_PERSIST_RESOURCE_HEALTH", ValueFrom: &corev1.EnvVarSource{
 			ConfigMapKeyRef: &corev1.ConfigMapKeySelector{
-				LocalObjectReference: corev1.LocalObjectReference{Name: common.ArgoCDCmdParamsConfigMapName},
-				Key:                  "controller.resource.health.persist",
+				Name: common.ArgoCDCmdParamsConfigMapName,
+				Key:  "controller.resource.health.persist",
 			},
 		}},
 		{Name: "ARGOCD_RECONCILIATION_TIMEOUT", ValueFrom: &corev1.EnvVarSource{
 			ConfigMapKeyRef: &corev1.ConfigMapKeySelector{
-				LocalObjectReference: corev1.LocalObjectReference{Name: common.ArgoCDConfigMapName},
-				Key:                  common.ArgoCDKeyTimeout,
-				Optional:             new(true),
+				Name:     common.ArgoCDConfigMapName,
+				Key:      common.ArgoCDKeyTimeout,
+				Optional: new(true),
 			},
 		}},
 		{Name: "CUSTOM_ENV_VAR", Value: "custom-value"},
@@ -724,10 +708,8 @@ func TestReconcileArgoCD_reconcileApplicationController_withEnv(t *testing.T) {
 
 func Test_UpdateNodePlacementStateful(t *testing.T) {
 	ss := &appsv1.StatefulSet{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "argocd-sample-server",
-			Namespace: testNamespace,
-		},
+		Name:      "argocd-sample-server",
+		Namespace: testNamespace,
 		Spec: appsv1.StatefulSetSpec{
 			Template: corev1.PodTemplateSpec{
 				Spec: corev1.PodSpec{
@@ -747,10 +729,8 @@ func Test_UpdateNodePlacementStateful(t *testing.T) {
 		},
 	}
 	ss2 := &appsv1.StatefulSet{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "argocd-sample-server",
-			Namespace: testNamespace,
-		},
+		Name:      "argocd-sample-server",
+		Namespace: testNamespace,
 		Spec: appsv1.StatefulSetSpec{
 			Template: corev1.PodTemplateSpec{
 				Spec: corev1.PodSpec{
@@ -779,12 +759,10 @@ func Test_UpdateNodePlacementStateful(t *testing.T) {
 func Test_ContainsInvalidImage(t *testing.T) {
 	a := makeTestArgoCD()
 	po := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "argo-cd-application-controller",
-			Namespace: a.Namespace,
-			Labels: map[string]string{
-				common.ArgoCDKeyName: applicationControllerResourceName(a),
-			},
+		Name:      "argo-cd-application-controller",
+		Namespace: a.Namespace,
+		Labels: map[string]string{
+			common.ArgoCDKeyName: applicationControllerResourceName(a),
 		},
 	}
 	objs := []client.Object{
@@ -1182,10 +1160,8 @@ func TestReconcileArgoCD_reconcileRedisStatefulSet_RevertDrift(t *testing.T) {
 		MountPath: "/new/path",
 	})
 	s.Spec.Template.Spec.Volumes = append(s.Spec.Template.Spec.Volumes, corev1.Volume{
-		Name: "new-volume",
-		VolumeSource: corev1.VolumeSource{
-			EmptyDir: &corev1.EmptyDirVolumeSource{},
-		},
+		Name:     "new-volume",
+		EmptyDir: &corev1.EmptyDirVolumeSource{},
 	})
 	assert.NoError(t, r.Update(context.TODO(), s))
 	// Reconcile again and check if the volume mount is reverted
@@ -1312,21 +1288,19 @@ func TestReconcileArgoCD_reconcileApplicationControllerStatefulSet_LegacyCleanup
 	oldStatefulSetName := argoutil.NameWithSuffix(a.ObjectMeta, "application-controller")
 	trueVal := true
 	legacyOwnedSS := &appsv1.StatefulSet{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      oldStatefulSetName,
-			Namespace: a.Namespace,
-			Labels: map[string]string{
-				common.ArgoCDKeyComponent: "application-controller",
-			},
-			OwnerReferences: []metav1.OwnerReference{
-				{
-					APIVersion:         "argoproj.io/v1beta1",
-					Kind:               "ArgoCD",
-					Name:               a.Name,
-					UID:                a.UID,
-					Controller:         &trueVal,
-					BlockOwnerDeletion: &trueVal,
-				},
+		Name:      oldStatefulSetName,
+		Namespace: a.Namespace,
+		Labels: map[string]string{
+			common.ArgoCDKeyComponent: "application-controller",
+		},
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				APIVersion:         "argoproj.io/v1beta1",
+				Kind:               "ArgoCD",
+				Name:               a.Name,
+				UID:                a.UID,
+				Controller:         &trueVal,
+				BlockOwnerDeletion: &trueVal,
 			},
 		},
 		Spec: appsv1.StatefulSetSpec{

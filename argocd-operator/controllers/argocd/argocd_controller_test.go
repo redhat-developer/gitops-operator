@@ -70,10 +70,8 @@ func TestReconcileArgoCD_Reconcile_with_deleted(t *testing.T) {
 	assert.NoError(t, createNamespace(r, a.Namespace, ""))
 
 	req := reconcile.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      a.Name,
-			Namespace: a.Namespace,
-		},
+		Name:      a.Name,
+		Namespace: a.Namespace,
 	}
 	_, err := r.Reconcile(context.TODO(), req)
 	assert.NoError(t, err)
@@ -111,10 +109,8 @@ func TestReconcileArgoCD_DexWorkloads(t *testing.T) {
 	assert.NoError(t, createNamespace(r, a.Namespace, ""))
 
 	req := reconcile.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      a.Name,
-			Namespace: a.Namespace,
-		},
+		Name:      a.Name,
+		Namespace: a.Namespace,
 	}
 
 	_, err := r.Reconcile(context.TODO(), req)
@@ -122,19 +118,19 @@ func TestReconcileArgoCD_DexWorkloads(t *testing.T) {
 
 	objectsToVerify := []client.Object{}
 
-	dexRole := &rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-dex-server", Namespace: a.Namespace}}
+	dexRole := &rbacv1.Role{Name: "argocd-argocd-dex-server", Namespace: a.Namespace}
 	objectsToVerify = append(objectsToVerify, dexRole)
 
-	dexRoleBinding := &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-dex-server", Namespace: a.Namespace}}
+	dexRoleBinding := &rbacv1.RoleBinding{Name: "argocd-argocd-dex-server", Namespace: a.Namespace}
 	objectsToVerify = append(objectsToVerify, dexRoleBinding)
 
-	dexServiceAccount := &corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "argocd-argocd-dex-server", Namespace: a.Namespace}}
+	dexServiceAccount := &corev1.ServiceAccount{Name: "argocd-argocd-dex-server", Namespace: a.Namespace}
 	objectsToVerify = append(objectsToVerify, dexServiceAccount)
 
-	dexService := &corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: "argocd-dex-server", Namespace: a.Namespace}}
+	dexService := &corev1.Service{Name: "argocd-dex-server", Namespace: a.Namespace}
 	objectsToVerify = append(objectsToVerify, dexService)
 
-	dexDeployment := &corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: "argocd-dex-server", Namespace: a.Namespace}}
+	dexDeployment := &corev1.Service{Name: "argocd-dex-server", Namespace: a.Namespace}
 	objectsToVerify = append(objectsToVerify, dexDeployment)
 
 	for _, objectToVerify := range objectsToVerify {
@@ -145,10 +141,8 @@ func TestReconcileArgoCD_DexWorkloads(t *testing.T) {
 	}
 
 	configMap := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "argocd-cm",
-			Namespace: a.Namespace,
-		},
+		Name:      "argocd-cm",
+		Namespace: a.Namespace,
 	}
 	err = r.Get(context.TODO(), client.ObjectKeyFromObject(configMap), configMap)
 	assert.NoError(t, err)
@@ -198,10 +192,8 @@ func TestReconcileArgoCD_Reconcile(t *testing.T) {
 	assert.NoError(t, createNamespace(r, a.Namespace, ""))
 
 	req := reconcile.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      a.Name,
-			Namespace: a.Namespace,
-		},
+		Name:      a.Name,
+		Namespace: a.Namespace,
 	}
 
 	_, err := r.Reconcile(context.TODO(), req)
@@ -367,30 +359,24 @@ func TestReconcileArgoCD_LabelSelector(t *testing.T) {
 
 	// Instance 'a'
 	req1 := reconcile.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      a.Name,
-			Namespace: a.Namespace,
-		},
+		Name:      a.Name,
+		Namespace: a.Namespace,
 	}
 	_, err := rt.Reconcile(context.TODO(), req1)
 	assert.NoError(t, err)
 
 	// Instance 'b'
 	req2 := reconcile.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      b.Name,
-			Namespace: b.Namespace,
-		},
+		Name:      b.Name,
+		Namespace: b.Namespace,
 	}
 	_, err = rt.Reconcile(context.TODO(), req2)
 	assert.NoError(t, err)
 
 	// Instance 'c'
 	req3 := reconcile.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      c.Name,
-			Namespace: c.Namespace,
-		},
+		Name:      c.Name,
+		Namespace: c.Namespace,
 	}
 	_, err = rt.Reconcile(context.TODO(), req3)
 	assert.NoError(t, err)
@@ -400,30 +386,24 @@ func TestReconcileArgoCD_LabelSelector(t *testing.T) {
 	// No reconciliation is expected for instance b and c and an error is expected.
 	rt.LabelSelector = "foo=bar"
 	reqTest := reconcile.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      a.Name,
-			Namespace: a.Namespace,
-		},
+		Name:      a.Name,
+		Namespace: a.Namespace,
 	}
 	_, err = rt.Reconcile(context.TODO(), reqTest)
 	assert.NoError(t, err)
 
 	// Instance 'b' is not reconciled as the label does not match, error expected
 	reqTest2 := reconcile.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      b.Name,
-			Namespace: b.Namespace,
-		},
+		Name:      b.Name,
+		Namespace: b.Namespace,
 	}
 	_, err = rt.Reconcile(context.TODO(), reqTest2)
 	assert.Error(t, err)
 
 	// Instance 'c' is not reconciled as there is no label, error expected
 	reqTest3 := reconcile.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      c.Name,
-			Namespace: c.Namespace,
-		},
+		Name:      c.Name,
+		Namespace: c.Namespace,
 	}
 	_, err = rt.Reconcile(context.TODO(), reqTest3)
 	assert.Error(t, err)
@@ -461,9 +441,8 @@ func TestReconcileArgoCD_Reconcile_RemoveManagedByLabelOnArgocdDeletion(t *testi
 			cl := makeTestReconcilerClient(sch, resObjs, subresObjs, runtimeObjs)
 			r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
-			nsArgocd := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{
-				Name: a.Namespace,
-			}}
+			nsArgocd := &corev1.Namespace{
+				Name: a.Namespace}
 			err := r.Create(context.TODO(), nsArgocd)
 			assert.NoError(t, err)
 
@@ -472,21 +451,17 @@ func TestReconcileArgoCD_Reconcile_RemoveManagedByLabelOnArgocdDeletion(t *testi
 			}
 
 			ns := &corev1.Namespace{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: test.nsName,
-					Labels: map[string]string{
-						common.ArgoCDManagedByLabel: a.Namespace,
-					},
+				Name: test.nsName,
+				Labels: map[string]string{
+					common.ArgoCDManagedByLabel: a.Namespace,
 				},
 			}
 			err = r.Create(context.TODO(), ns)
 			assert.NoError(t, err)
 
 			req := reconcile.Request{
-				NamespacedName: types.NamespacedName{
-					Name:      a.Name,
-					Namespace: a.Namespace,
-				},
+				Name:      a.Name,
+				Namespace: a.Namespace,
 			}
 
 			_, err = r.Reconcile(context.TODO(), req)
@@ -531,10 +506,8 @@ func TestReconcileArgoCD_CleanUp(t *testing.T) {
 	assert.NoError(t, createNamespace(r, a.Namespace, ""))
 
 	req := reconcile.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      a.Name,
-			Namespace: a.Namespace,
-		},
+		Name:      a.Name,
+		Namespace: a.Namespace,
 	}
 	_, err := r.Reconcile(context.TODO(), req)
 	assert.NoError(t, err)
@@ -615,10 +588,8 @@ func TestReconcileArgoCD_Status_Condition(t *testing.T) {
 
 	// Instance is not reconciled as the label does not match, error is expected
 	reqTest := reconcile.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      a.Name,
-			Namespace: a.Namespace,
-		},
+		Name:      a.Name,
+		Namespace: a.Namespace,
 	}
 	_, err := rt.Reconcile(context.TODO(), reqTest)
 	assert.Error(t, err)
@@ -634,10 +605,8 @@ func TestReconcileArgoCD_Status_Condition(t *testing.T) {
 
 	// Now instance is reconciled as the label is same, no error is expected
 	reqTest = reconcile.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      a.Name,
-			Namespace: a.Namespace,
-		},
+		Name:      a.Name,
+		Namespace: a.Namespace,
 	}
 	_, err = rt.Reconcile(context.TODO(), reqTest)
 	assert.NoError(t, err)
@@ -659,10 +628,8 @@ func TestReconcileArgoCD_Cleanup_RBACs_When_NamespaceManagement_Disabled(t *test
 
 	// Setup a NamespaceManagement CR managed by this ArgoCD
 	nsMgmt := &argoproj.NamespaceManagement{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test-ns-mgmt",
-			Namespace: namespace,
-		},
+		Name:      "test-ns-mgmt",
+		Namespace: namespace,
 		Spec: argoproj.NamespaceManagementSpec{
 			ManagedBy: argoCD.Namespace,
 		},
@@ -700,10 +667,8 @@ func TestReconcileArgoCD_Cleanup_RBACs_When_NamespaceManagement_Disabled(t *test
 	assert.NoError(t, err)
 
 	req := reconcile.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      argoCD.Name,
-			Namespace: argoCD.Namespace,
-		},
+		Name:      argoCD.Name,
+		Namespace: argoCD.Namespace,
 	}
 
 	_, err = r.Reconcile(context.TODO(), req)
@@ -740,10 +705,8 @@ func TestReconcileArgoCD_Cleanup_Skipped_When_Namespace_Has_ManagedByLabel(t *te
 
 	// Setup a NamespaceManagement CR managed by this ArgoCD, in a label-managed namespace
 	nsMgmt := &argoproj.NamespaceManagement{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test-ns-mgmt",
-			Namespace: managedNS,
-		},
+		Name:      "test-ns-mgmt",
+		Namespace: managedNS,
 		Spec: argoproj.NamespaceManagementSpec{
 			ManagedBy: argoCD.Namespace,
 		},
@@ -783,10 +746,8 @@ func TestReconcileArgoCD_Cleanup_Skipped_When_Namespace_Has_ManagedByLabel(t *te
 	assert.NoError(t, err)
 
 	req := reconcile.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      argoCD.Name,
-			Namespace: argoCD.Namespace,
-		},
+		Name:      argoCD.Name,
+		Namespace: argoCD.Namespace,
 	}
 
 	// Reconcile twice: the second pass must observe exactly the same state as the first,
@@ -811,57 +772,45 @@ func Test_restoreTrackingLabelsForOrphanedNamespaces(t *testing.T) {
 	ctx := context.Background()
 	// Test setup
 	argocd := &argoproj.ArgoCD{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "argocd",
-			Namespace: "argocd",
-		},
+		Name:      "argocd",
+		Namespace: "argocd",
 	}
 
 	nsWithoutAppsetLabel := &corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "ns-without-appset-label",
-			Labels: map[string]string{
-				// intentionally missing appset tracking label
-				common.ArgoCDManagedByClusterArgoCDLabel: argocd.Namespace,
-			},
+		Name: "ns-without-appset-label",
+		Labels: map[string]string{
+			// intentionally missing appset tracking label
+			common.ArgoCDManagedByClusterArgoCDLabel: argocd.Namespace,
 		},
 	}
 
 	nsWithoutAppsetLabelButWildcard := &corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "ns-without-appset-label-but-wildcard",
-			Labels: map[string]string{
-				// intentionally missing appset tracking label
-				common.ArgoCDManagedByClusterArgoCDLabel: argocd.Namespace,
-			},
+		Name: "ns-without-appset-label-but-wildcard",
+		Labels: map[string]string{
+			// intentionally missing appset tracking label
+			common.ArgoCDManagedByClusterArgoCDLabel: argocd.Namespace,
 		},
 	}
 
 	nsWithAppsetLabel := &corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "ns-with-appset-label",
-			Labels: map[string]string{
-				common.ArgoCDManagedByClusterArgoCDLabel:               argocd.Namespace,
-				common.ArgoCDApplicationSetManagedByClusterArgoCDLabel: argocd.Namespace,
-			},
+		Name: "ns-with-appset-label",
+		Labels: map[string]string{
+			common.ArgoCDManagedByClusterArgoCDLabel:               argocd.Namespace,
+			common.ArgoCDApplicationSetManagedByClusterArgoCDLabel: argocd.Namespace,
 		},
 	}
 
 	nsRandom := &corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "random-ns",
-			Labels: map[string]string{
-				common.ArgoCDManagedByClusterArgoCDLabel:               argocd.Namespace,
-				common.ArgoCDApplicationSetManagedByClusterArgoCDLabel: argocd.Namespace,
-			},
+		Name: "random-ns",
+		Labels: map[string]string{
+			common.ArgoCDManagedByClusterArgoCDLabel:               argocd.Namespace,
+			common.ArgoCDApplicationSetManagedByClusterArgoCDLabel: argocd.Namespace,
 		},
 	}
 
 	// ArgoCD instance namespace (must never be mutated)
 	argocdNamespace := &corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: argocd.Namespace,
-		},
+		Name: argocd.Namespace,
 	}
 
 	// RBAC rules required for orphan validation
@@ -878,39 +827,33 @@ func Test_restoreTrackingLabelsForOrphanedNamespaces(t *testing.T) {
 
 	// AppSet role in namespace that already has the label
 	appsetRoleInLabelledNS := &rbacv1.Role{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      appsetRoleName,
-			Namespace: nsWithAppsetLabel.Name,
-			Labels: map[string]string{
-				common.ArgoCDKeyManagedBy: argocd.Name,
-				common.ArgoCDKeyPartOf:    common.ArgoCDAppName,
-			},
+		Name:      appsetRoleName,
+		Namespace: nsWithAppsetLabel.Name,
+		Labels: map[string]string{
+			common.ArgoCDKeyManagedBy: argocd.Name,
+			common.ArgoCDKeyPartOf:    common.ArgoCDAppName,
 		},
 		Rules: appScopedRules,
 	}
 
 	// AppSet role in namespace missing the label (should trigger restore)
 	appsetRoleInUnlabelledNS := &rbacv1.Role{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      appsetRoleName,
-			Namespace: nsWithoutAppsetLabel.Name,
-			Labels: map[string]string{
-				common.ArgoCDKeyManagedBy: argocd.Name,
-				common.ArgoCDKeyPartOf:    common.ArgoCDAppName,
-			},
+		Name:      appsetRoleName,
+		Namespace: nsWithoutAppsetLabel.Name,
+		Labels: map[string]string{
+			common.ArgoCDKeyManagedBy: argocd.Name,
+			common.ArgoCDKeyPartOf:    common.ArgoCDAppName,
 		},
 		Rules: appScopedRules,
 	}
 
 	// AppSet role in namespace missing the label (should trigger restore) but having resources has *
 	appSetRoleInUnlabelledNSWithWildcard := &rbacv1.Role{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      appsetRoleName,
-			Namespace: nsWithoutAppsetLabelButWildcard.Name,
-			Labels: map[string]string{
-				common.ArgoCDKeyManagedBy: argocd.Name,
-				common.ArgoCDKeyPartOf:    common.ArgoCDAppName,
-			},
+		Name:      appsetRoleName,
+		Namespace: nsWithoutAppsetLabelButWildcard.Name,
+		Labels: map[string]string{
+			common.ArgoCDKeyManagedBy: argocd.Name,
+			common.ArgoCDKeyPartOf:    common.ArgoCDAppName,
 		},
 		Rules: []rbacv1.PolicyRule{
 			{
@@ -923,26 +866,22 @@ func Test_restoreTrackingLabelsForOrphanedNamespaces(t *testing.T) {
 
 	// Same role name but in ArgoCD namespace (must be ignored)
 	roleInArgoCDNS := &rbacv1.Role{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      appsetRoleName,
-			Namespace: argocd.Namespace,
-			Labels: map[string]string{
-				common.ArgoCDKeyManagedBy: argocd.Name,
-				common.ArgoCDKeyPartOf:    common.ArgoCDAppName,
-			},
+		Name:      appsetRoleName,
+		Namespace: argocd.Namespace,
+		Labels: map[string]string{
+			common.ArgoCDKeyManagedBy: argocd.Name,
+			common.ArgoCDKeyPartOf:    common.ArgoCDAppName,
 		},
 		Rules: appScopedRules,
 	}
 
 	// Completely unrelated role (no rules, should be ignored)
 	randomRole := &rbacv1.Role{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "random-role",
-			Namespace: nsRandom.Name,
-			Labels: map[string]string{
-				common.ArgoCDKeyManagedBy: argocd.Name,
-				common.ArgoCDKeyPartOf:    common.ArgoCDAppName,
-			},
+		Name:      "random-role",
+		Namespace: nsRandom.Name,
+		Labels: map[string]string{
+			common.ArgoCDKeyManagedBy: argocd.Name,
+			common.ArgoCDKeyPartOf:    common.ArgoCDAppName,
 		},
 	}
 

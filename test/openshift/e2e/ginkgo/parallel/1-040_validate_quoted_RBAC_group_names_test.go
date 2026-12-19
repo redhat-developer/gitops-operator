@@ -10,7 +10,6 @@ import (
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
 	argocdFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/argocd"
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -19,19 +18,15 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 	Context("1-040-validate_quoted_RBAC_group_names", func() {
 
 		var (
-			cliSession        *argocdFixture.ArgoCDCLISession
-			cancelPortForward func()
-			cleanupNamespace  func()
-			k8sClient         client.Client
-			ctx               context.Context
+			cliSession *argocdFixture.ArgoCDCLISession
+			k8sClient  client.Client
+			ctx        context.Context
 		)
 
 		BeforeEach(func() {
 			fixture.EnsureParallelCleanSlate()
 			k8sClient, _ = utils.GetE2ETestKubeClient()
 			ctx = context.Background()
-			cancelPortForward = nil
-			cleanupNamespace = nil
 
 			var err error
 			cliSession, err = argocdFixture.NewArgoCDCLISession()
@@ -39,20 +34,6 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		})
 
 		AfterEach(func() {
-			// Role deletion must happen while port-forward is still alive (before namespace cleanup kills the pods).
-			if cancelPortForward != nil {
-				By("deleting the role we created during the test")
-				_, err := cliSession.RunArgoCDCLI("proj", "role", "delete", "default", "somerole")
-				Expect(err).ToNot(HaveOccurred())
-				cancelPortForward()
-				cancelPortForward = nil
-			}
-
-			if cleanupNamespace != nil {
-				cleanupNamespace()
-				cleanupNamespace = nil
-			}
-
 			fixture.OutputDebugOnFail()
 		})
 
@@ -60,18 +41,24 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("creating and checking ArgoCD instance is available")
 			namespace, cleanup := fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			cleanupNamespace = cleanup
+			DeferCleanup(cleanup)
 			argocd := &v1beta1.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd", Namespace: namespace.Name},
+				Name: "argocd", Namespace: namespace.Name,
 			}
 			Expect(k8sClient.Create(ctx, argocd)).To(Succeed())
 
 			Eventually(argocd, "5m", "5s").Should(argocdFixture.BeAvailable())
 
 			By("logging in to Argo CD instance")
-			var err error
-			cancelPortForward, err = cliSession.LogInToArgoCDInstanceWithoutRoute(argocd.Name, namespace.Name)
+			cancelPortForward, err := cliSession.LogInToArgoCDInstanceWithoutRoute(argocd.Name, namespace.Name)
 			Expect(err).ToNot(HaveOccurred())
+			// Registered after the namespace cleanup, so it runs first: role deletion needs the port-forward, which needs the pods.
+			DeferCleanup(func() {
+				By("deleting the role we created during the test")
+				_, err := cliSession.RunArgoCDCLI("proj", "role", "delete", "default", "somerole")
+				Expect(err).ToNot(HaveOccurred())
+				cancelPortForward()
+			})
 
 			By("Creating a new 'somerole' role in default project")
 			output, err := cliSession.RunArgoCDCLI("proj", "role", "create", "default", "somerole")

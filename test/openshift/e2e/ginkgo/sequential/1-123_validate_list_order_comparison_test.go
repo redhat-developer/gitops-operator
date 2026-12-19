@@ -34,7 +34,6 @@ import (
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/util/retry"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -100,7 +99,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			if CurrentSpecReport().Failed() {
 				kubeClient, _, err := fixtureUtils.GetE2ETestKubeClientWithError()
 				if err == nil {
-					pluginDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: gitopsPluginDeploymentName, Namespace: openshiftGitopsOperatorNamespace}}
+					pluginDepl := &appsv1.Deployment{Name: gitopsPluginDeploymentName, Namespace: openshiftGitopsOperatorNamespace}
 					pluginErr := kubeClient.Get(context.Background(), client.ObjectKeyFromObject(pluginDepl), pluginDepl)
 					deplGen, observedGen := int64(0), int64(0)
 					if pluginErr == nil {
@@ -120,15 +119,13 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 		It("Should not trigger updates when only list order differs", Label("openshift"), func() {
 			gitopsService := &gitopsoperatorv1alpha1.GitopsService{
-				ObjectMeta: metav1.ObjectMeta{Name: "cluster"},
+				Name: "cluster",
 			}
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(gitopsService), gitopsService)).To(Succeed())
 
 			pluginDeployment := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      gitopsPluginDeploymentName,
-					Namespace: openshiftGitopsOperatorNamespace,
-				},
+				Name:      gitopsPluginDeploymentName,
+				Namespace: openshiftGitopsOperatorNamespace,
 			}
 			Eventually(pluginDeployment, "5m", "5s").Should(k8sFixture.ExistByName(),
 				"deployment %s never showed in %s (5m)", gitopsPluginDeploymentName, openshiftGitopsOperatorNamespace)
@@ -217,15 +214,13 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 		It("Should trigger updates when actual changes are made", Label("openshift"), func() {
 			gitopsService := &gitopsoperatorv1alpha1.GitopsService{
-				ObjectMeta: metav1.ObjectMeta{Name: "cluster"},
+				Name: "cluster",
 			}
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(gitopsService), gitopsService)).To(Succeed())
 
 			pluginDeployment := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      gitopsPluginDeploymentName,
-					Namespace: openshiftGitopsOperatorNamespace,
-				},
+				Name:      gitopsPluginDeploymentName,
+				Namespace: openshiftGitopsOperatorNamespace,
 			}
 			Eventually(pluginDeployment, "5m", "5s").Should(k8sFixture.ExistByName(),
 				"deployment %s never showed in %s (5m)", gitopsPluginDeploymentName, openshiftGitopsOperatorNamespace)

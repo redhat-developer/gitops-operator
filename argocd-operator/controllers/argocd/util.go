@@ -775,8 +775,7 @@ func (r *ReconcileArgoCD) reconcileResources(cr *argoproj.ArgoCD, argocdStatus *
 	}
 
 	if err := r.ReconcileNetworkPolicies(cr); err != nil {
-		var aiPolicyError *aiNotificationsNetworkPolicyError
-		if !errors.As(err, &aiPolicyError) {
+		if _, ok := errors.AsType[*aiNotificationsNetworkPolicyError](err); !ok {
 			return err
 		}
 		aiError = err
@@ -860,7 +859,7 @@ func (r *ReconcileArgoCD) removeManagedByLabelFromNamespaces(namespace string) e
 		return err
 	}
 
-	nsList.Items = append(nsList.Items, corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}})
+	nsList.Items = append(nsList.Items, corev1.Namespace{Name: namespace})
 	for _, n := range nsList.Items {
 		ns := &corev1.Namespace{}
 		if err := r.Get(context.TODO(), types.NamespacedName{Name: n.Name}, ns); err != nil {
@@ -964,11 +963,10 @@ func (r *ReconcileArgoCD) setResourceWatches(bldr *builder.Builder, clusterResou
 
 	// Watch for changes to NetworkPolicy sub-resources owned by ArgoCD instances.
 	// This ensures that if a NetworkPolicy is deleted, the controller reconciles and recreates it.
-	bldr.Owns(&networkingv1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{
+	bldr.Owns(&networkingv1.NetworkPolicy{
 		Labels: map[string]string{
 			common.ArgoCDKeyPartOf: common.ArgoCDAppName,
-		},
-	}})
+		}})
 
 	bldr.Owns(&v1.Role{})
 	bldr.Owns(&v1.RoleBinding{})
@@ -986,9 +984,8 @@ func (r *ReconcileArgoCD) setResourceWatches(bldr *builder.Builder, clusterResou
 	bldr.Watches(&v1.ClusterRoleBinding{}, clusterResourceHandler)
 	bldr.Watches(&v1.ClusterRole{}, clusterResourceHandler)
 
-	bldr.Watches(&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{
-		Name: common.ArgoCDAppSetGitlabSCMTLSCertsConfigMapName,
-	}}, handler.EnqueueRequestsFromMapFunc(applicationSetGitlabSCMTLSConfigMapMapper))
+	bldr.Watches(&corev1.ConfigMap{
+		Name: common.ArgoCDAppSetGitlabSCMTLSCertsConfigMapName}, handler.EnqueueRequestsFromMapFunc(applicationSetGitlabSCMTLSConfigMapMapper))
 
 	// Watch for secrets of type TLS that might be created by external processes
 	bldr.Watches(&corev1.Secret{Type: corev1.SecretTypeTLS}, handler.EnqueueRequestsFromMapFunc(tlsSecretMapper))
@@ -998,11 +995,10 @@ func (r *ReconcileArgoCD) setResourceWatches(bldr *builder.Builder, clusterResou
 	bldr.Watches(&corev1.Secret{}, handler.EnqueueRequestsFromMapFunc(r.imageUpdaterWebhookSecretMapper))
 
 	// Watch for cluster secrets added to the argocd instance
-	bldr.Watches(&corev1.Secret{ObjectMeta: metav1.ObjectMeta{
+	bldr.Watches(&corev1.Secret{
 		Labels: map[string]string{
 			common.ArgoCDManagedByClusterArgoCDLabel: "cluster",
-		},
-	}}, handler.EnqueueRequestsFromMapFunc(clusterSecretResourceMapper))
+		}}, handler.EnqueueRequestsFromMapFunc(clusterSecretResourceMapper))
 
 	// Inspect cluster to verify availability of extra features
 	// This sets the flags that are used in subsequent checks
@@ -1324,7 +1320,7 @@ func (r *ReconcileArgoCD) setManagedNamespaces(cr *argoproj.ArgoCD) error {
 		return err
 	}
 
-	namespaces.Items = append(namespaces.Items, corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: cr.Namespace}})
+	namespaces.Items = append(namespaces.Items, corev1.Namespace{Name: cr.Namespace})
 	r.ManagedNamespaces = namespaces
 	return nil
 }

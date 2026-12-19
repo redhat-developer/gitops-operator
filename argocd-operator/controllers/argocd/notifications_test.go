@@ -116,8 +116,8 @@ func TestReconcileNotifications_CreateRoleBinding(t *testing.T) {
 	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, runtimeObjs)
 	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
-	role := &rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "role-name"}}
-	sa := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa-name"}}
+	role := &rbacv1.Role{Name: "role-name"}
+	sa := &v1.ServiceAccount{Name: "sa-name"}
 
 	err := r.reconcileNotificationsRoleBinding(a, role, sa)
 	assert.NoError(t, err)
@@ -193,8 +193,8 @@ func TestReconcileNotifications_CreateClusterRoleBinding(t *testing.T) {
 	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, runtimeObjs)
 	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
-	clusterRole := &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: "cluster-role-name"}}
-	sa := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa-name", Namespace: a.Namespace}}
+	clusterRole := &rbacv1.ClusterRole{Name: "cluster-role-name"}
+	sa := &v1.ServiceAccount{Name: "sa-name", Namespace: a.Namespace}
 
 	err := r.reconcileNotificationsClusterRoleBinding(a, clusterRole, sa)
 	assert.NoError(t, err)
@@ -290,14 +290,10 @@ func TestReconcileNotifications_Deployments_Command(t *testing.T) {
 				os.Unsetenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES")
 			}
 			ns1 := v1.Namespace{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "foo",
-				},
+				Name: "foo",
 			}
 			ns2 := v1.Namespace{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "bar",
-				},
+				Name: "bar",
 			}
 			resObjs := []client.Object{a, &ns1, &ns2}
 			subresObjs := []client.Object{a}
@@ -382,11 +378,9 @@ func TestReconcileNotifications_CreateDeployments(t *testing.T) {
 		Resources:  v1.ResourceRequirements{},
 		WorkingDir: "/app",
 		LivenessProbe: &v1.Probe{
-			ProbeHandler: v1.ProbeHandler{
-				TCPSocket: &v1.TCPSocketAction{
-					Port: intstr.IntOrString{
-						IntVal: int32(9001),
-					},
+			TCPSocket: &v1.TCPSocketAction{
+				Port: intstr.IntOrString{
+					IntVal: int32(9001),
 				},
 			},
 		},
@@ -399,21 +393,15 @@ func TestReconcileNotifications_CreateDeployments(t *testing.T) {
 	volumes := []v1.Volume{
 		{
 			Name: "tls-certs",
-			VolumeSource: v1.VolumeSource{
-				ConfigMap: &v1.ConfigMapVolumeSource{
-					LocalObjectReference: v1.LocalObjectReference{
-						Name: "argocd-tls-certs-cm",
-					},
-				},
+			ConfigMap: &v1.ConfigMapVolumeSource{
+				Name: "argocd-tls-certs-cm",
 			},
 		},
 		{
 			Name: "argocd-repo-server-tls",
-			VolumeSource: v1.VolumeSource{
-				Secret: &v1.SecretVolumeSource{
-					SecretName: "argocd-repo-server-tls",
-					Optional:   new(true),
-				},
+			Secret: &v1.SecretVolumeSource{
+				SecretName: "argocd-repo-server-tls",
+				Optional:   new(true),
 			},
 		},
 	}
@@ -922,17 +910,13 @@ func TestArgoCDNotifications_getNotificationsSourceNamespaces(t *testing.T) {
 func TestArgoCDNotifications_setManagedNotificationsSourceNamespaces(t *testing.T) {
 	a := makeTestArgoCD()
 	ns1 := v1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "test-namespace-1",
-			Labels: map[string]string{
-				common.ArgoCDNotificationsManagedByClusterArgoCDLabel: testNamespace,
-			},
+		Name: "test-namespace-1",
+		Labels: map[string]string{
+			common.ArgoCDNotificationsManagedByClusterArgoCDLabel: testNamespace,
 		},
 	}
 	ns2 := v1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "test-namespace-2",
-		},
+		Name: "test-namespace-2",
 	}
 
 	resObjs := []client.Object{a, &ns1, &ns2}

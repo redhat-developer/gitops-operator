@@ -12,7 +12,6 @@ import (
 	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/uuid"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -20,7 +19,6 @@ import (
 var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 	Context("1-086_validate_default_argocd_role", func() {
-		// TODO: check if this test can use a new ArgoCD instance instead of the default openshift-gitops instance
 
 		var (
 			ctx       context.Context
@@ -34,7 +32,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			ctx = context.Background()
 		})
 
-		It("verifies that Argo CD roles are defined as expected in argocd-rbac-cm, based on values in ArgoCD .spec.rbac.defaultPolicy", Label("openshift"), func() {
+		// Uses the default openshift-gitops instance on purpose: it verifies the RBAC values that instance is
+		// created with. It only reads the instance, so it can run in parallel.
+		It("verifies that the default openshift-gitops instance defines the expected roles in argocd-rbac-cm", Label("openshift"), func() {
 
 			By("verifying default ArgoCD in openshift-gitops is running and has defined expected RBAC values in ConfigMap argocd-rbac-cm")
 
@@ -43,7 +43,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argocd, "5m", "5s").Should(argocdFixture.BeAvailable())
 			Expect(argocd.Spec.Server.Route.Enabled).To(BeTrue())
 
-			configMap := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "argocd-rbac-cm", Namespace: "openshift-gitops"}}
+			configMap := &corev1.ConfigMap{Name: "argocd-rbac-cm", Namespace: "openshift-gitops"}
 			Eventually(configMap).Should(k8sFixture.ExistByName())
 			Expect(configMap).To(
 				And(
@@ -55,6 +55,9 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(strings.TrimSpace(configMap.Data["policy.csv"])).To(Equal("g, system:cluster-admins, role:admin\ng, cluster-admins, role:admin"))
 			Expect(configMap.Data["policy.default"]).To(Equal(""))
 			Expect(configMap.Data["scopes"]).To(Equal("[groups]"))
+		})
+
+		It("verifies that Argo CD roles are defined as expected in argocd-rbac-cm, based on values in ArgoCD .spec.rbac.defaultPolicy", func() {
 
 			By("creating 3 ArgoCD instances in 3 different namespaces, with different RBAC policies")
 
@@ -66,42 +69,25 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			DeferCleanup(cleanup3)
 
 			argoCD_default_policy := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd-default-policy", Namespace: test_1_086_customNS.Name},
-				Spec: argov1beta1api.ArgoCDSpec{
-					Server: argov1beta1api.ArgoCDServerSpec{
-						Route: argov1beta1api.ArgoCDRouteSpec{
-							Enabled: true,
-						},
-					},
-				},
+				Name: "argocd-default-policy", Namespace: test_1_086_customNS.Name,
 			}
 			Expect(k8sClient.Create(ctx, argoCD_default_policy)).To(Succeed())
 
 			argoCD_default_policy_empty := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd-default-policy-empty", Namespace: test_1_086_custom2NS.Name},
+				Name: "argocd-default-policy-empty", Namespace: test_1_086_custom2NS.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					RBAC: argov1beta1api.ArgoCDRBACSpec{
 						DefaultPolicy: new(""),
-					},
-					Server: argov1beta1api.ArgoCDServerSpec{
-						Route: argov1beta1api.ArgoCDRouteSpec{
-							Enabled: true,
-						},
 					},
 				},
 			}
 			Expect(k8sClient.Create(ctx, argoCD_default_policy_empty)).To(Succeed())
 
 			argoCD_default_policy_admin := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{Name: "argocd-default-policy-admin", Namespace: test_1_086_custom3NS.Name},
+				Name: "argocd-default-policy-admin", Namespace: test_1_086_custom3NS.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					RBAC: argov1beta1api.ArgoCDRBACSpec{
 						DefaultPolicy: new("role:admin"),
-					},
-					Server: argov1beta1api.ArgoCDServerSpec{
-						Route: argov1beta1api.ArgoCDRouteSpec{
-							Enabled: true,
-						},
 					},
 				},
 			}
@@ -115,7 +101,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 
 			By("verifying argocd-rbac-cm ConfigMap contains the expected values in each namespace")
 
-			configMap_test_1_086_custom := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "argocd-rbac-cm", Namespace: test_1_086_customNS.Name}}
+			configMap_test_1_086_custom := &corev1.ConfigMap{Name: "argocd-rbac-cm", Namespace: test_1_086_customNS.Name}
 			Eventually(configMap_test_1_086_custom).Should(k8sFixture.ExistByName())
 			Expect(configMap_test_1_086_custom).To(
 				And(
@@ -128,7 +114,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(configMap_test_1_086_custom.Data["policy.default"]).To(Equal("role:readonly"))
 			Expect(configMap_test_1_086_custom.Data["scopes"]).To(Equal("[groups]"))
 
-			configMap_test_1_086_custom2 := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "argocd-rbac-cm", Namespace: test_1_086_custom2NS.Name}}
+			configMap_test_1_086_custom2 := &corev1.ConfigMap{Name: "argocd-rbac-cm", Namespace: test_1_086_custom2NS.Name}
 			Eventually(configMap_test_1_086_custom2).Should(k8sFixture.ExistByName())
 			Expect(configMap_test_1_086_custom2).To(
 				And(
@@ -141,7 +127,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(configMap_test_1_086_custom2.Data["policy.default"]).To(Equal(""))
 			Expect(configMap_test_1_086_custom2.Data["scopes"]).To(Equal("[groups]"))
 
-			configMap_test_1_086_custom3 := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "argocd-rbac-cm", Namespace: test_1_086_custom3NS.Name}}
+			configMap_test_1_086_custom3 := &corev1.ConfigMap{Name: "argocd-rbac-cm", Namespace: test_1_086_custom3NS.Name}
 			Eventually(configMap_test_1_086_custom3).Should(k8sFixture.ExistByName())
 			Expect(configMap_test_1_086_custom3).To(
 				And(

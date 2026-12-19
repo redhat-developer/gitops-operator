@@ -11,9 +11,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
-	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/redhat-developer/gitops-operator/argocd-operator/common"
@@ -125,23 +123,19 @@ func StartServer(ctx context.Context, k8sClient client.Client, ns *corev1.Namesp
 	}
 
 	tlsSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      serverName + "-tls",
-			Namespace: ns.Name,
-			Labels:    fixture.NamespaceLabels,
-		},
-		Type: corev1.SecretTypeTLS,
-		Data: tls,
+		Name:      serverName + "-tls",
+		Namespace: ns.Name,
+		Labels:    fixture.NamespaceLabels,
+		Type:      corev1.SecretTypeTLS,
+		Data:      tls,
 	}
 	Expect(k8sClient.Create(ctx, tlsSecret)).To(Succeed())
 
 	httpCredentialsSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      serverName + "-http-credentials",
-			Namespace: ns.Name,
-			Labels:    fixture.NamespaceLabels,
-		},
-		Type: corev1.SecretTypeOpaque,
+		Name:      serverName + "-http-credentials",
+		Namespace: ns.Name,
+		Labels:    fixture.NamespaceLabels,
+		Type:      corev1.SecretTypeOpaque,
 		StringData: map[string]string{
 			"username": gitUsername,
 			"password": httpPassword,
@@ -150,12 +144,10 @@ func StartServer(ctx context.Context, k8sClient client.Client, ns *corev1.Namesp
 	Expect(k8sClient.Create(ctx, httpCredentialsSecret)).To(Succeed())
 
 	sshCredentialsSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      serverName + "-ssh-credentials",
-			Namespace: ns.Name,
-			Labels:    fixture.NamespaceLabels,
-		},
-		Type: corev1.SecretTypeOpaque,
+		Name:      serverName + "-ssh-credentials",
+		Namespace: ns.Name,
+		Labels:    fixture.NamespaceLabels,
+		Type:      corev1.SecretTypeOpaque,
 		Data: map[string][]byte{
 			"ssh-privatekey": sshKeys.privateKeyPEM,
 			"ssh-publickey":  []byte(strings.TrimSpace(sshKeys.publicKey)),
@@ -164,20 +156,18 @@ func StartServer(ctx context.Context, k8sClient client.Client, ns *corev1.Namesp
 	Expect(k8sClient.Create(ctx, sshCredentialsSecret)).To(Succeed())
 
 	pod := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      serverName,
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				fixture.E2ETestLabelsKey:       fixture.E2ETestLabelsValue,
-				"app.kubernetes.io/name":       serverName,
-				"app.kubernetes.io/component":  "git-server",
-				"app.kubernetes.io/instance":   serverName,
-				"app.kubernetes.io/managed-by": "argocd-operator-e2e",
-			},
+		Name:      serverName,
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			fixture.E2ETestLabelsKey:       fixture.E2ETestLabelsValue,
+			"app.kubernetes.io/name":       serverName,
+			"app.kubernetes.io/component":  "git-server",
+			"app.kubernetes.io/instance":   serverName,
+			"app.kubernetes.io/managed-by": "argocd-operator-e2e",
 		},
 		Spec: corev1.PodSpec{
 			SecurityContext: &corev1.PodSecurityContext{
-				FSGroup: ptr.To(int64(1000)),
+				FSGroup: new(int64(1000)),
 			},
 			Containers: []corev1.Container{
 				{
@@ -196,44 +186,34 @@ func StartServer(ctx context.Context, k8sClient client.Client, ns *corev1.Namesp
 						{Name: "ssh-credentials", MountPath: "/etc/gitea/credentials/ssh", ReadOnly: true},
 					},
 					ReadinessProbe: &corev1.Probe{
-						ProbeHandler: corev1.ProbeHandler{
-							TCPSocket: &corev1.TCPSocketAction{
-								Port: intstr.FromInt32(httpPort),
-							},
+						TCPSocket: &corev1.TCPSocketAction{
+							Port: intstr.FromInt32(httpPort),
 						},
 						InitialDelaySeconds: 10,
 						PeriodSeconds:       5,
 					},
 					SecurityContext: &corev1.SecurityContext{
-						RunAsUser:  ptr.To(int64(1000)),
-						RunAsGroup: ptr.To(int64(1000)),
+						RunAsUser:  new(int64(1000)),
+						RunAsGroup: new(int64(1000)),
 					},
 				},
 			},
 			Volumes: []corev1.Volume{
 				{
-					Name: "data",
-					VolumeSource: corev1.VolumeSource{
-						EmptyDir: &corev1.EmptyDirVolumeSource{},
-					},
+					Name:     "data",
+					EmptyDir: &corev1.EmptyDirVolumeSource{},
 				},
 				{
-					Name: "tls",
-					VolumeSource: corev1.VolumeSource{
-						Secret: &corev1.SecretVolumeSource{SecretName: tlsSecret.Name},
-					},
+					Name:   "tls",
+					Secret: &corev1.SecretVolumeSource{SecretName: tlsSecret.Name},
 				},
 				{
-					Name: "http-credentials",
-					VolumeSource: corev1.VolumeSource{
-						Secret: &corev1.SecretVolumeSource{SecretName: httpCredentialsSecret.Name},
-					},
+					Name:   "http-credentials",
+					Secret: &corev1.SecretVolumeSource{SecretName: httpCredentialsSecret.Name},
 				},
 				{
-					Name: "ssh-credentials",
-					VolumeSource: corev1.VolumeSource{
-						Secret: &corev1.SecretVolumeSource{SecretName: sshCredentialsSecret.Name},
-					},
+					Name:   "ssh-credentials",
+					Secret: &corev1.SecretVolumeSource{SecretName: sshCredentialsSecret.Name},
 				},
 			},
 		},
@@ -241,11 +221,9 @@ func StartServer(ctx context.Context, k8sClient client.Client, ns *corev1.Namesp
 	Expect(k8sClient.Create(ctx, pod)).To(Succeed())
 
 	service := &corev1.Service{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      serverName,
-			Namespace: ns.Name,
-			Labels:    fixture.NamespaceLabels,
-		},
+		Name:      serverName,
+		Namespace: ns.Name,
+		Labels:    fixture.NamespaceLabels,
 		Spec: corev1.ServiceSpec{
 			Type: corev1.ServiceTypeLoadBalancer,
 			Selector: map[string]string{
@@ -332,12 +310,10 @@ func (s *Server) httpRepoURLPrefix() string {
 func (s *Server) repoCredentialsSecrets(namespace string) []*corev1.Secret {
 	return []*corev1.Secret{
 		{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      serverName + "-argocd-ssh-repo-creds",
-				Namespace: namespace,
-				Labels: map[string]string{
-					common.ArgoCDSecretTypeLabel: "repo-creds",
-				},
+			Name:      serverName + "-argocd-ssh-repo-creds",
+			Namespace: namespace,
+			Labels: map[string]string{
+				common.ArgoCDSecretTypeLabel: "repo-creds",
 			},
 			StringData: map[string]string{
 				"type":          "git",
@@ -346,12 +322,10 @@ func (s *Server) repoCredentialsSecrets(namespace string) []*corev1.Secret {
 			},
 		},
 		{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      serverName + "-argocd-ssh-repo-write-creds",
-				Namespace: namespace,
-				Labels: map[string]string{
-					common.ArgoCDSecretTypeLabel: "repo-write-creds",
-				},
+			Name:      serverName + "-argocd-ssh-repo-write-creds",
+			Namespace: namespace,
+			Labels: map[string]string{
+				common.ArgoCDSecretTypeLabel: "repo-write-creds",
 			},
 			StringData: map[string]string{
 				"type":          "git",
@@ -360,12 +334,10 @@ func (s *Server) repoCredentialsSecrets(namespace string) []*corev1.Secret {
 			},
 		},
 		{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      serverName + "-argocd-http-repo-creds",
-				Namespace: namespace,
-				Labels: map[string]string{
-					common.ArgoCDSecretTypeLabel: "repo-creds",
-				},
+			Name:      serverName + "-argocd-http-repo-creds",
+			Namespace: namespace,
+			Labels: map[string]string{
+				common.ArgoCDSecretTypeLabel: "repo-creds",
 			},
 			StringData: map[string]string{
 				"type":     "git",
@@ -375,12 +347,10 @@ func (s *Server) repoCredentialsSecrets(namespace string) []*corev1.Secret {
 			},
 		},
 		{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      serverName + "-argocd-http-repo-write-creds",
-				Namespace: namespace,
-				Labels: map[string]string{
-					common.ArgoCDSecretTypeLabel: "repo-write-creds",
-				},
+			Name:      serverName + "-argocd-http-repo-write-creds",
+			Namespace: namespace,
+			Labels: map[string]string{
+				common.ArgoCDSecretTypeLabel: "repo-write-creds",
 			},
 			StringData: map[string]string{
 				"type":     "git",

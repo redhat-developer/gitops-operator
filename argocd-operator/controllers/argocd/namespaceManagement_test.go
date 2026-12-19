@@ -33,10 +33,8 @@ func TestReconcileNamespaceManagement_FeatureEnabled(t *testing.T) {
 
 	// Allowed NamespaceManagement
 	nm := &argoproj.NamespaceManagement{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "namespace-mgmt",
-			Namespace: "managed-ns",
-		},
+		Name:      "namespace-mgmt",
+		Namespace: "managed-ns",
 		Spec: argoproj.NamespaceManagementSpec{
 			ManagedBy: a.Namespace,
 		},
@@ -44,10 +42,8 @@ func TestReconcileNamespaceManagement_FeatureEnabled(t *testing.T) {
 
 	// Disallowed NamespaceManagement
 	nmDisallowed := &argoproj.NamespaceManagement{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "namespace-mgmt-disallowed",
-			Namespace: "disallowed-ns",
-		},
+		Name:      "namespace-mgmt-disallowed",
+		Namespace: "disallowed-ns",
 		Spec: argoproj.NamespaceManagementSpec{
 			ManagedBy: a.Namespace,
 		},
@@ -148,10 +144,8 @@ func TestHandleFeatureDisable_NamespaceCRsExistButNoMatch(t *testing.T) {
 
 	// Create a NamespaceManagement CR that is managed by a different ArgoCD instance
 	nm := &argoproj.NamespaceManagement{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "nm1",
-			Namespace: "ns-1",
-		},
+		Name:      "nm1",
+		Namespace: "ns-1",
 		Spec: argoproj.NamespaceManagementSpec{
 			ManagedBy: "other-argocd",
 		},
@@ -176,21 +170,17 @@ func TestHandleFeatureDisable_NamespaceMatchesPattern_RBACDeleted(t *testing.T) 
 	}
 
 	nm := &argoproj.NamespaceManagement{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "nm1",
-			Namespace: "ns-1",
-		},
+		Name:      "nm1",
+		Namespace: "ns-1",
 		Spec: argoproj.NamespaceManagementSpec{
 			ManagedBy: "argocd",
 		},
 	}
 
 	ns := &corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "ns-1",
-			Labels: map[string]string{
-				"some": "label",
-			},
+		Name: "ns-1",
+		Labels: map[string]string{
+			"some": "label",
 		},
 	}
 
@@ -218,21 +208,17 @@ func TestHandleFeatureDisable_SkipManagedByLabel(t *testing.T) {
 	}
 
 	nm := &argoproj.NamespaceManagement{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "nm1",
-			Namespace: "ns-managed",
-		},
+		Name:      "nm1",
+		Namespace: "ns-managed",
 		Spec: argoproj.NamespaceManagementSpec{
 			ManagedBy: a.Namespace,
 		},
 	}
 
 	ns := &corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "ns-managed",
-			Labels: map[string]string{
-				common.ArgoCDManagedByLabel: a.Namespace,
-			},
+		Name: "ns-managed",
+		Labels: map[string]string{
+			common.ArgoCDManagedByLabel: a.Namespace,
 		},
 	}
 
@@ -267,21 +253,17 @@ func TestHandleFeatureDisable_ManagedByLabelOfOtherInstance_RBACDeleted(t *testi
 	}
 
 	nm := &argoproj.NamespaceManagement{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "nm1",
-			Namespace: "ns-managed",
-		},
+		Name:      "nm1",
+		Namespace: "ns-managed",
 		Spec: argoproj.NamespaceManagementSpec{
 			ManagedBy: a.Namespace,
 		},
 	}
 
 	ns := &corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "ns-managed",
-			Labels: map[string]string{
-				common.ArgoCDManagedByLabel: "other-argocd",
-			},
+		Name: "ns-managed",
+		Labels: map[string]string{
+			common.ArgoCDManagedByLabel: "other-argocd",
 		},
 	}
 
@@ -317,19 +299,15 @@ func TestHandleFeatureDisable_StatusUpdateFailureIsReturned(t *testing.T) {
 	}
 
 	nm := &argoproj.NamespaceManagement{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "nm1",
-			Namespace: "ns-1",
-		},
+		Name:      "nm1",
+		Namespace: "ns-1",
 		Spec: argoproj.NamespaceManagementSpec{
 			ManagedBy: a.Namespace,
 		},
 	}
 
 	ns := &corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "ns-1",
-		},
+		Name: "ns-1",
 	}
 
 	resObjs := []client.Object{a, nm, ns}
@@ -362,10 +340,8 @@ func TestHandleFeatureDisable_NoPatternMatch(t *testing.T) {
 	}
 
 	nm := &argoproj.NamespaceManagement{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "nm1",
-			Namespace: "dev-ns",
-		},
+		Name:      "nm1",
+		Namespace: "dev-ns",
 		Spec: argoproj.NamespaceManagementSpec{
 			ManagedBy: "argocd",
 		},
@@ -430,7 +406,7 @@ func TestIsNamespaceLabelledManagedBy(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			ns := &corev1.Namespace{
-				ObjectMeta: metav1.ObjectMeta{Name: "test-ns", Labels: test.labels},
+				Name: "test-ns", Labels: test.labels,
 			}
 			assert.Equal(t, test.expected, isNamespaceLabelledManagedBy(ns, test.argocdNamespace))
 		})
@@ -538,10 +514,8 @@ func TestReconcileNamespaceManagement_DifferentManagedBy(t *testing.T) {
 	})
 
 	nmOther := &argoproj.NamespaceManagement{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "namespace-mgmt-other",
-			Namespace: "managed-ns",
-		},
+		Name:      "namespace-mgmt-other",
+		Namespace: "managed-ns",
 		Spec: argoproj.NamespaceManagementSpec{
 			ManagedBy: "some-other-argocd",
 		},
@@ -577,10 +551,8 @@ func TestReconcileNamespaceManagement_ExplicitlyDisallowed(t *testing.T) {
 		}
 	})
 	nm := &argoproj.NamespaceManagement{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "namespace-mgmt-deny",
-			Namespace: "deny-ns",
-		},
+		Name:      "namespace-mgmt-deny",
+		Namespace: "deny-ns",
 		Spec: argoproj.NamespaceManagementSpec{
 			ManagedBy: a.Namespace,
 		},
@@ -636,10 +608,8 @@ func TestReconcileNamespaceManagement_StatusUpdateFailure(t *testing.T) {
 		}
 	})
 	nm := &argoproj.NamespaceManagement{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "namespace-mgmt",
-			Namespace: "managed-ns",
-		},
+		Name:      "namespace-mgmt",
+		Namespace: "managed-ns",
 		Spec: argoproj.NamespaceManagementSpec{
 			ManagedBy: a.Namespace,
 		},
@@ -693,10 +663,8 @@ func TestReconcileNamespaceManagement_DeduplicateNamespaces(t *testing.T) {
 	})
 
 	nm := &argoproj.NamespaceManagement{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "nm1",
-			Namespace: "ns-1",
-		},
+		Name:      "nm1",
+		Namespace: "ns-1",
 		Spec: argoproj.NamespaceManagementSpec{
 			ManagedBy: a.Namespace,
 		},
@@ -714,7 +682,7 @@ func TestReconcileNamespaceManagement_DeduplicateNamespaces(t *testing.T) {
 
 	r.ManagedNamespaces = &corev1.NamespaceList{
 		Items: []corev1.Namespace{
-			{ObjectMeta: metav1.ObjectMeta{Name: "ns-1"}},
+			{Name: "ns-1"},
 		},
 	}
 

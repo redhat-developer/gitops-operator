@@ -94,11 +94,9 @@ func ReconcilePrincipalNetworkPolicy(c client.Client, compName string, cr *argop
 
 func buildPrincipalNetworkPolicy(compName string, cr *argoproj.ArgoCD) *networkingv1.NetworkPolicy {
 	return &networkingv1.NetworkPolicy{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%s", generateAgentResourceName(cr.Name, compName), principalNetworkPolicySuffix),
-			Namespace: cr.Namespace,
-			Labels:    buildLabelsForAgentPrincipal(cr.Name, compName),
-		},
+		Name:      fmt.Sprintf("%s-%s", generateAgentResourceName(cr.Name, compName), principalNetworkPolicySuffix),
+		Namespace: cr.Namespace,
+		Labels:    buildLabelsForAgentPrincipal(cr.Name, compName),
 	}
 }
 

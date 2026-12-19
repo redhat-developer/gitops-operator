@@ -47,10 +47,8 @@ func (r *NotificationsConfigurationReconciler) reconcileNotificationsConfigmap(c
 	}
 
 	NotificationsConfigMap := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      ArgoCDNotificationsConfigMap,
-			Namespace: ns,
-		},
+		Name:      ArgoCDNotificationsConfigMap,
+		Namespace: ns,
 	}
 	if err := argoutil.FetchObject(r.Client, ns, NotificationsConfigMap.Name, NotificationsConfigMap); err != nil {
 		if !errors.IsNotFound(err) {

@@ -3,6 +3,7 @@ package argocd
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -79,15 +80,11 @@ func (r *ReconcileArgoCD) reconcileCommitServerDeployment(cr *argoproj.ArgoCD) e
 	}
 
 	if cr.Spec.CommitServer.Annotations != nil {
-		for key, value := range cr.Spec.CommitServer.Annotations {
-			deploy.Spec.Template.Annotations[key] = value
-		}
+		maps.Copy(deploy.Spec.Template.Annotations, cr.Spec.CommitServer.Annotations)
 	}
 
 	if cr.Spec.CommitServer.Labels != nil {
-		for key, value := range cr.Spec.CommitServer.Labels {
-			deploy.Spec.Template.Labels[key] = value
-		}
+		maps.Copy(deploy.Spec.Template.Labels, cr.Spec.CommitServer.Labels)
 	}
 
 	deploy.Spec.Template.Spec.Containers = []corev1.Container{{
@@ -107,22 +104,18 @@ func (r *ReconcileArgoCD) reconcileCommitServerDeployment(cr *argoproj.ArgoCD) e
 			},
 		},
 		LivenessProbe: &corev1.Probe{
-			ProbeHandler: corev1.ProbeHandler{
-				HTTPGet: &corev1.HTTPGetAction{
-					Path: "/healthz?full=true",
-					Port: intstr.FromInt32(common.ArgoCDDefaultCommitServerMetricsPort),
-				},
+			HTTPGet: &corev1.HTTPGetAction{
+				Path: "/healthz?full=true",
+				Port: intstr.FromInt32(common.ArgoCDDefaultCommitServerMetricsPort),
 			},
 			InitialDelaySeconds: 30,
 			PeriodSeconds:       30,
 			TimeoutSeconds:      5,
 		},
 		ReadinessProbe: &corev1.Probe{
-			ProbeHandler: corev1.ProbeHandler{
-				HTTPGet: &corev1.HTTPGetAction{
-					Path: "/healthz",
-					Port: intstr.FromInt32(common.ArgoCDDefaultCommitServerMetricsPort),
-				},
+			HTTPGet: &corev1.HTTPGetAction{
+				Path: "/healthz",
+				Port: intstr.FromInt32(common.ArgoCDDefaultCommitServerMetricsPort),
 			},
 			InitialDelaySeconds: 5,
 			PeriodSeconds:       10,
@@ -134,45 +127,29 @@ func (r *ReconcileArgoCD) reconcileCommitServerDeployment(cr *argoproj.ArgoCD) e
 	deploy.Spec.Template.Spec.Volumes = []corev1.Volume{
 		{
 			Name: "ssh-known-hosts",
-			VolumeSource: corev1.VolumeSource{
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: common.ArgoCDKnownHostsConfigMapName,
-					},
-				},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name: common.ArgoCDKnownHostsConfigMapName,
 			},
 		},
 		{
 			Name: "tls-certs",
-			VolumeSource: corev1.VolumeSource{
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: common.ArgoCDTLSCertsConfigMapName,
-					},
-				},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name: common.ArgoCDTLSCertsConfigMapName,
 			},
 		},
 		{
 			Name: "gpg-keys",
-			VolumeSource: corev1.VolumeSource{
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: common.ArgoCDGPGKeysConfigMapName,
-					},
-				},
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name: common.ArgoCDGPGKeysConfigMapName,
 			},
 		},
 		{
-			Name: "gpg-keyring",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "gpg-keyring",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 		{
-			Name: "tmp",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{},
-			},
+			Name:     "tmp",
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
 		},
 	}
 
@@ -340,10 +317,8 @@ func (r *ReconcileArgoCD) reconcileArgoCDCommitServerNetworkPolicy(cr *argoproj.
 	shouldExist := UseCommitServer(cr)
 
 	existing := &networkingv1.NetworkPolicy{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      desired.Name,
-			Namespace: cr.Namespace,
-		},
+		Name:      desired.Name,
+		Namespace: cr.Namespace,
 	}
 
 	if err := controllerutil.SetControllerReference(cr, desired, r.Scheme); err != nil {

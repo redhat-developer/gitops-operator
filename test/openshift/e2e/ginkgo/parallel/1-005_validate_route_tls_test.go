@@ -29,7 +29,6 @@ import (
 	secretFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/secret"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -59,10 +58,8 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			By("creating Argo CD with server and appset controller webhook routes")
 
 			argoCD := &argov1beta1api.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "example",
-					Namespace: ns.Name,
-				},
+				Name:      "example",
+				Namespace: ns.Name,
 				Spec: argov1beta1api.ArgoCDSpec{
 					Server: argov1beta1api.ArgoCDServerSpec{
 						Route: argov1beta1api.ArgoCDRouteSpec{
@@ -88,7 +85,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Eventually(argoCD, "2m", "5s").Should(
 				And(argocdFixture.HaveApplicationSetControllerStatus("Running"), argocdFixture.HaveServerStatus("Running")))
 
-			serverRoute := &routev1.Route{ObjectMeta: metav1.ObjectMeta{Name: "example-server", Namespace: ns.Name}}
+			serverRoute := &routev1.Route{Name: "example-server", Namespace: ns.Name}
 			Eventually(serverRoute).Should(k8sFixture.ExistByName())
 			Expect(serverRoute.Spec.To.Kind).To(Equal("Service"))
 			Expect(serverRoute.Spec.To.Name).To(Equal("example-server"))
@@ -96,7 +93,7 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			Expect(serverRoute.Spec.TLS.InsecureEdgeTerminationPolicy).To(Equal(routev1.InsecureEdgeTerminationPolicyRedirect))
 			Expect(serverRoute.Spec.TLS.Termination).To(Equal(routev1.TLSTerminationReencrypt))
 
-			webhookRoute := &routev1.Route{ObjectMeta: metav1.ObjectMeta{Name: "example-appset-webhook", Namespace: ns.Name}}
+			webhookRoute := &routev1.Route{Name: "example-appset-webhook", Namespace: ns.Name}
 			Eventually(webhookRoute).Should(k8sFixture.ExistByName())
 			Expect(webhookRoute.Spec.To.Kind).To(Equal("Service"))
 			Expect(webhookRoute.Spec.To.Name).To(Equal("example-applicationset-controller"))
@@ -319,11 +316,9 @@ Xq+NinfrqOLJkIZ/u/PJu4KqN3M=
 -----END PRIVATE KEY-----`
 
 			tlsDataSecret := &corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "tls-data-secret",
-					Namespace: ns.Name,
-				},
-				Type: corev1.SecretTypeTLS,
+				Name:      "tls-data-secret",
+				Namespace: ns.Name,
+				Type:      corev1.SecretTypeTLS,
 				Data: map[string][]byte{
 					"tls.crt": ([]byte)(tlsCRTForSecret),
 					"tls.key": ([]byte)(tlsKeyForSecret),
