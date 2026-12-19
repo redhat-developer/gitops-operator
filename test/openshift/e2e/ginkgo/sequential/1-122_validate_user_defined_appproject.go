@@ -39,11 +39,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 	Context("1-122_validate_user_defined_appproject", func() {
 
 		var (
-			k8sClient    client.Client
-			ctx          context.Context
-			ns           *corev1.Namespace
-			cleanupFunc  func()
-			cleanupFuncs []func()
+			k8sClient client.Client
+			ctx       context.Context
 		)
 
 		BeforeEach(func() {
@@ -53,26 +50,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			ctx = context.Background()
 		})
 
-		AfterEach(func() {
-			// Clean up all additional namespaces
-			for _, cleanup := range cleanupFuncs {
-				if cleanup != nil {
-					cleanup()
-				}
-			}
-			cleanupFuncs = nil
-
-			if cleanupFunc != nil {
-				cleanupFunc()
-			}
-
-			fixture.OutputDebugOnFail(ns)
-		})
-
 		It("verifies creating and configuring a user-defined AppProject instance with target namespaces and Application CR referencing it", func() {
 
 			By("creating namespace-scoped Argo CD instance")
-			ns, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			ns := fixture.CreatePerTestNs()
 
 			argoCD := &argov1beta1api.ArgoCD{
 				Name: "argocd", Namespace: ns.Name,
@@ -86,7 +67,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("creating target namespace for deployment")
 			var targetNS *corev1.Namespace
 			targetNS, targetCleanup := fixture.CreateManagedNamespaceWithCleanupFunc(ns.Name+"-target", ns.Name)
-			cleanupFuncs = append(cleanupFuncs, targetCleanup)
+			DeferCleanup(targetCleanup)
 
 			By("creating and configuring a user-defined AppProject instance with the target namespace")
 			appProjectName := "user-defined-project"
