@@ -1501,13 +1501,6 @@ func (r *ReconcileArgoCD) cleanupUnmanagedSourceNamespaceResources(cr *argoproj.
 		}
 		return true, nil
 	}
-	// Remove managed-by-cluster-argocd from the namespace
-	delete(namespace.Labels, common.ArgoCDManagedByClusterArgoCDLabel)
-	argoutil.LogResourceUpdate(log, &namespace, "removing 'managed-by-cluster-argocd' label from umanaged source namespace")
-	if err := r.Update(context.TODO(), &namespace); err != nil {
-		log.Error(err, fmt.Sprintf("failed to remove label from namespace [%s]", namespace.Name))
-	}
-
 	// Delete Roles for SourceNamespaces
 	existingRole := v1.Role{}
 	roleName := getRoleNameForApplicationSourceNamespaces(namespace.Name, cr)
@@ -1551,6 +1544,20 @@ func (r *ReconcileArgoCD) cleanupUnmanagedSourceNamespaceResources(cr *argoproj.
 			}
 		}
 	}
+
+	// Remove managed-by-cluster-argocd from the namespace only once the Role/RoleBinding cleanup
+	// above has fully completed. The Argo CD controller rebuilds ManagedSourceNamespaces from this
+	// label on each reconcile, so removing it early -- while an Image-Updater-owned Role or
+	// RoleBinding was left in place -- would stop removeUnmanagedSourceNamespaceResources from ever
+	// revisiting this namespace to finish the cleanup.
+	if fullyCleaned {
+		delete(namespace.Labels, common.ArgoCDManagedByClusterArgoCDLabel)
+		argoutil.LogResourceUpdate(log, &namespace, "removing 'managed-by-cluster-argocd' label from umanaged source namespace")
+		if err := r.Update(context.TODO(), &namespace); err != nil {
+			log.Error(err, fmt.Sprintf("failed to remove label from namespace [%s]", namespace.Name))
+		}
+	}
+
 	return fullyCleaned, nil
 }
 

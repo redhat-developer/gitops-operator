@@ -19,9 +19,11 @@ import (
 	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
 
 	corev1 "k8s.io/api/core/v1"
+	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
 	testclient "k8s.io/client-go/kubernetes/fake"
 	apiregistrationv1 "k8s.io/kube-aggregator/pkg/apis/apiregistration/v1"
 
@@ -2102,4 +2104,41 @@ func TestReconcileResources_SchedulesRetryWhenImageUpdaterAPICheckFails(t *testi
 	err := r.reconcileResources(a, &argoproj.ArgoCDStatus{})
 	assert.ErrorIs(t, err, errImageUpdaterAPICheckPending,
 		"reconcileResources must propagate the pending CRD check as an error so the reconcile is requeued with backoff")
+}
+
+// TestCleanupUnmanagedSourceNamespaceResources_KeepsManagedByLabelWhenImageUpdaterRBACRemains is a
+// regression test for a CodeRabbit finding on GITOPS-12032: cleanupUnmanagedSourceNamespaceResources
+// used to remove the managed-by-cluster-argocd label from the namespace before checking whether an
+// Image-Updater-owned Role/RoleBinding under the sourceNamespaces name had to be left in place. The
+// Argo CD controller rebuilds ManagedSourceNamespaces from that label on each reconcile, so removing
+// it early would stop removeUnmanagedSourceNamespaceResources from ever revisiting this namespace to
+// finish the cleanup once Image Updater releases the Role/RoleBinding. The label must only be
+// removed once cleanup is fully complete.
+func TestCleanupUnmanagedSourceNamespaceResources_KeepsManagedByLabelWhenImageUpdaterRBACRemains(t *testing.T) {
+	logf.SetLogger(ZapLogger(true))
+	const ns = "team-d"
+
+	a := makeTestArgoCD()
+
+	resObjs := []client.Object{a}
+	subresObjs := []client.Object{a}
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme)
+	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, []runtime.Object{})
+	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+
+	assert.NoError(t, createNamespaceManagedByClusterArgoCDLabel(r, ns, a.Namespace))
+
+	// An Image-Updater-owned Role is left under the name sourceNamespaces would otherwise reclaim.
+	role := newRoleForApplicationSourceNamespaces(ns, []rbacv1.PolicyRule{}, a)
+	role.Labels[imageUpdaterManagedNamespaceLabel] = "true"
+	assert.NoError(t, r.Create(context.TODO(), role))
+
+	fullyCleaned, err := r.cleanupUnmanagedSourceNamespaceResources(a, ns)
+	assert.NoError(t, err)
+	assert.False(t, fullyCleaned, "cleanup must report incomplete while the Image-Updater-owned Role is left in place")
+
+	namespace := &corev1.Namespace{}
+	assert.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: ns}, namespace))
+	_, labeled := namespace.Labels[common.ArgoCDManagedByClusterArgoCDLabel]
+	assert.True(t, labeled, "managed-by-cluster-argocd label must be kept until cleanup fully completes, so a later reconcile retries it")
 }

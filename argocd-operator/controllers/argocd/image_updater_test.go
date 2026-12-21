@@ -2783,3 +2783,173 @@ func TestDeleteLegacyImageUpdaterRBACForNamespace_KeepsRoleReferencedByNonFirstS
 	assert.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: legacyRole.Name, Namespace: targetNS}, &rbacv1.Role{}),
 		"legacy Role must be kept: deleting it would leave the multi-subject RoleBinding dangling for the other instance")
 }
+
+// TestDeleteLegacyImageUpdaterRBACForNamespace_KeepsBindingWithForeignSubject is a regression test
+// for a CodeRabbit follow-up on GITOPS-12032: bindingOwned (which gates deletion of the
+// legacy-named RoleBinding itself, as opposed to the Role it points at) must require every Subject
+// to belong to cr.Namespace, not just the first. A legacy-named binding whose first Subject is this
+// instance's ServiceAccount but whose second Subject belongs to a different, same-named instance
+// must not be deleted: doing so would drop that other instance's grant too.
+func TestDeleteLegacyImageUpdaterRBACForNamespace_KeepsBindingWithForeignSubject(t *testing.T) {
+	logf.SetLogger(ZapLogger(true))
+	const targetNS = "shared-target-ns-5"
+	const otherInstanceNamespace = "other-argocd-ns-5"
+
+	a := makeTestArgoCD(func(a *argoproj.ArgoCD) {
+		a.Spec.ImageUpdater.Enabled = true
+	})
+
+	resObjs := []client.Object{a}
+	subresObjs := []client.Object{a}
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme)
+	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, []runtime.Object{})
+	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+
+	// The legacy-named RoleBinding's first Subject belongs to this instance (would look "owned" if
+	// only Subjects[0] were checked), but its second Subject belongs to a different instance.
+	legacyRoleBinding := newRoleBindingForSupportNamespaces(a, targetNS)
+	legacyRoleBinding.Labels[imageUpdaterManagedNamespaceLabel] = "true"
+	legacyRoleBinding.RoleRef = rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: "some-role"}
+	legacyRoleBinding.Subjects = []rbacv1.Subject{
+		{Kind: rbacv1.ServiceAccountKind, Name: "argocd-image-updater-controller", Namespace: a.Namespace},
+		{Kind: rbacv1.ServiceAccountKind, Name: "argocd-image-updater-controller", Namespace: otherInstanceNamespace},
+	}
+	require.NoError(t, r.Create(context.TODO(), legacyRoleBinding))
+
+	migrated, err := r.deleteLegacyImageUpdaterRBACForNamespace(targetNS, a)
+	require.NoError(t, err)
+	assert.False(t, migrated, "the legacy binding must not be deleted while one of its subjects belongs to another instance")
+
+	assert.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: legacyRoleBinding.Name, Namespace: targetNS}, &rbacv1.RoleBinding{}),
+		"legacy RoleBinding must be kept: deleting it would drop the other instance's grant")
+}
+
+// TestLegacyBindingSubjectsExclusivelyOwnedBy exercises legacyBindingSubjectsExclusivelyOwnedBy
+// directly, including the branch deleteLegacyImageUpdaterRBACForNamespace's own test coverage
+// never exercises: a non-ServiceAccount Subject (e.g. User/Group), which must be skipped rather
+// than counted toward exclusive ownership.
+func TestLegacyBindingSubjectsExclusivelyOwnedBy(t *testing.T) {
+	const ns = "argocd"
+	const otherNS = "other-ns"
+
+	tests := []struct {
+		name     string
+		subjects []rbacv1.Subject
+		want     bool
+	}{
+		{
+			name:     "no subjects",
+			subjects: nil,
+			want:     false,
+		},
+		{
+			name: "only non-ServiceAccount subjects are ignored, leaving none found",
+			subjects: []rbacv1.Subject{
+				{Kind: rbacv1.UserKind, Name: "some-user", Namespace: ns},
+				{Kind: rbacv1.GroupKind, Name: "some-group"},
+			},
+			want: false,
+		},
+		{
+			name: "all ServiceAccount subjects belong to namespace",
+			subjects: []rbacv1.Subject{
+				{Kind: rbacv1.ServiceAccountKind, Name: "sa-one", Namespace: ns},
+				{Kind: rbacv1.ServiceAccountKind, Name: "sa-two", Namespace: ns},
+			},
+			want: true,
+		},
+		{
+			name: "a non-ServiceAccount subject is skipped while ServiceAccount subjects still match",
+			subjects: []rbacv1.Subject{
+				{Kind: rbacv1.UserKind, Name: "some-user", Namespace: otherNS},
+				{Kind: rbacv1.ServiceAccountKind, Name: "sa-one", Namespace: ns},
+			},
+			want: true,
+		},
+		{
+			name: "a ServiceAccount subject from another namespace breaks exclusive ownership",
+			subjects: []rbacv1.Subject{
+				{Kind: rbacv1.ServiceAccountKind, Name: "sa-one", Namespace: ns},
+				{Kind: rbacv1.ServiceAccountKind, Name: "sa-two", Namespace: otherNS},
+			},
+			want: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			binding := &rbacv1.RoleBinding{Subjects: tt.subjects}
+			assert.Equal(t, tt.want, legacyBindingSubjectsExclusivelyOwnedBy(binding, ns))
+		})
+	}
+}
+
+// TestReconcileImageUpdaterRBAC_DefersLegacyMigrationUntilReplacementBindingExists is a regression
+// test for a CodeRabbit follow-up on GITOPS-12032: reconcileImageUpdaterRoleBindingForNamespace
+// (via reconcileRoleBindingHelper) can delete an existing RoleBinding whose RoleRef no longer
+// matches and return nil without recreating it in the same call -- recreation only happens on a
+// later reconcile, once the Get there finds it missing. The per-namespace legacy-RBAC migration
+// must not run in that same pass: doing so would delete the legacy Role/RoleBinding too, leaving
+// the namespace with neither grant until the next reconcile recreates the replacement.
+func TestReconcileImageUpdaterRBAC_DefersLegacyMigrationUntilReplacementBindingExists(t *testing.T) {
+	logf.SetLogger(ZapLogger(true))
+	const targetNS = "stale-roleref-ns"
+
+	a := makeTestArgoCD(func(a *argoproj.ArgoCD) {
+		a.Spec.ImageUpdater.Enabled = true
+	})
+	allowClusterConfigNamespaces(t, a.Namespace)
+
+	resObjs := []client.Object{a}
+	subresObjs := []client.Object{a}
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme)
+	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, []runtime.Object{})
+	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+
+	require.NoError(t, createNamespace(r, a.Namespace, ""))
+	require.NoError(t, createNamespaceManagedByClusterArgoCDLabel(r, targetNS, a.Namespace))
+
+	sa, err := r.reconcileImageUpdaterServiceAccount(a)
+	require.NoError(t, err)
+	require.NotNil(t, sa)
+
+	// Simulate a namespace that still has pre-migration Image Updater RBAC under the legacy,
+	// shared name.
+	legacyRole := newRoleForApplicationSourceNamespaces(targetNS, policyRuleForRoleManagerRoleForImageUpdaterController(), a)
+	legacyRole.Labels[imageUpdaterManagedNamespaceLabel] = "true"
+	legacyRole.Labels[imageUpdaterOwnerNamespaceLabel] = a.Namespace
+	require.NoError(t, r.Create(context.TODO(), legacyRole))
+
+	legacyRoleBinding := newRoleBindingForSupportNamespaces(a, targetNS)
+	legacyRoleBinding.Labels[imageUpdaterManagedNamespaceLabel] = "true"
+	legacyRoleBinding.RoleRef = rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: legacyRole.Name}
+	legacyRoleBinding.Subjects = []rbacv1.Subject{{Kind: rbacv1.ServiceAccountKind, Name: sa.Name, Namespace: sa.Namespace}}
+	require.NoError(t, r.Create(context.TODO(), legacyRoleBinding))
+
+	// Simulate an out-of-band replacement RoleBinding, already present under the new name, whose
+	// RoleRef points at a Role that no longer exists -- reconcileImageUpdaterRoleBindingForNamespace
+	// will delete it this pass but, per the known limitation, won't recreate it until the next one.
+	newName := imageUpdaterRoleNameForNamespace(targetNS, a)
+	staleReplacementBinding := &rbacv1.RoleBinding{
+		Name:      newName,
+		Namespace: targetNS,
+		Labels:    map[string]string{imageUpdaterManagedNamespaceLabel: "true"},
+		RoleRef:   rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: "stale-role-name"},
+		Subjects:  []rbacv1.Subject{{Kind: rbacv1.ServiceAccountKind, Name: sa.Name, Namespace: sa.Namespace}},
+	}
+	require.NoError(t, r.Create(context.TODO(), staleReplacementBinding))
+
+	_, err = r.reconcileImageUpdaterRBAC(a, sa, targetNS, []string{targetNS})
+	require.NoError(t, err)
+
+	// Confirm the premise: the stale replacement binding was deleted, not recreated, in this pass.
+	err = r.Get(context.TODO(), types.NamespacedName{Name: newName, Namespace: targetNS}, &rbacv1.RoleBinding{})
+	assert.True(t, errors.IsNotFound(err), "the stale-RoleRef replacement binding should have been deleted without being recreated yet")
+
+	// The legacy Role/RoleBinding must survive: migrating them away now would leave the namespace
+	// with no Image Updater RBAC at all until the next reconcile recreates the replacement.
+	assert.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: legacyRole.Name, Namespace: targetNS}, &rbacv1.Role{}),
+		"legacy Role must be kept until the replacement RoleBinding is confirmed to exist")
+	assert.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: legacyRoleBinding.Name, Namespace: targetNS}, &rbacv1.RoleBinding{}),
+		"legacy RoleBinding must be kept until the replacement RoleBinding is confirmed to exist")
+}
