@@ -189,11 +189,12 @@ func (r *ReconcileArgoCD) getOpenShiftDexConfig(cr *argoproj.ArgoCD) (string, er
 		ID:   "openshift",
 		Name: "OpenShift",
 		Config: map[string]any{
-			"issuer":           "https://kubernetes.default.svc", // TODO: Should this be hard-coded?
-			"clientID":         getDexOAuthClientID(cr),
-			"redirectURI":      redirectURI,
-			"insecureCA":       true, // TODO: Configure for openshift CA,
-			"groups":           groups,
+			"issuer":      "https://kubernetes.default.svc", // TODO: Should this be hard-coded?
+			"clientID":    getDexOAuthClientID(cr),
+			"redirectURI": redirectURI,
+			"insecureCA":  true, // TODO: Configure for openshift CA,
+			"groups":      groups,
+			// #nosec G101 -- False positive: refers to file path containing the rotated token, not a secret value
 			"clientSecretFile": "/var/run/secrets/kubernetes.io/serviceaccount/token",
 		},
 	}
