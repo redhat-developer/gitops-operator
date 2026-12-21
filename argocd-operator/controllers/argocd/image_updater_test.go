@@ -1528,6 +1528,58 @@ func TestReconcileImageUpdaterControllerEnabled_RevokesRBACOnInvalidWatchNamespa
 	}, &rbacv1.RoleBinding{}), "instance B's role binding must survive instance A's cleanup")
 }
 
+// TestReconcileImageUpdaterControllerEnabled_InvalidWatchNamespacesPrunesBeforeLocalWrites verifies that
+// the fallback to the instance namespace revokes per-namespace grants from a previous, valid configuration
+// even when writing the instance's own Role keeps failing.
+func TestReconcileImageUpdaterControllerEnabled_InvalidWatchNamespacesPrunesBeforeLocalWrites(t *testing.T) {
+	logf.SetLogger(ZapLogger(true))
+
+	instance := makeTestArgoCDInNamespace("instance-a", func(a *argoproj.ArgoCD) {
+		a.Spec.ImageUpdater.Enabled = true
+	})
+
+	resObjs := []client.Object{instance}
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme)
+	writeRoleErr := fmt.Errorf("simulated API error writing role")
+	failLocalRole := func(obj client.Object) bool {
+		_, ok := obj.(*rbacv1.Role)
+		return ok && obj.GetNamespace() == instance.Namespace
+	}
+	cl := fake.NewClientBuilder().WithScheme(sch).WithObjects(resObjs...).WithStatusSubresource(resObjs...).
+		WithInterceptorFuncs(interceptor.Funcs{
+			Create: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
+				if failLocalRole(obj) {
+					return writeRoleErr
+				}
+				return c.Create(ctx, obj, opts...)
+			},
+			Update: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.UpdateOption) error {
+				if failLocalRole(obj) {
+					return writeRoleErr
+				}
+				return c.Update(ctx, obj, opts...)
+			},
+		}).Build()
+	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+
+	// A grant in ns-for-a, left by a previous, valid watch list.
+	sa := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa", Namespace: instance.Namespace}}
+	role, err := r.reconcileImageUpdaterRoleForNamespace("ns-for-a", instance, policyRuleForRoleManagerRoleForImageUpdaterController())
+	require.NoError(t, err)
+	require.NoError(t, r.reconcileImageUpdaterRoleBindingForNamespace("ns-for-a", instance, role, sa))
+
+	instance.Spec.ImageUpdater.Env = []v1.EnvVar{{Name: "IMAGE_UPDATER_WATCH_NAMESPACES", Value: "*,team-a"}}
+	require.ErrorIs(t, r.reconcileImageUpdaterControllerEnabled(instance), writeRoleErr)
+
+	roleErr := r.Get(context.TODO(), types.NamespacedName{Name: role.Name, Namespace: "ns-for-a"}, &rbacv1.Role{})
+	assert.True(t, errors.IsNotFound(roleErr), "the stale role in ns-for-a should have been revoked, got: %v", roleErr)
+	rbErr := r.Get(context.TODO(), types.NamespacedName{
+		Name:      getRoleBindingNameForSourceNamespaces(instance.Name, "ns-for-a"),
+		Namespace: "ns-for-a",
+	}, &rbacv1.RoleBinding{})
+	assert.True(t, errors.IsNotFound(rbErr), "the stale role binding in ns-for-a should have been revoked, got: %v", rbErr)
+}
+
 // TestReconcileImageUpdaterControllerEnabled_FallsBackOnClusterScopeInNamespacedInstance verifies that
 // IMAGE_UPDATER_WATCH_NAMESPACES="*" on a namespace-scoped instance does not stop the reconcile: Image Updater
 // falls back to the instance namespace, the problem is reported in a condition, and the condition is

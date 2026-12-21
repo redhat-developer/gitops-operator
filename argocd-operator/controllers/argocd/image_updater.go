@@ -262,6 +262,10 @@ func (r *ReconcileArgoCD) reconcileImageUpdaterRBAC(cr *argoproj.ArgoCD, sa *cor
 	case "":
 		// Namespace-scoped: both base and manager rules apply to cr.Namespace, so combine them into a single role.
 		log.Info("using namespace-scoped installation for Image Updater", "namespace", cr.Namespace)
+		// Revoke stale per-namespace grants before the local writes, so a failing write cannot block the revocation.
+		if err := r.pruneImageUpdaterNamespaceRBAC(cr, desiredNamespaces); err != nil {
+			return nil, err
+		}
 		log.Info("reconciling Image Updater role", "namespace", cr.Namespace)
 		allRules := append(policyRuleForRoleForImageUpdaterController(), policyRuleForRoleManagerRoleForImageUpdaterController()...)
 		role, err := r.reconcileImageUpdaterRole(cr, allRules)
