@@ -2543,7 +2543,7 @@ func TestDeleteLegacyImageUpdaterRBACForNamespace_MigratesLegacyName(t *testing.
 	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
 	rules := policyRuleForRoleManagerRoleForImageUpdaterController()
-	sa := &v1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "sa", Namespace: a.Namespace}}
+	sa := &v1.ServiceAccount{Name: "sa", Namespace: a.Namespace}
 
 	// Simulate a pre-fix object created under the legacy shared name, carrying the ownership
 	// labels a real legacy Image Updater object would have.
@@ -2668,12 +2668,10 @@ func TestDeleteLegacyImageUpdaterRBACForNamespace_KeepsRoleReferencedByDifferent
 	// A differently named, Image-Updater-managed RoleBinding still references the legacy Role via
 	// its RoleRef and grants the OTHER, same-named instance's ServiceAccount.
 	foreignBinding := &rbacv1.RoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "some-other-name-entirely",
-			Namespace: targetNS,
-			Labels:    map[string]string{imageUpdaterManagedNamespaceLabel: "true"},
-		},
-		RoleRef: rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: legacyRole.Name},
+		Name:      "some-other-name-entirely",
+		Namespace: targetNS,
+		Labels:    map[string]string{imageUpdaterManagedNamespaceLabel: "true"},
+		RoleRef:   rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: legacyRole.Name},
 		Subjects: []rbacv1.Subject{
 			{Kind: rbacv1.ServiceAccountKind, Name: "argocd-image-updater-controller", Namespace: otherInstanceNamespace},
 		},
@@ -2720,11 +2718,9 @@ func TestDeleteLegacyImageUpdaterRBACForNamespace_KeepsRoleReferencedByUnlabeled
 	// This RoleBinding references the legacy Role and grants the OTHER instance's ServiceAccount,
 	// but carries no Image Updater label at all.
 	unlabeledBinding := &rbacv1.RoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "unlabeled-binding",
-			Namespace: targetNS,
-		},
-		RoleRef: rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: legacyRole.Name},
+		Name:      "unlabeled-binding",
+		Namespace: targetNS,
+		RoleRef:   rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: legacyRole.Name},
 		Subjects: []rbacv1.Subject{
 			{Kind: rbacv1.ServiceAccountKind, Name: "argocd-image-updater-controller", Namespace: otherInstanceNamespace},
 		},
@@ -2769,12 +2765,10 @@ func TestDeleteLegacyImageUpdaterRBACForNamespace_KeepsRoleReferencedByNonFirstS
 	// The first Subject belongs to this instance (would look "owned" if only Subjects[0] were
 	// checked), but the second belongs to a different instance.
 	multiSubjectBinding := &rbacv1.RoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "multi-subject-binding",
-			Namespace: targetNS,
-			Labels:    map[string]string{imageUpdaterManagedNamespaceLabel: "true"},
-		},
-		RoleRef: rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: legacyRole.Name},
+		Name:      "multi-subject-binding",
+		Namespace: targetNS,
+		Labels:    map[string]string{imageUpdaterManagedNamespaceLabel: "true"},
+		RoleRef:   rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: legacyRole.Name},
 		Subjects: []rbacv1.Subject{
 			{Kind: rbacv1.ServiceAccountKind, Name: "argocd-image-updater-controller", Namespace: a.Namespace},
 			{Kind: rbacv1.ServiceAccountKind, Name: "argocd-image-updater-controller", Namespace: otherInstanceNamespace},

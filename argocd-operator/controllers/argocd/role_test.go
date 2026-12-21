@@ -345,13 +345,11 @@ func TestReconcileRoleForApplicationSourceNamespaces_ImageUpdaterLabelHandoff(t 
 
 	// Simulate a legacy, Image-Updater-labeled Role left behind under the shared name.
 	legacyRole := &v1.Role{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      legacyRoleName,
-			Namespace: ns,
-			Labels: map[string]string{
-				imageUpdaterManagedNamespaceLabel: "true",
-				imageUpdaterOwnerNamespaceLabel:   a.Namespace,
-			},
+		Name:      legacyRoleName,
+		Namespace: ns,
+		Labels: map[string]string{
+			imageUpdaterManagedNamespaceLabel: "true",
+			imageUpdaterOwnerNamespaceLabel:   a.Namespace,
 		},
 		Rules: []v1.PolicyRule{{APIGroups: []string{""}, Resources: []string{"secrets"}, Verbs: []string{"get"}}},
 	}

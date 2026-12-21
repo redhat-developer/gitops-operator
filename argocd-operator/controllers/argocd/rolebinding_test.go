@@ -368,13 +368,12 @@ func TestReconcileRoleBindingForApplicationSourceNamespaces_ImageUpdaterLabelHan
 	// Simulate a legacy, Image-Updater-labeled RoleBinding left behind under the shared name,
 	// with Subjects that differ from what sourceNamespaces would set.
 	legacyBinding := &rbacv1.RoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      legacyBindingName,
-			Namespace: ns,
-			Labels: map[string]string{
-				imageUpdaterManagedNamespaceLabel: "true",
-			},
+		Name:      legacyBindingName,
+		Namespace: ns,
+		Labels: map[string]string{
+			imageUpdaterManagedNamespaceLabel: "true",
 		},
+
 		Subjects: []rbacv1.Subject{
 			{Kind: rbacv1.ServiceAccountKind, Name: "argocd-image-updater-controller", Namespace: a.Namespace},
 		},

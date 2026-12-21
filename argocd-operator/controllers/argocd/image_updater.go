@@ -76,22 +76,18 @@ func imageUpdaterRoleNameForNamespace(namespace string, cr *argoproj.ArgoCD) str
 
 func newImageUpdaterRoleForNamespace(namespace string, rules []rbacv1.PolicyRule, cr *argoproj.ArgoCD) *rbacv1.Role {
 	return &rbacv1.Role{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      imageUpdaterRoleNameForNamespace(namespace, cr),
-			Namespace: namespace,
-			Labels:    argoutil.LabelsForCluster(cr),
-		},
-		Rules: rules,
+		Name:      imageUpdaterRoleNameForNamespace(namespace, cr),
+		Namespace: namespace,
+		Labels:    argoutil.LabelsForCluster(cr),
+		Rules:     rules,
 	}
 }
 
 func newImageUpdaterRoleBindingForNamespace(cr *argoproj.ArgoCD, namespace string) *rbacv1.RoleBinding {
 	return &rbacv1.RoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      imageUpdaterRoleNameForNamespace(namespace, cr),
-			Namespace: namespace,
-			Labels:    argoutil.LabelsForCluster(cr),
-		},
+		Name:      imageUpdaterRoleNameForNamespace(namespace, cr),
+		Namespace: namespace,
+		Labels:    argoutil.LabelsForCluster(cr),
 	}
 }
 
