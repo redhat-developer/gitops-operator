@@ -1371,10 +1371,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			cleanupFunctions = append(cleanupFunctions, cleanupFunc)
 
 			argoCD := &v1beta1.ArgoCD{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "tokenref-strict-rollout",
-					Namespace: appsetArgocdNS.Name,
-				},
+				Name:      "tokenref-strict-rollout",
+				Namespace: appsetArgocdNS.Name,
 				Spec: v1beta1.ArgoCDSpec{
 					ApplicationSet: &v1beta1.ArgoCDApplicationSet{
 						SourceNamespaces: []string{targetNS.Name},
@@ -1386,10 +1384,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			// The controller reads tokenRef strict mode from its environment when it starts. The value has to be set
 			// on the container, and not referenced from argocd-cmd-params-cm, for a change to replace the Pod.
 			appsetDeployment := &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "tokenref-strict-rollout-applicationset-controller",
-					Namespace: argoCD.Namespace,
-				},
+				Name:      "tokenref-strict-rollout-applicationset-controller",
+				Namespace: argoCD.Namespace,
 			}
 			expectStrictModeOnController := func(value string) {
 				GinkgoHelper()
