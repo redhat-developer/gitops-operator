@@ -113,12 +113,12 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 			argocdCM := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "argocd-cm", Namespace: ns.Name}}
 			Eventually(argocdCM).Should(k8sFixture.ExistByName())
 
-			Eventually(func() bool {
+			Consistently(func() bool {
 				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(argocdCM), argocdCM); err != nil {
 					return false
 				}
 				return strings.Contains(argocdCM.Data["dex.config"], "clientSecret: $oidc.dex.clientSecret")
-			}, "2m", "5s").Should(BeFalse(), "'$oidc.dex.clientSecret' should NOT be set. Any other value implies that the dex is not configured correctly for sa token rotation")
+			}, "30s", "10s").Should(BeFalse(), "'$oidc.dex.clientSecret' must NOT be set. Any other value implies that the dex is not configured correctly for sa token rotation")
 
 			Eventually(func() bool {
 				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(argocdCM), argocdCM); err != nil {
