@@ -2940,7 +2940,8 @@ func TestReconcileImageUpdaterRBAC_DefersLegacyMigrationUntilReplacementBindingE
 	require.NoError(t, r.Create(context.TODO(), staleReplacementBinding))
 
 	_, err = r.reconcileImageUpdaterRBAC(a, sa, targetNS, []string{targetNS})
-	require.NoError(t, err)
+	require.ErrorIs(t, err, errSourceNamespaceRBACHandoffPending,
+		"reconcileImageUpdaterRBAC must signal a pending retry when the replacement binding isn't visible yet, since it has no owner reference to guarantee a follow-up reconcile on its own")
 
 	// Confirm the premise: the stale replacement binding was deleted, not recreated, in this pass.
 	err = r.Get(context.TODO(), types.NamespacedName{Name: newName, Namespace: targetNS}, &rbacv1.RoleBinding{})

@@ -394,6 +394,18 @@ func (r *ReconcileArgoCD) reconcileImageUpdaterRBAC(cr *argoproj.ArgoCD, sa *cor
 					return nil, fmt.Errorf("failed to get Image Updater role binding %s/%s: %w", ns, nsRole.Name, bindingErr)
 				}
 				replacementBindingReady = bindingErr == nil
+				if !replacementBindingReady {
+					// This cross-namespace RoleBinding has no controller owner reference (one is
+					// only set when cr.Namespace == roleBinding.Namespace -- see
+					// reconcileRoleBindingHelper), so there is no Owns watch guaranteeing a
+					// follow-up reconcile once it actually appears. Without forcing one here via
+					// the same handoff sentinel used below, a sourceNamespaces pass that already
+					// deferred to the legacy, Image-Updater-labeled object (see role.go/
+					// rolebinding.go) could stay deferred until some unrelated event happens to
+					// trigger another reconcile.
+					log.Info("Image Updater manager role binding not yet visible after reconcile, will retry on a later reconcile", "namespace", ns, "rolebinding", nsRole.Name)
+					handoffPending = true
+				}
 			}
 			// Only migrate this namespace off its legacy shared-name Role/RoleBinding once its
 			// new-named replacement above exists, so a namespace that stays watched is never left
