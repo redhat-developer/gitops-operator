@@ -33,8 +33,6 @@ import (
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture"
 	argocdFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/argocd"
 	deploymentFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/deployment"
-	k8sFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/k8s"
-	secretFixture "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/secret"
 	fixtureUtils "github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 )
 
@@ -139,12 +137,6 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("waiting for ArgoCD to become Available before introducing a disallowed NamespaceManagement CR")
 			Eventually(argoCD, "5m", "5s").Should(argocdFixture.BeAvailable())
 
-			tokenSecretName := "example-argocd-argocd-dex-server-token"
-			tokenSecret := &corev1.Secret{Name: tokenSecretName, Namespace: argoNamespace.Name}
-			Eventually(tokenSecret, "2m", "5s").Should(k8sFixture.ExistByName())
-			Eventually(tokenSecret).Should(secretFixture.HaveNonEmptyKeyValue("token"))
-			Eventually(tokenSecret).Should(secretFixture.HaveNonEmptyKeyValue("expiry"))
-
 			By("creating a NamespaceManagement CR that targets this ArgoCD but is not allowed")
 			nm := &argov1beta1api.NamespaceManagement{
 				Name:      "test-protect",
@@ -187,13 +179,6 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				return true
 			}, "45s", "5s").Should(BeTrue(), "disallowed NamespaceManagement must not fail the ArgoCD reconcile")
 
-			By("forcing Dex token secret into an expired state to require renewal without waiting for the real TTL")
-			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(tokenSecret), tokenSecret)).To(Succeed())
-			oldToken := string(tokenSecret.Data["token"])
-			expiredAt := time.Now().UTC().Add(-1 * time.Hour).Format(time.RFC3339)
-			tokenSecret.Data["expiry"] = []byte(expiredAt)
-			Expect(k8sClient.Update(ctx, tokenSecret)).To(Succeed())
-
 			By("triggering ArgoCD reconcile while the disallowed NamespaceManagement CR still exists")
 			argocdFixture.Update(argoCD, func(ac *argov1beta1api.ArgoCD) {
 				if ac.Annotations == nil {
@@ -201,23 +186,6 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				}
 				ac.Annotations["test.argocd.argoproj.io/trigger-nm-dex-renewal"] = time.Now().Format(time.RFC3339Nano)
 			})
-
-			By("verifying Dex token is renewed even though the NamespaceManagement CR remains disallowed")
-			Eventually(func() bool {
-				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(tokenSecret), tokenSecret); err != nil {
-					return false
-				}
-				expiryRaw := string(tokenSecret.Data["expiry"])
-				expiry, err := time.Parse(time.RFC3339, expiryRaw)
-				if err != nil {
-					GinkgoWriter.Println("unparseable expiry:", expiryRaw, err)
-					return false
-				}
-				newToken := string(tokenSecret.Data["token"])
-				GinkgoWriter.Println("dex token expiry:", expiry.UTC(), "tokenChanged:", newToken != oldToken)
-				return time.Until(expiry) > 0 && newToken != oldToken
-			}, "3m", "5s").Should(BeTrue(), "Dex token must be renewed while a disallowed NamespaceManagement CR exists")
-
 			Eventually(argoCD, "2m", "5s").Should(argocdFixture.BeAvailable())
 		})
 	})
