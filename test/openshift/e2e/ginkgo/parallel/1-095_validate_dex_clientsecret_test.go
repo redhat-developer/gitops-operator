@@ -118,7 +118,14 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 					return false
 				}
 				return strings.Contains(argocdCM.Data["dex.config"], "clientSecret: $oidc.dex.clientSecret")
-			}, "2m", "5s").Should(BeTrue(), "'$oidc.dex.clientSecret' should be set. Any other value implies that the client secret is exposed via ConfigMap")
+			}, "2m", "5s").Should(BeFalse(), "'$oidc.dex.clientSecret' should NOT be set. Any other value implies that the dex is not configured correctly for sa token rotation")
+
+			Eventually(func() bool {
+				if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(argocdCM), argocdCM); err != nil {
+					return false
+				}
+				return strings.Contains(argocdCM.Data["dex.config"], "clientSecretFile: /var/run/secrets/kubernetes.io/serviceaccount/token")
+			}, "2m", "5s").Should(BeTrue(), "'clientSecretFile' should be set. Any other value implies that the dex is not configured correctly for sa token rotation")
 
 			By("verifying the Dex SA has no non-expiring kubernetes.io/service-account-token Secrets in its .secrets list")
 			// The operator must clean up legacy SA token Secrets and must not auto-generate new ones.
