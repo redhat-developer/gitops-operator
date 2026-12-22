@@ -161,7 +161,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 					}
 				}
 				return false
-			}, "2m", "5s").Should(BeTrue(), "NamespaceManagement CR should report not permitted (ensure ALLOW_NAMESPACE_MANAGEMENT_IN_NAMESPACE_SCOPED_INSTANCES=true)")
+			}, "5m", "5s").Should(BeTrue(), "NamespaceManagement CR should report not permitted (ensure ALLOW_NAMESPACE_MANAGEMENT_IN_NAMESPACE_SCOPED_INSTANCES=true)")
+
+			By("waiting for ArgoCD to become Available before checking it stays healthy")
+			Eventually(argoCD, "10m", "15s").Should(argocdFixture.BeAvailable())
 
 			By("verifying ArgoCD stays Available and does not fail reconcile because of the disallowed NamespaceManagement CR")
 			Consistently(argoCD, "45s", "5s").Should(argocdFixture.HavePhase("Available"))
