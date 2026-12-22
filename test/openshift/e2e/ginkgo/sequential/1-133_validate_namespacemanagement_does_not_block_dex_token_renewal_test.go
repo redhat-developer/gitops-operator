@@ -43,13 +43,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 	Context("1-133_validate_namespacemanagement_does_not_block_dex_token_renewal", func() {
 
 		var (
-			k8sClient            client.Client
-			ctx                  context.Context
-			cleanupArgoNamespace func()
-			cleanupManagedNS     func()
-			argoNamespace        *corev1.Namespace
-			managedNamespace     *corev1.Namespace
-			restoreOperatorEnv   func()
+			k8sClient        client.Client
+			ctx              context.Context
+			argoNamespace    *corev1.Namespace
+			managedNamespace *corev1.Namespace
 		)
 
 		BeforeEach(func() {
@@ -58,23 +55,10 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			k8sClient, _ = fixtureUtils.GetE2ETestKubeClient()
 			ctx = context.Background()
-			restoreOperatorEnv = func() {}
 		})
 
 		AfterEach(func() {
 			fixture.OutputDebugOnFail(argoNamespace, managedNamespace)
-
-			if restoreOperatorEnv != nil {
-				restoreOperatorEnv()
-			}
-			if cleanupManagedNS != nil {
-				cleanupManagedNS()
-			}
-			if cleanupArgoNamespace != nil {
-				cleanupArgoNamespace()
-			}
-
-			fixture.RestoreSubscriptionToDefault()
 		})
 
 		It("keeps ArgoCD Available and renews Dex tokens when a disallowed NamespaceManagement CR exists", func() {
@@ -84,6 +68,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				By("LOCAL_RUN: expecting ALLOW_NAMESPACE_MANAGEMENT_IN_NAMESPACE_SCOPED_INSTANCES=true on the local operator process")
 			} else {
 
+				DeferCleanup(fixture.RestoreSubscriptionToDefault)
 				fixture.SetEnvInOperatorSubscriptionOrDeployment(common.EnableManagedNamespace, "true")
 
 				operatorDeployment := &appsv1.Deployment{
@@ -94,7 +79,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				Expect(err).NotTo(HaveOccurred())
 
 				originalEnvValue, _ := deploymentFixture.GetEnv(operatorDeployment, "manager", common.EnableManagedNamespace)
-				restoreOperatorEnv = func() {
+				DeferCleanup(func() {
 					By("restoring original operator NamespaceManagement env var")
 					if originalEnvValue != nil {
 						deploymentFixture.SetEnv(operatorDeployment, "manager", common.EnableManagedNamespace, *originalEnvValue)
@@ -102,14 +87,17 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 						deploymentFixture.RemoveEnv(operatorDeployment, "manager", common.EnableManagedNamespace)
 					}
 					Eventually(operatorDeployment, "3m", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
-				}
+				})
 
 				deploymentFixture.SetEnv(operatorDeployment, "manager", common.EnableManagedNamespace, "true")
 				Eventually(operatorDeployment, "3m", "5s").Should(deploymentFixture.HaveReadyReplicas(1))
 			}
 
-			argoNamespace, cleanupArgoNamespace = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			managedNamespace, cleanupManagedNS = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			var cleanupFunc func()
+			argoNamespace, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			DeferCleanup(cleanupFunc)
+			managedNamespace, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			DeferCleanup(cleanupFunc)
 
 			By("creating ArgoCD with Dex OpenShift OAuth, short-lived Dex tokens, and deny-all NamespaceManagement")
 			argoCD := &argov1beta1api.ArgoCD{

@@ -44,10 +44,9 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 	Context("1-003_validate_cluster_config", func() {
 
 		var (
-			ctx         context.Context
-			k8sClient   client.Client
-			ns          *corev1.Namespace
-			cleanupFunc func()
+			ctx       context.Context
+			k8sClient client.Client
+			ns        *corev1.Namespace
 		)
 
 		checkClusterConfig := func(argoCDInstance *argov1beta1api.ArgoCD) {
@@ -87,26 +86,21 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 		})
 
 		AfterEach(func() {
-
 			fixture.OutputDebugOnFail("argocd-e2e-cluster-config", "openshift-gitops")
-
-			fixture.RestoreSubscriptionToDefault() // revert Subscription at end of test
-
-			if cleanupFunc != nil {
-				cleanupFunc()
-			}
 		})
 
 		It("create cluster config (clusterrole, clusterrolebinding, configmap) for namespaces in ARGOCD_CLUSTER_CONFIG_NAMESPACES initially", func() {
 
 			// For local run, this is expected to be set when the operator process is started
 			if !fixture.EnvLocalRun() {
+				DeferCleanup(fixture.RestoreSubscriptionToDefault)
 				fixture.SetEnvInOperatorSubscriptionOrDeployment("ARGOCD_CLUSTER_CONFIG_NAMESPACES", "openshift-gitops, argocd-e2e-cluster-config")
 			}
 
 			By("creating simple cluster-scoped Argo CD instance with initialSSHKnownHosts set")
+			var cleanupFunc func()
 			ns, cleanupFunc = fixture.CreateNamespaceWithCleanupFunc("argocd-e2e-cluster-config")
-			defer cleanupFunc()
+			DeferCleanup(cleanupFunc)
 
 			argoCDInstance := &argov1beta1api.ArgoCD{
 				Name: "example-argocd", Namespace: ns.Name,
@@ -136,10 +130,13 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				return
 			}
 
+			DeferCleanup(fixture.RestoreSubscriptionToDefault)
 			// Make sure the namespace is not in ARGOCD_CLUSTER_CONFIG_NAMESPACES initially
 			fixture.SetEnvInOperatorSubscriptionOrDeployment("ARGOCD_CLUSTER_CONFIG_NAMESPACES", "openshift-gitops")
 
+			var cleanupFunc func()
 			ns, cleanupFunc = fixture.CreateNamespaceWithCleanupFunc("argocd-e2e-cluster-config")
+			DeferCleanup(cleanupFunc)
 
 			By("creating simple namespace-scoped ArgoCD instance .spec.initialSSHKnownHosts set")
 			argoCD := &argov1beta1api.ArgoCD{
@@ -203,7 +200,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				},
 			}
 			Expect(k8sClient.Create(ctx, app)).To(Succeed())
-			defer func() {
+			DeferCleanup(func() {
 				// Deleting the Application does not cascade to the ConfigMap it deployed into
 				// openshift-config (no cascade-delete finalizer is set on the Application), so the
 				// ConfigMap must be cleaned up separately. openshift-config is a shared OpenShift
@@ -220,7 +217,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 					restoredConfigMap.UID = ""
 					_ = k8sClient.Create(ctx, restoredConfigMap)
 				}
-			}()
+			})
 
 			By("verifying the Application becomes healthy and synced")
 			Eventually(app, "5m", "5s").Should(appFixture.HaveHealthStatusCode(health.HealthStatusHealthy))
