@@ -51,7 +51,6 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			ctx                  context.Context
 			argoCD               *argov1beta1api.ArgoCD
 			ns                   *corev1.Namespace
-			cleanupFunc          func()
 			serviceAccount       *corev1.ServiceAccount
 			role                 *rbacv1.Role
 			roleBinding          *rbacv1.RoleBinding
@@ -70,7 +69,14 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 			k8sClient, _ = fixtureUtils.GetE2ETestKubeClient()
 			ctx = context.Background()
+			var cleanupFunc func()
 			ns, cleanupFunc = fixture.CreateNamespaceWithCleanupFunc("argocd-agent-agent-1-052")
+			DeferCleanup(cleanupFunc)
+			// Registered after the namespace cleanup, so it runs before it.
+			DeferCleanup(func() {
+				_ = k8sClient.Delete(ctx, clusterRole)
+				_ = k8sClient.Delete(ctx, clusterRoleBinding)
+			})
 
 			// Define ArgoCD CR with agent enabled
 			argoCD = &argov1beta1api.ArgoCD{
@@ -176,17 +182,6 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				agent.EnvArgoCDAgentRedisAddress:        fmt.Sprintf("%s-%s:%d", argoCDName, "redis", common.ArgoCDDefaultRedisPort),
 				agent.EnvArgoCDAgentEnableResourceProxy: "true",
 				agent.EnvArgoCDAgentLabelSelector:       "argocd-agent=true",
-			}
-		})
-
-		AfterEach(func() {
-			By("Cleanup cluster-scoped resources")
-			_ = k8sClient.Delete(ctx, clusterRole)
-			_ = k8sClient.Delete(ctx, clusterRoleBinding)
-
-			By("Cleanup namespace")
-			if cleanupFunc != nil {
-				cleanupFunc()
 			}
 		})
 
