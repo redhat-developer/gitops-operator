@@ -62,11 +62,12 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				Name:      "test-rollout-manager",
 				Namespace: rolloutNamespace,
 			}
-			Expect(k8sClient.Create(ctx, rolloutManager)).To(Succeed())
+			// Registered before Create so a manager left by an interrupted run is removed too.
 			DeferCleanup(func() {
 				_ = k8sClient.Delete(ctx, rolloutManager)
 				Eventually(rolloutManager, "2m", "2s").Should(k8sFixture.NotExistByName())
 			})
+			Expect(k8sClient.Create(ctx, rolloutManager)).To(Succeed())
 
 			By("waiting for Argo Rollouts deployment to be created and become available")
 			depl := &appsv1.Deployment{Name: "argo-rollouts", Namespace: rolloutNamespace}
