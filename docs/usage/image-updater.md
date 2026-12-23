@@ -109,6 +109,46 @@ The operator creates the `argocd-image-updater-config` and `argocd-image-updater
 
 Instructions for appropriate configuration of these resources can be found within [upstream documentation](https://argocd-image-updater.readthedocs.io/).
 
+## Custom volumes
+
+`.spec.imageUpdater.volumes` and `.spec.imageUpdater.volumeMounts` add volumes to the Image Updater pod, for files that Image Updater reads from disk, such as an external credentials script (`credentials: ext:<path>`) or a CA bundle for a registry (`ca_file` in `registries.conf`). They are added to the volumes managed by the operator and do not replace them.
+
+The following example mounts a script from a ConfigMap:
+
+```yaml
+apiVersion: argoproj.io/v1beta1
+kind: ArgoCD
+metadata:
+  name: example-argocd
+spec:
+  imageUpdater:
+    enabled: true
+    volumes:
+      - name: credential-scripts
+        configMap:
+          name: registry-credential-scripts
+          defaultMode: 0755
+    volumeMounts:
+      - name: credential-scripts
+        mountPath: /app/scripts
+```
+
+The script can then be referenced as `ext:/app/scripts/<script-name>` in `registries.conf` or in an `ImageUpdater` resource.
+
+The operator manages the following volumes and mount paths. A custom volume cannot reuse one of these volume names, and a custom mount cannot reuse one of these mount paths. Mounting into a subdirectory of them, such as `/app/config/certs`, is allowed:
+
+| Volume | Mount path |
+|--------|------------|
+| `tls-certs` | `/app/config/tls` |
+| `image-updater-conf` | `/app/config` |
+| `ssh-known-hosts` | `/app/config/ssh` |
+| `ssh-config` | `/app/.ssh` |
+| `tmp` | `/tmp` |
+| `ssh-signing-key` | `/app/ssh-keys/id_rsa` |
+| `webhook-tls` (only when the webhook is exposed with TLS) | `/app/config/webhook/tls` |
+
+If a volume name or mount path is already in use, none of the custom volumes and mounts are applied, and the operator sets an `ImageUpdaterVolumeConfigurationError` condition on the ArgoCD CR that lists the conflicts. The condition is removed once the conflict is fixed.
+
 ## Webhook
 
 By default, Image Updater polls registries for new images. It can also run a [webhook server](https://argocd-image-updater.readthedocs.io/en/stable/configuration/webhook/) that registries call when an image is pushed, so updates are picked up immediately.

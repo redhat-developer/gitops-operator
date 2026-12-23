@@ -418,6 +418,12 @@ type ArgoCDImageUpdaterSpec struct {
 	// WebhookServer defines the options for exposing the Image Updater webhook server, which image registries
 	// can call to trigger an immediate image update check.
 	WebhookServer ImageUpdaterWebhookServerSpec `json:"webhookServer,omitempty"`
+
+	// Volumes adds volumes to the Image Updater deployment, in addition to the ones managed by the operator.
+	Volumes []corev1.Volume `json:"volumes,omitempty"`
+
+	// VolumeMounts adds volumeMounts to the Image Updater container, in addition to the ones managed by the operator.
+	VolumeMounts []corev1.VolumeMount `json:"volumeMounts,omitempty"`
 }
 
 // IsWebhookEnabled returns true if Image Updater is enabled and its webhook server is exposed through a Route or an Ingress.
@@ -1362,6 +1368,10 @@ const (
 	// ArgoCDConditionImageUpdaterWebhookConfigurationError is set when the Image Updater webhook configuration
 	// is unlikely to work as intended.
 	ArgoCDConditionImageUpdaterWebhookConfigurationError = "ImageUpdaterWebhookConfigurationError"
+
+	// ArgoCDConditionImageUpdaterVolumeConfigurationError is set when .spec.imageUpdater.volumes or volumeMounts
+	// conflict with the operator-managed ones, and are therefore not applied.
+	ArgoCDConditionImageUpdaterVolumeConfigurationError = "ImageUpdaterVolumeConfigurationError"
 )
 
 const (
@@ -1369,6 +1379,7 @@ const (
 	ArgoCDConditionReasonSSOError                     = "UnsupportedSSOConfiguration"
 	ArgoCDConditionReasonErrorOccurred                = "ErrorOccurred"
 	ArgoCDConditionReasonImageUpdaterWebhookMisconfig = "InvalidImageUpdaterWebhookConfiguration"
+	ArgoCDConditionReasonImageUpdaterVolumeConflict   = "ConflictingImageUpdaterVolumes"
 )
 
 // ArgoCDStatus defines the observed state of ArgoCD
