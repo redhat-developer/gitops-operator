@@ -2075,10 +2075,15 @@ func (r *ReconcileArgoCD) handleNamespaceManagementUpdate(oldNSMgmt, newNSMgmt *
 		return false
 	}
 
+	// The CR named no manager before, so there is nothing to revoke
+	if oldNSMgmt.Spec.ManagedBy == "" {
+		return true
+	}
+
 	// The CR's own namespace is the one withdrawing consent, so its labels decide whether the
-	// old manager keeps access.
+	// old manager keeps access. A namespace that no longer exists grants nothing.
 	ns := &corev1.Namespace{}
-	if err := r.Get(context.TODO(), types.NamespacedName{Name: oldNSMgmt.Namespace}, ns); err != nil {
+	if err := r.Get(context.TODO(), types.NamespacedName{Name: oldNSMgmt.Namespace}, ns); err != nil && !apierrors.IsNotFound(err) {
 		return true
 	}
 
@@ -2106,9 +2111,9 @@ func (r *ReconcileArgoCD) handleNamespaceManagementDelete(nsMgmt *argoproj.Names
 	}
 
 	// The CR's own namespace is the one withdrawing consent, so its labels decide whether the
-	// manager keeps access.
+	// manager keeps access. A namespace that no longer exists grants nothing.
 	ns := &corev1.Namespace{}
-	if err := r.Get(context.TODO(), types.NamespacedName{Name: nsMgmt.Namespace}, ns); err != nil {
+	if err := r.Get(context.TODO(), types.NamespacedName{Name: nsMgmt.Namespace}, ns); err != nil && !apierrors.IsNotFound(err) {
 		return true
 	}
 

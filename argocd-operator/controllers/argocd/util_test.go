@@ -3,6 +3,7 @@ package argocd
 import (
 	"context"
 	b64 "encoding/base64"
+	"fmt"
 	"os"
 	"reflect"
 	"strings"
@@ -1815,6 +1816,85 @@ func TestNamespaceManagementCleanupChecksTheTargetNamespace(t *testing.T) {
 			roleBindings, err := k8sClient.RbacV1().RoleBindings(target).List(context.TODO(), metav1.ListOptions{})
 			assert.NoError(t, err)
 			assert.Equal(t, test.wantRBACsLeft, len(roles.Items)+len(roleBindings.Items))
+		})
+	}
+}
+
+// A CR that named no manager before has no grant to revoke when it is pointed at one.
+func TestNamespaceManagementUpdateFromEmptyManagerKeepsGrants(t *testing.T) {
+	const (
+		manager = "manager"
+		target  = "target"
+	)
+
+	targetNS := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{
+		Name:   target,
+		Labels: map[string]string{common.ArgoCDManagedByLabel: manager}}}
+	oldNSMgmt := &argoproj.NamespaceManagement{
+		ObjectMeta: metav1.ObjectMeta{Name: "consent", Namespace: target},
+	}
+	newNSMgmt := oldNSMgmt.DeepCopy()
+	newNSMgmt.Spec.ManagedBy = manager
+
+	resObjs := []client.Object{targetNS, newNSMgmt}
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme)
+	cl := makeTestReconcilerClient(sch, resObjs, resObjs, []runtime.Object{})
+	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+
+	argoLabels := map[string]string{common.ArgoCDKeyPartOf: common.ArgoCDAppName}
+	k8sClient := testclient.NewSimpleClientset(
+		&rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "manager-role", Namespace: target, Labels: argoLabels}},
+	)
+
+	assert.True(t, r.handleNamespaceManagementUpdate(oldNSMgmt, newNSMgmt, k8sClient))
+
+	roles, err := k8sClient.RbacV1().Roles(target).List(context.TODO(), metav1.ListOptions{})
+	assert.NoError(t, err)
+	assert.Len(t, roles.Items, 1)
+}
+
+// A target namespace that is already gone grants nothing, so it must still leave the
+// manager's cluster secret.
+func TestNamespaceManagementCleanupOfAnAbsentTargetNamespace(t *testing.T) {
+	const (
+		manager = "manager"
+		target  = "target"
+	)
+
+	for _, retarget := range []bool{false, true} {
+		t.Run(fmt.Sprintf("retarget=%t", retarget), func(t *testing.T) {
+			nsMgmt := &argoproj.NamespaceManagement{
+				ObjectMeta: metav1.ObjectMeta{Name: "consent", Namespace: target},
+				Spec:       argoproj.NamespaceManagementSpec{ManagedBy: manager},
+			}
+
+			sch := makeTestReconcilerScheme(argoproj.AddToScheme)
+			cl := makeTestReconcilerClient(sch, nil, nil, []runtime.Object{})
+			r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+
+			k8sClient := testclient.NewSimpleClientset(&corev1.Secret{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "cluster",
+					Namespace: manager,
+					Labels:    map[string]string{common.ArgoCDSecretTypeLabel: "cluster"},
+				},
+				Data: map[string][]byte{
+					"server":     []byte(common.ArgoCDDefaultServer),
+					"namespaces": []byte(manager + "," + target),
+				},
+			})
+
+			if retarget {
+				retargeted := nsMgmt.DeepCopy()
+				retargeted.Spec.ManagedBy = "other-manager"
+				r.handleNamespaceManagementUpdate(nsMgmt, retargeted, k8sClient)
+			} else {
+				r.handleNamespaceManagementDelete(nsMgmt, k8sClient)
+			}
+
+			secret, err := k8sClient.CoreV1().Secrets(manager).Get(context.TODO(), "cluster", metav1.GetOptions{})
+			assert.NoError(t, err)
+			assert.Equal(t, manager, string(secret.Data["namespaces"]))
 		})
 	}
 }
