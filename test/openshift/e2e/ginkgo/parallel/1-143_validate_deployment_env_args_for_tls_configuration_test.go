@@ -36,9 +36,10 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		openshiftGitOpsNS    = "openshift-gitops"
 	)
 	var (
-		c         client.Client
-		ctx       context.Context
-		ocVersion string
+		c                      client.Client
+		ctx                    context.Context
+		ocVersion              string
+		expectedRedisTLSGroups string
 	)
 	BeforeEach(func() {
 		fixture.EnsureParallelCleanSlate()
@@ -47,12 +48,12 @@ var _ = Describe("GitOps Operator Parallel E2E Tests", func() {
 		ocVersion = getOCPVersion()
 		Expect(ocVersion).ToNot(BeEmpty())
 		gitopsFixture.SkipIfMinOCPVersion(ocVersion, gitopsFixture.OCP4_22)
+		// OpenSSL group names for Redis --tls-groups / tls-groups (FIPS filters X25519*).
+		expectedRedisTLSGroups = gitopsFixture.ExpectedRedisOpenSSLTLSGroups()
 	})
 	// Intermediate OpenShift TLS profile groups mapped for Go-based components.
 	const (
 		expectedGoTLSCurves = "X25519MLKEM768:X25519:CurveP256:CurveP384"
-		// OpenSSL group names for Redis --tls-groups / tls-groups.
-		expectedRedisTLSGroups = "X25519MLKEM768:X25519:secp256r1:secp384r1"
 		// Numeric CurveIDs for gitops-promoter --tls-curve-preferences.
 		expectedPromoterTLSCurves = "4588,29,23,24"
 		expectedGoTLSCiphers      = "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256:" +
