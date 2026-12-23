@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path"
 	"reflect"
 	"sort"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	networkingv1 "k8s.io/api/networking/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -922,6 +924,24 @@ func (r *ReconcileArgoCD) reconcileImageUpdaterDeployment(cr *argoproj.ArgoCD, s
 		volumeMounts = append(volumeMounts, imageUpdaterWebhookTLSVolumeMount())
 	}
 
+	// A conflicting entry would make the API server reject the whole Deployment, so the user volumes are only
+	// applied when none of them conflicts, and the conflicts are reported on the CR status instead.
+	issues := imageUpdaterVolumeConflicts(podSpec.Volumes, volumeMounts, cr.Spec.ImageUpdater.Volumes, cr.Spec.ImageUpdater.VolumeMounts)
+	if len(issues) == 0 || !cr.Spec.ImageUpdater.Enabled {
+		removeCondition(&cr.Status.Conditions, argoproj.ArgoCDConditionImageUpdaterVolumeConfigurationError)
+	} else {
+		_, cr.Status.Conditions = insertOrUpdateConditionsInSlice(metav1.Condition{
+			Type:    argoproj.ArgoCDConditionImageUpdaterVolumeConfigurationError,
+			Status:  metav1.ConditionTrue,
+			Reason:  argoproj.ArgoCDConditionReasonImageUpdaterVolumeConflict,
+			Message: "volumes and volumeMounts from .spec.imageUpdater are not applied: " + strings.Join(issues, "; "),
+		}, cr.Status.Conditions)
+	}
+	if len(issues) == 0 {
+		podSpec.Volumes = append(podSpec.Volumes, cr.Spec.ImageUpdater.Volumes...)
+		volumeMounts = append(volumeMounts, cr.Spec.ImageUpdater.VolumeMounts...)
+	}
+
 	if cr.Spec.ImageUpdater.IsWebhookEnabled() {
 		checksum, err := r.imageUpdaterWebhookChecksum(cr, cr.Spec.ImageUpdater.Env)
 		if err != nil {
@@ -986,6 +1006,34 @@ func (r *ReconcileArgoCD) reconcileImageUpdaterDeployment(cr *argoproj.ArgoCD, s
 	desiredDeployment.Spec.Replicas = &imageUpdaterReplicas
 
 	return r.reconcileDeploymentHelper(cr, desiredDeployment, "image updater", cr.Spec.ImageUpdater.Enabled)
+}
+
+// imageUpdaterVolumeConflicts lists the user volumes and mounts whose name or mount path is already used by the
+// operator-managed ones or by an earlier user entry. Mounting into a subdirectory of a managed path is allowed.
+func imageUpdaterVolumeConflicts(volumes []corev1.Volume, mounts []corev1.VolumeMount, userVolumes []corev1.Volume, userMounts []corev1.VolumeMount) []string {
+	var issues []string
+	names := map[string]bool{}
+	for _, v := range volumes {
+		names[v.Name] = true
+	}
+	for _, v := range userVolumes {
+		if names[v.Name] {
+			issues = append(issues, fmt.Sprintf("volume name %q is already in use", v.Name))
+		}
+		names[v.Name] = true
+	}
+	paths := map[string]bool{}
+	for _, m := range mounts {
+		paths[path.Clean(m.MountPath)] = true
+	}
+	for _, m := range userMounts {
+		p := path.Clean(m.MountPath)
+		if paths[p] {
+			issues = append(issues, fmt.Sprintf("mount path %q is already in use", m.MountPath))
+		}
+		paths[p] = true
+	}
+	return issues
 }
 
 // normalizeWatchNamespaces validates and normalizes a raw IMAGE_UPDATER_WATCH_NAMESPACES

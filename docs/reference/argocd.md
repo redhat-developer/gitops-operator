@@ -572,6 +572,8 @@ The following properties are available for configuring the Image Updater control
 | Env       | [Empty] | Environment to set for the image updater workloads.                                                                                                                                                                                  |
 | Resources | [Empty] | The container compute resources.                                                                                                                                                                                                     |
 | WebhookServer | [Empty] | Options for exposing the Image Updater webhook server. See [Image Updater Webhook Server Options](#image-updater-webhook-server-options).                                                                                     |
+| Volumes   | [Empty] | Volumes to add to the Image Updater deployment, in addition to the ones managed by the operator. See [Custom volumes](../usage/image-updater.md#custom-volumes). |
+| VolumeMounts | [Empty] | Volume mounts to add to the Image Updater container, in addition to the ones managed by the operator. |
 
 ### Image Updater Webhook Server Options
 
