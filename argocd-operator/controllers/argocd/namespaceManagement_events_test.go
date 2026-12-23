@@ -33,8 +33,9 @@ func TestNamespaceManagementPredicateEnqueuesOnConsentWithdrawal(t *testing.T) {
 			Spec: argoproj.NamespaceManagementSpec{ManagedBy: managedBy},
 		}
 	}
-	selfLabelled := &corev1.Namespace{
-		Name:   manager,
+	// The CR's own namespace still grants the manager access through its managed-by label.
+	targetLabelled := &corev1.Namespace{
+		Name:   target,
 		Labels: map[string]string{common.ArgoCDManagedByLabel: manager}}
 
 	tests := []struct {
@@ -45,13 +46,13 @@ func TestNamespaceManagementPredicateEnqueuesOnConsentWithdrawal(t *testing.T) {
 		wantEnqueue bool
 	}{
 		{
-			name:        "delete enqueues when the managing namespace carries a matching managed-by label",
+			name:        "delete enqueues when the target namespace carries a matching managed-by label",
 			cur:         nm(manager),
-			namespaces:  []client.Object{selfLabelled},
+			namespaces:  []client.Object{targetLabelled},
 			wantEnqueue: true,
 		},
 		{
-			name:        "delete enqueues when the managing namespace cannot be read",
+			name:        "delete enqueues when the target namespace cannot be read",
 			cur:         nm(manager),
 			wantEnqueue: true,
 		},
@@ -61,14 +62,14 @@ func TestNamespaceManagementPredicateEnqueuesOnConsentWithdrawal(t *testing.T) {
 			wantEnqueue: false,
 		},
 		{
-			name:        "retarget enqueues when the managing namespace carries a matching managed-by label",
+			name:        "retarget enqueues when the target namespace carries a matching managed-by label",
 			old:         nm(manager),
 			cur:         nm("other"),
-			namespaces:  []client.Object{selfLabelled},
+			namespaces:  []client.Object{targetLabelled},
 			wantEnqueue: true,
 		},
 		{
-			name:        "retarget enqueues when the managing namespace cannot be read",
+			name:        "retarget enqueues when the target namespace cannot be read",
 			old:         nm(manager),
 			cur:         nm("other"),
 			wantEnqueue: true,

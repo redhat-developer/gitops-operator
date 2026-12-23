@@ -2075,12 +2075,19 @@ func (r *ReconcileArgoCD) handleNamespaceManagementUpdate(oldNSMgmt, newNSMgmt *
 		return false
 	}
 
-	ns := &corev1.Namespace{}
-	if err := r.Get(context.TODO(), types.NamespacedName{Name: oldNSMgmt.Spec.ManagedBy}, ns); err != nil {
+	// The CR named no manager before, so there is nothing to revoke
+	if oldNSMgmt.Spec.ManagedBy == "" {
 		return true
 	}
 
-	// Skip Update if managed-by label exists and matches .spec.managedBy
+	// The CR's own namespace is the one withdrawing consent, so its labels decide whether the
+	// old manager keeps access. A namespace that no longer exists grants nothing.
+	ns := &corev1.Namespace{}
+	if err := r.Get(context.TODO(), types.NamespacedName{Name: oldNSMgmt.Namespace}, ns); err != nil && !apierrors.IsNotFound(err) {
+		return true
+	}
+
+	// Skip Update if the namespace still grants the old manager access through its managed-by label
 	if isNamespaceLabelledManagedBy(ns, oldNSMgmt.Spec.ManagedBy) {
 		log.Info(fmt.Sprintf("Namespace %s still managed by same ArgoCD instance via label, skipping update cleanup", oldNSMgmt.Namespace))
 		return true
@@ -2103,12 +2110,14 @@ func (r *ReconcileArgoCD) handleNamespaceManagementDelete(nsMgmt *argoproj.Names
 		return false
 	}
 
+	// The CR's own namespace is the one withdrawing consent, so its labels decide whether the
+	// manager keeps access. A namespace that no longer exists grants nothing.
 	ns := &corev1.Namespace{}
-	if err := r.Get(context.TODO(), types.NamespacedName{Name: nsMgmt.Spec.ManagedBy}, ns); err != nil {
+	if err := r.Get(context.TODO(), types.NamespacedName{Name: nsMgmt.Namespace}, ns); err != nil && !apierrors.IsNotFound(err) {
 		return true
 	}
 
-	// Skip cleanup if managed-by label exists and matches .spec.managedBy
+	// Skip cleanup if the namespace still grants the manager access through its managed-by label
 	if isNamespaceLabelledManagedBy(ns, nsMgmt.Spec.ManagedBy) {
 		log.Info(fmt.Sprintf("Namespace %s still managed by same ArgoCD instance via label, skipping delete cleanup", nsMgmt.Namespace))
 		return true
