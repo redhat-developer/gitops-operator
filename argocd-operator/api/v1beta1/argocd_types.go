@@ -1362,13 +1362,18 @@ const (
 	// ArgoCDConditionImageUpdaterWebhookConfigurationError is set when the Image Updater webhook configuration
 	// is unlikely to work as intended.
 	ArgoCDConditionImageUpdaterWebhookConfigurationError = "ImageUpdaterWebhookConfigurationError"
+
+	// ArgoCDConditionImageUpdaterWatchNamespacesConfigurationError is set when IMAGE_UPDATER_WATCH_NAMESPACES
+	// is invalid for the instance, and Image Updater falls back to watching only the instance's namespace.
+	ArgoCDConditionImageUpdaterWatchNamespacesConfigurationError = "ImageUpdaterWatchNamespacesConfigurationError"
 )
 
 const (
-	ArgoCDConditionReasonSuccess                      = "Success"
-	ArgoCDConditionReasonSSOError                     = "UnsupportedSSOConfiguration"
-	ArgoCDConditionReasonErrorOccurred                = "ErrorOccurred"
-	ArgoCDConditionReasonImageUpdaterWebhookMisconfig = "InvalidImageUpdaterWebhookConfiguration"
+	ArgoCDConditionReasonSuccess                              = "Success"
+	ArgoCDConditionReasonSSOError                             = "UnsupportedSSOConfiguration"
+	ArgoCDConditionReasonErrorOccurred                        = "ErrorOccurred"
+	ArgoCDConditionReasonImageUpdaterWebhookMisconfig         = "InvalidImageUpdaterWebhookConfiguration"
+	ArgoCDConditionReasonImageUpdaterWatchNamespacesMisconfig = "InvalidImageUpdaterWatchNamespaces"
 )
 
 // ArgoCDStatus defines the observed state of ArgoCD
