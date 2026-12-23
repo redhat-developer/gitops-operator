@@ -136,11 +136,6 @@ const (
 	// ArgoCDDexServerTokenExpirySecs is the Dex SA token lifetime in seconds (1 hour).
 	ArgoCDDexServerTokenExpirySecs = int64(3600)
 
-	// ArgoCDDexServerTokenRenewalThresholdPercent (1-99): renew the Dex token when less than this percent
-	// of ArgoCDDexServerTokenExpirySecs remains (default 33 is approximately equivalent to the last third
-	// of a 1h nominal lifetime).
-	ArgoCDDexServerTokenRenewalThresholdPercent int64 = 33
-
 	// ArgoCDDefaultDexVersion is the Dex container image tag to use when not specified.
 	ArgoCDDefaultDexVersion = "sha256:933fcd3f523338c847b88ef84a7145fb2fcb7b9917f08418612afeaaa2001777" // v2.46.0
 
