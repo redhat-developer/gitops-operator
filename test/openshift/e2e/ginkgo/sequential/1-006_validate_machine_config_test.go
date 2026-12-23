@@ -43,12 +43,11 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 	Context("1-006_validate_machine_config", func() {
 
 		var (
-			ctx         context.Context
-			k8sClient   client.Client
-			ns          *corev1.Namespace
-			cleanupFunc func()
-			argoCD      *argov1beta1api.ArgoCD
-			app         *argocdv1alpha1.Application
+			ctx       context.Context
+			k8sClient client.Client
+			ns        *corev1.Namespace
+			argoCD    *argov1beta1api.ArgoCD
+			app       *argocdv1alpha1.Application
 		)
 
 		BeforeEach(func() {
@@ -58,16 +57,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 		})
 
 		AfterEach(func() {
-
 			if ns != nil {
 				fixture.OutputDebugOnFail(ns.Name)
-			}
-
-			// Restore the operator Subscription/Deployment to remove the cluster-config namespace we added
-			fixture.RestoreSubscriptionToDefault()
-
-			if cleanupFunc != nil {
-				cleanupFunc()
 			}
 		})
 
@@ -82,9 +73,13 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			}
 
 			By("creating a new namespace for the Argo CD instance")
+			var cleanupFunc func()
 			ns, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			DeferCleanup(cleanupFunc)
 
 			By("adding the new namespace to ARGOCD_CLUSTER_CONFIG_NAMESPACES so the instance is cluster-scoped")
+			// Restore the operator Subscription/Deployment to remove the cluster-config namespace we add, before the namespace is deleted.
+			DeferCleanup(fixture.RestoreSubscriptionToDefault)
 			fixture.SetEnvInOperatorSubscriptionOrDeployment("ARGOCD_CLUSTER_CONFIG_NAMESPACES", "openshift-gitops, "+ns.Name)
 
 			By("creating a new Argo CD instance within the namespace")
@@ -191,9 +186,13 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			}
 
 			By("creating a new namespace for the Argo CD instance")
+			var cleanupFunc func()
 			ns, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			DeferCleanup(cleanupFunc)
 
 			By("adding the new namespace to ARGOCD_CLUSTER_CONFIG_NAMESPACES so the instance is cluster-scoped")
+			// Restore the operator Subscription/Deployment to remove the cluster-config namespace we add, before the namespace is deleted.
+			DeferCleanup(fixture.RestoreSubscriptionToDefault)
 			fixture.SetEnvInOperatorSubscriptionOrDeployment("ARGOCD_CLUSTER_CONFIG_NAMESPACES", "openshift-gitops, "+ns.Name)
 
 			By("creating a new Argo CD instance within the namespace")
@@ -229,7 +228,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			originalImageSpec := originalImage.Spec.DeepCopy()
 
 			Expect(k8sClient.Create(ctx, imageApp)).To(Succeed())
-			defer func() {
+			DeferCleanup(func() {
 				// Image/cluster is a real cluster-wide singleton resource, not scoped to the test
 				// namespace, so deleting the Application/namespace does not revert the
 				// allowedRegistriesForImport policy it applied. Delete the Application first, so
@@ -241,7 +240,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 					image := obj.(*configv1.Image)
 					image.Spec = *originalImageSpec
 				})
-			}()
+			})
 
 			By("verifying the Image Application has deployed successfully")
 			Eventually(imageApp, "4m", "5s").Should(applicationFixture.HaveHealthStatusCode(health.HealthStatusHealthy))

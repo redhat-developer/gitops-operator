@@ -32,10 +32,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			nsCustom  *corev1.Namespace
 			targetNs  *corev1.Namespace
 
-			cleanupFunc1 func()
-			cleanupFunc2 func()
-			cleanupFunc3 func()
-			nmName       = "nm-test"
+			nmName = "nm-test"
 		)
 
 		BeforeEach(func() {
@@ -43,19 +40,19 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			k8sClient, _ = utils.GetE2ETestKubeClient()
 			ctx = context.Background()
 
-			nsCustom, cleanupFunc1 = fixture.CreateNamespaceWithCleanupFunc("test-113-custom")
-			randomNS, cleanupFunc2 = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
-			targetNs, cleanupFunc3 = fixture.CreateNamespaceWithCleanupFunc("test-second-nms")
+			var cleanupFunc func()
+			nsCustom, cleanupFunc = fixture.CreateNamespaceWithCleanupFunc("test-113-custom")
+			DeferCleanup(cleanupFunc)
+			randomNS, cleanupFunc = fixture.CreateRandomE2ETestNamespaceWithCleanupFunc()
+			DeferCleanup(cleanupFunc)
+			targetNs, cleanupFunc = fixture.CreateNamespaceWithCleanupFunc("test-second-nms")
+			DeferCleanup(cleanupFunc)
 
+			// The specs set operator env vars. Registered last, so the Subscription is restored before the namespaces are deleted.
+			DeferCleanup(fixture.RestoreSubscriptionToDefault)
 		})
 
 		AfterEach(func() {
-
-			defer cleanupFunc1()
-			defer cleanupFunc2()
-			defer cleanupFunc3()
-
-			defer fixture.RestoreSubscriptionToDefault() // revert Subscription at end of test
 			fixture.OutputDebugOnFail(randomNS.Name, nsCustom.Name)
 		})
 
