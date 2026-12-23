@@ -61,3 +61,21 @@ func TestSetPodSpecDefaultsDoesNotMutateSource(t *testing.T) {
 	assert.Equal(t, int32(1), spec.Containers[0].LivenessProbe.TimeoutSeconds)
 	assert.Equal(t, int32(0), probe.TimeoutSeconds, "CR-owned probe must not be defaulted")
 }
+
+func TestSetPodSpecDefaultsVolumeSources(t *testing.T) {
+	spec := corev1.PodSpec{Volumes: []corev1.Volume{
+		{Name: "h", VolumeSource: corev1.VolumeSource{HostPath: &corev1.HostPathVolumeSource{Path: "/etc/pki"}}},
+		{Name: "p", VolumeSource: corev1.VolumeSource{Projected: &corev1.ProjectedVolumeSource{DefaultMode: ptr.To[int32](0400), Sources: []corev1.VolumeProjection{
+			{ServiceAccountToken: &corev1.ServiceAccountTokenProjection{Path: "token"}},
+			{ServiceAccountToken: &corev1.ServiceAccountTokenProjection{Path: "short", ExpirationSeconds: ptr.To[int64](600)}},
+		}}}},
+		{Name: "e", VolumeSource: corev1.VolumeSource{Ephemeral: &corev1.EphemeralVolumeSource{VolumeClaimTemplate: &corev1.PersistentVolumeClaimTemplate{}}}},
+	}}
+	SetPodSpecDefaults(&spec)
+
+	assert.Equal(t, corev1.HostPathUnset, *spec.Volumes[0].HostPath.Type)
+	sources := spec.Volumes[1].Projected.Sources
+	assert.Equal(t, int64(3600), *sources[0].ServiceAccountToken.ExpirationSeconds, "defaulted even when the projected defaultMode is set")
+	assert.Equal(t, int64(600), *sources[1].ServiceAccountToken.ExpirationSeconds, "explicit expiration must be kept")
+	assert.Equal(t, corev1.PersistentVolumeFilesystem, *spec.Volumes[2].Ephemeral.VolumeClaimTemplate.Spec.VolumeMode)
+}

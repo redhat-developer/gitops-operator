@@ -28,6 +28,19 @@ func SetPodSpecDefaults(spec *corev1.PodSpec) {
 		case v.DownwardAPI != nil && v.DownwardAPI.DefaultMode == nil:
 			v.DownwardAPI.DefaultMode = ptr.To(corev1.DownwardAPIVolumeSourceDefaultMode)
 		}
+		if v.HostPath != nil && v.HostPath.Type == nil {
+			v.HostPath.Type = ptr.To(corev1.HostPathUnset)
+		}
+		if v.Projected != nil {
+			for j := range v.Projected.Sources {
+				if t := v.Projected.Sources[j].ServiceAccountToken; t != nil && t.ExpirationSeconds == nil {
+					t.ExpirationSeconds = ptr.To(int64(3600))
+				}
+			}
+		}
+		if e := v.Ephemeral; e != nil && e.VolumeClaimTemplate != nil && e.VolumeClaimTemplate.Spec.VolumeMode == nil {
+			e.VolumeClaimTemplate.Spec.VolumeMode = ptr.To(corev1.PersistentVolumeFilesystem)
+		}
 	}
 	setContainerDefaults(spec.InitContainers)
 	setContainerDefaults(spec.Containers)
