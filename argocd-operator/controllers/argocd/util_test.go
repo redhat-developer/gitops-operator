@@ -3,6 +3,7 @@ package argocd
 import (
 	"context"
 	b64 "encoding/base64"
+	"errors"
 	"os"
 	"reflect"
 	"strings"
@@ -18,10 +19,15 @@ import (
 	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
 
 	corev1 "k8s.io/api/core/v1"
+	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
 	testclient "k8s.io/client-go/kubernetes/fake"
+	apiregistrationv1 "k8s.io/kube-aggregator/pkg/apis/apiregistration/v1"
+
+	promoter "github.com/argoproj-labs/gitops-promoter/api/v1alpha1"
 )
 
 const (
@@ -2014,4 +2020,125 @@ func TestGetRepoServerAddressWithCustomDomain(t *testing.T) {
 			assert.Equal(t, tt.expectedAddr, result)
 		})
 	}
+}
+
+// TestEnsureImageUpdaterAPIChecked_RetriesUntilSuccess is a regression test for GITOPS-12032:
+// verifyImageUpdaterAPI's CRD lookup normally only runs once, at manager startup. A transient
+// failure there must not permanently latch imageUpdaterAPIChecked as "unknown" (see
+// IsImageUpdaterAPIConfirmedAbsent) -- ensureImageUpdaterAPIChecked is called on every
+// reconcileResources pass specifically so a later, successful lookup can still resolve it.
+func TestEnsureImageUpdaterAPIChecked_RetriesUntilSuccess(t *testing.T) {
+	origFn := verifyImageUpdaterAPIFunc
+	origFound, origChecked := imageUpdaterAPIFound, imageUpdaterAPIChecked
+	defer func() {
+		verifyImageUpdaterAPIFunc = origFn
+		imageUpdaterAPIFound, imageUpdaterAPIChecked = origFound, origChecked
+	}()
+
+	calls := 0
+	verifyImageUpdaterAPIFunc = func() error {
+		calls++
+		return errors.New("simulated transient failure")
+	}
+
+	// Unknown: a failed lookup must leave the state "unknown" rather than panicking or wrongly
+	// latching onto "confirmed absent" -- this is exactly what lets a later reconcile retry
+	// successfully once the cluster/CRD becomes reachable. It must also return
+	// errImageUpdaterAPICheckPending so the caller (reconcileResources) propagates a real error
+	// and controller-runtime schedules a retry with backoff, rather than finishing the reconcile
+	// and leaving the retry to depend on some unrelated event.
+	imageUpdaterAPIFound, imageUpdaterAPIChecked = false, false
+	err := ensureImageUpdaterAPIChecked()
+	assert.Equal(t, 1, calls)
+	assert.ErrorIs(t, err, errImageUpdaterAPICheckPending, "a failed lookup must be reported so the caller schedules a retry")
+	assert.False(t, imageUpdaterAPIChecked, "a failed lookup must stay 'unknown', not latch as confirmed absent")
+
+	// Repeated failures must keep being reported, not just the first one.
+	err = ensureImageUpdaterAPIChecked()
+	assert.Equal(t, 2, calls)
+	assert.ErrorIs(t, err, errImageUpdaterAPICheckPending, "repeated failures must keep scheduling a retry")
+
+	// Retried on what simulates a later reconcile, and this time it succeeds.
+	verifyImageUpdaterAPIFunc = func() error {
+		calls++
+		imageUpdaterAPIFound, imageUpdaterAPIChecked = true, true
+		return nil
+	}
+	err = ensureImageUpdaterAPIChecked()
+	assert.NoError(t, err)
+	assert.Equal(t, 3, calls)
+	assert.True(t, imageUpdaterAPIChecked)
+	assert.True(t, imageUpdaterAPIFound)
+
+	// Already resolved: must be a no-op now, i.e. must not contact a cluster again.
+	assert.NoError(t, ensureImageUpdaterAPIChecked())
+	assert.Equal(t, 3, calls, "must not call the lookup again once resolved")
+}
+
+// TestReconcileResources_SchedulesRetryWhenImageUpdaterAPICheckFails is a regression test for a
+// CodeRabbit follow-up on GITOPS-12032: ensureImageUpdaterAPIChecked logging a failed lookup is
+// not enough on its own -- reconcileResources must propagate that failure as a real error, so
+// controller-runtime schedules a retry with backoff for this ArgoCD CR, instead of finishing the
+// reconcile and leaving the retry to depend on some unrelated event or cache resync.
+func TestReconcileResources_SchedulesRetryWhenImageUpdaterAPICheckFails(t *testing.T) {
+	logf.SetLogger(ZapLogger(true))
+	origFn := verifyImageUpdaterAPIFunc
+	origFound, origChecked := imageUpdaterAPIFound, imageUpdaterAPIChecked
+	defer func() {
+		verifyImageUpdaterAPIFunc = origFn
+		imageUpdaterAPIFound, imageUpdaterAPIChecked = origFound, origChecked
+	}()
+
+	imageUpdaterAPIFound, imageUpdaterAPIChecked = false, false
+	verifyImageUpdaterAPIFunc = func() error {
+		return errors.New("simulated transient failure")
+	}
+
+	a := makeTestArgoCD()
+	resObjs := []client.Object{a}
+	subresObjs := []client.Object{a}
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme)
+	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, []runtime.Object{})
+	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+
+	err := r.reconcileResources(a, &argoproj.ArgoCDStatus{})
+	assert.ErrorIs(t, err, errImageUpdaterAPICheckPending,
+		"reconcileResources must propagate the pending CRD check as an error so the reconcile is requeued with backoff")
+}
+
+// TestCleanupUnmanagedSourceNamespaceResources_KeepsManagedByLabelWhenImageUpdaterRBACRemains is a
+// regression test for a CodeRabbit finding on GITOPS-12032: cleanupUnmanagedSourceNamespaceResources
+// used to remove the managed-by-cluster-argocd label from the namespace before checking whether an
+// Image-Updater-owned Role/RoleBinding under the sourceNamespaces name had to be left in place. The
+// Argo CD controller rebuilds ManagedSourceNamespaces from that label on each reconcile, so removing
+// it early would stop removeUnmanagedSourceNamespaceResources from ever revisiting this namespace to
+// finish the cleanup once Image Updater releases the Role/RoleBinding. The label must only be
+// removed once cleanup is fully complete.
+func TestCleanupUnmanagedSourceNamespaceResources_KeepsManagedByLabelWhenImageUpdaterRBACRemains(t *testing.T) {
+	logf.SetLogger(ZapLogger(true))
+	const ns = "team-d"
+
+	a := makeTestArgoCD()
+
+	resObjs := []client.Object{a}
+	subresObjs := []client.Object{a}
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme, promoter.AddToScheme, apiregistrationv1.AddToScheme)
+	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, []runtime.Object{})
+	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
+
+	assert.NoError(t, createNamespaceManagedByClusterArgoCDLabel(r, ns, a.Namespace))
+
+	// An Image-Updater-owned Role is left under the name sourceNamespaces would otherwise reclaim.
+	role := newRoleForApplicationSourceNamespaces(ns, []rbacv1.PolicyRule{}, a)
+	role.Labels[imageUpdaterManagedNamespaceLabel] = "true"
+	assert.NoError(t, r.Create(context.TODO(), role))
+
+	fullyCleaned, err := r.cleanupUnmanagedSourceNamespaceResources(a, ns)
+	assert.NoError(t, err)
+	assert.False(t, fullyCleaned, "cleanup must report incomplete while the Image-Updater-owned Role is left in place")
+
+	namespace := &corev1.Namespace{}
+	assert.NoError(t, r.Get(context.TODO(), types.NamespacedName{Name: ns}, namespace))
+	_, labeled := namespace.Labels[common.ArgoCDManagedByClusterArgoCDLabel]
+	assert.True(t, labeled, "managed-by-cluster-argocd label must be kept until cleanup fully completes, so a later reconcile retries it")
 }
