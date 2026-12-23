@@ -211,7 +211,7 @@ func (r *ReconcileArgoCD) reconcileRoleBinding(name string, rules []v1.PolicyRul
 		}
 
 		argoutil.LogResourceCreation(log, roleBinding)
-		if err = r.Create(context.TODO(), roleBinding); err != nil {
+		if err = r.Create(context.TODO(), roleBinding); err != nil && !errors.IsAlreadyExists(err) {
 			return err
 		}
 	}
@@ -316,7 +316,7 @@ func (r *ReconcileArgoCD) reconcileRoleBinding(name string, rules []v1.PolicyRul
 			}
 
 			argoutil.LogResourceCreation(log, roleBinding)
-			if err = r.Create(context.TODO(), roleBinding); err != nil {
+			if err = r.Create(context.TODO(), roleBinding); err != nil && !errors.IsAlreadyExists(err) {
 				return err
 			}
 		}
@@ -433,7 +433,10 @@ func (r *ReconcileArgoCD) reconcileClusterRoleBinding(name string, role *v1.Clus
 		return r.Update(context.TODO(), roleBinding)
 	}
 	argoutil.LogResourceCreation(log, roleBinding)
-	return r.Create(context.TODO(), roleBinding)
+	if err = r.Create(context.TODO(), roleBinding); err != nil && !errors.IsAlreadyExists(err) {
+		return err
+	}
+	return nil
 }
 
 func deleteClusterRoleBindings(c client.Client, clusterBindingList *v1.ClusterRoleBindingList) error {
