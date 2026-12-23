@@ -37,9 +37,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 		const rolloutNamespace = "openshift-gitops"
 
 		var (
-			k8sClient      client.Client
-			ctx            context.Context
-			rolloutManager *rolloutmanagerv1alpha1.RolloutManager
+			k8sClient client.Client
+			ctx       context.Context
 		)
 
 		BeforeEach(func() {
@@ -56,20 +55,18 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			}
 		})
 
-		AfterEach(func() {
-			if rolloutManager != nil {
-				_ = k8sClient.Delete(ctx, rolloutManager)
-				Eventually(rolloutManager, "2m", "2s").Should(k8sFixture.NotExistByName())
-			}
-		})
-
 		It("ensures that custom labels set by the operator are added to Argo Rollouts resources", func() {
 
 			By("creating namespace-scoped RolloutManager instance")
-			rolloutManager = &rolloutmanagerv1alpha1.RolloutManager{
+			rolloutManager := &rolloutmanagerv1alpha1.RolloutManager{
 				Name:      "test-rollout-manager",
 				Namespace: rolloutNamespace,
 			}
+			// Registered before Create so a manager left by an interrupted run is removed too.
+			DeferCleanup(func() {
+				_ = k8sClient.Delete(ctx, rolloutManager)
+				Eventually(rolloutManager, "2m", "2s").Should(k8sFixture.NotExistByName())
+			})
 			Expect(k8sClient.Create(ctx, rolloutManager)).To(Succeed())
 
 			By("waiting for Argo Rollouts deployment to be created and become available")
