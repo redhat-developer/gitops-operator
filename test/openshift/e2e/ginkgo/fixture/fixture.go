@@ -1218,6 +1218,50 @@ func IsUpstreamOperatorTests() bool {
 	return false // This function should return true if running from argocd-operator repo, false if running from gitops-operator repo. This is to distinguish between tests in upstream argocd-operator and downstream gitops-operator repos.
 }
 
+// Intermediate OpenShift TLS profile curve preferences mapped to OpenSSL
+// group names for Redis --tls-groups / tls-groups.
+const (
+	redisOpenSSLTLSGroupsNonFIPS = "X25519MLKEM768:X25519:secp256r1:secp384r1"
+	redisOpenSSLTLSGroupsFIPS    = "secp256r1:secp384r1"
+)
+
+var (
+	operatorHostFIPSOnce    sync.Once
+	operatorHostFIPSEnabled bool
+)
+
+// IsOperatorHostFIPSEnabled reports whether the OpenShift GitOps operator host
+// is running with FIPS mode enabled. Matches the operator's
+// /proc/sys/crypto/fips_enabled check used to filter OpenSSL curve preferences.
+func IsOperatorHostFIPSEnabled() bool {
+	operatorHostFIPSOnce.Do(func() {
+		out, err := osFixture.ExecCommandWithOutputParam(false, false,
+			"kubectl", "exec",
+			"-n", "openshift-gitops-operator",
+			"deploy/openshift-gitops-operator-controller-manager",
+			"-c", "manager",
+			"--", "cat", "/proc/sys/crypto/fips_enabled",
+		)
+		if err != nil {
+			GinkgoWriter.Printf("unable to read operator host FIPS status: %v (assuming non-FIPS)\n", err)
+			return
+		}
+		operatorHostFIPSEnabled = strings.TrimSpace(out) == "1"
+		GinkgoWriter.Printf("operator host FIPS enabled: %v\n", operatorHostFIPSEnabled)
+	})
+	return operatorHostFIPSEnabled
+}
+
+// ExpectedRedisOpenSSLTLSGroups returns Intermediate-profile OpenSSL tls-groups
+// for Redis, with X25519 / X25519MLKEM768 filtered out when the operator host
+// is FIPS-enabled (same filtering as MapOpenShiftTLSGroupsToOpenSSL).
+func ExpectedRedisOpenSSLTLSGroups() string {
+	if IsOperatorHostFIPSEnabled() {
+		return redisOpenSSLTLSGroupsFIPS
+	}
+	return redisOpenSSLTLSGroupsNonFIPS
+}
+
 type OCPVersion struct {
 	Major int
 	Minor int
