@@ -115,11 +115,15 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			}
 		}
 
+		// The managing instance is named but never contacted: every create below is a dry run,
+		// and the policy decides on the requester's own RBAC alone. A test-owned name is used
+		// rather than 'openshift-gitops' so the spec does not depend on the default instance,
+		// which the operator only installs on OpenShift.
 		newNamespaceManagement := func() *argov1beta1api.NamespaceManagement {
 			return &argov1beta1api.NamespaceManagement{
 				ObjectMeta: metav1.ObjectMeta{Name: "test-1-143-nm", Namespace: ns.Name},
 				Spec: argov1beta1api.NamespaceManagementSpec{
-					ManagedBy: "openshift-gitops",
+					ManagedBy: "test-1-143-managing-argocd",
 				},
 			}
 		}
@@ -201,6 +205,11 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 		})
 
 		It("does not interfere with the default Argo CD instance in openshift-gitops", func() {
+			// The 'openshift-gitops' default instance is installed by the operator only on
+			// OpenShift, so there is nothing to assert about it on a non-OpenShift (xKS)
+			// cluster. The specs above cover the policy behaviour on every platform.
+			fixture.EnsureRunningOnOpenShift()
+
 			By("verifying the default instance, created by the operator, still exists and is available")
 			Consistently(func() error {
 				argoCD := &argov1beta1api.ArgoCD{}
