@@ -17,12 +17,12 @@ package argocd
 
 import (
 	"context"
-	"os"
 	"sort"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
 	v1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
@@ -632,8 +632,7 @@ func TestReconcileApplicationSet_Deployments_Command(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			a := makeTestArgoCD()
 
-			os.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", a.Namespace)
-			defer os.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", "")
+			t.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", a.Namespace)
 
 			ns1 := v1.Namespace{
 				Name: "foo",
@@ -746,7 +745,7 @@ func TestReconcileApplicationSet_ClusterRBACCreationAndCleanup(t *testing.T) {
 	assert.True(t, apierrors.IsNotFound(err))
 
 	// test: make ArgoCD cluster-scoped, resources should be created
-	os.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", a.Namespace)
+	t.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", a.Namespace)
 
 	role, err = r.reconcileApplicationSetClusterRole(a)
 	assert.NoError(t, err)
@@ -761,12 +760,13 @@ func TestReconcileApplicationSet_ClusterRBACCreationAndCleanup(t *testing.T) {
 	// clusterrolebinding should be created
 	crb = &rbacv1.ClusterRoleBinding{}
 	err = r.Get(context.TODO(), client.ObjectKey{Name: resName}, crb)
-	assert.NoError(t, err)
-	assert.Equal(t, crb.RoleRef.Name, cr.Name)
-	assert.Equal(t, crb.Subjects[0].Name, sa.Name)
+	require.NoError(t, err)
+	assert.Equal(t, cr.Name, crb.RoleRef.Name)
+	require.Len(t, crb.Subjects, 1)
+	assert.Equal(t, sa.Name, crb.Subjects[0].Name)
 
 	// test: make ArgoCD namespaced-scope, existing resources should be deleted
-	os.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", "")
+	t.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", "")
 	role, err = r.reconcileApplicationSetClusterRole(a)
 	assert.NoError(t, err)
 	err = r.reconcileApplicationSetClusterRoleBinding(a, role, sa)
@@ -847,7 +847,6 @@ func TestReconcileApplicationSet_SourceNamespacesRBACCreation(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			a := makeTestArgoCD()
 			allowClusterConfigNamespaces(t, a.Namespace)
-			defer os.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", "")
 
 			resObjs := []client.Object{a}
 			subresObjs := []client.Object{a}
@@ -1485,7 +1484,6 @@ func TestArgoCDApplicationSet_removeUnmanagedApplicationSetSourceNamespaceResour
 	a := makeTestArgoCD()
 
 	allowClusterConfigNamespaces(t, a.Namespace)
-	defer os.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", "")
 
 	a.Spec = argoproj.ArgoCDSpec{
 		SourceNamespaces: []string{ns1, ns2},
@@ -1598,8 +1596,7 @@ func TestReconcileApplicationSetSourceNamespacesResources_NonClusterConfigNamesp
 			a.Spec.SourceNamespaces = []string{"foo", "bar"}
 
 			// Set ARGOCD_CLUSTER_CONFIG_NAMESPACES based on test case
-			os.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", test.clusterConfigNamespaces)
-			defer os.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", "")
+			t.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", test.clusterConfigNamespaces)
 
 			resObjs := []client.Object{a}
 			subresObjs := []client.Object{a}
@@ -1738,14 +1735,14 @@ func TestGetApplicationSetContainerImage(t *testing.T) {
 	cr := argoproj.ArgoCD{}
 	cr.Spec = argoproj.ArgoCDSpec{}
 	cr.Spec.ApplicationSet = &argoproj.ArgoCDApplicationSet{}
-	os.Setenv(common.ArgoCDImageEnvName, "testingimage@sha:123456")
+	t.Setenv(common.ArgoCDImageEnvName, "testingimage@sha:123456")
 	out := getApplicationSetContainerImage(&cr)
 	assert.Equal(t, "testingimage@sha:123456", out)
 
 	// when env var is set and also spec image and version fields are set, spec fields should be returned
 	cr.Spec.Image = "customimage"
 	cr.Spec.Version = "sha256:7e0aa2f42232f6b2f0a9d5f98b2e3a9a6b8c9b7f3a4c1d2e5f6a7b8c9d0e1f2a"
-	os.Setenv(common.ArgoCDImageEnvName, "quay.io/project/registry@sha256:7e0aa2f42232f6b2f0a9d5f98b2e3a9a6b8c9b7f3a4c1d2e5f6a7b8c9d0e1f2a")
+	t.Setenv(common.ArgoCDImageEnvName, "quay.io/project/registry@sha256:7e0aa2f42232f6b2f0a9d5f98b2e3a9a6b8c9b7f3a4c1d2e5f6a7b8c9d0e1f2a")
 	out = getApplicationSetContainerImage(&cr)
 	assert.Equal(t, "customimage@sha256:7e0aa2f42232f6b2f0a9d5f98b2e3a9a6b8c9b7f3a4c1d2e5f6a7b8c9d0e1f2a", out)
 
@@ -1754,7 +1751,7 @@ func TestGetApplicationSetContainerImage(t *testing.T) {
 	cr.Spec.Version = "sha256:7e0aa2f42232f6b2f0a9d5f98b2e3a9a6b8c9b7f3a4c1d2e5f6a7b8c9d0e1f2a"
 	cr.Spec.ApplicationSet.Image = "containerImage"
 	cr.Spec.ApplicationSet.Version = "sha256:7e0aa2f42232f6b2f0a9d5f98b2e3a9a6b8c9b7f3a4c1d2e5f6a7b8c9d0e1f2b"
-	os.Setenv(common.ArgoCDImageEnvName, "quay.io/project/registry@sha256:7e0aa2f42232f6b2f0a9d5f98b2e3a9a6b8c9b7f3a4c1d2e5f6a7b8c9d0e1f2c")
+	t.Setenv(common.ArgoCDImageEnvName, "quay.io/project/registry@sha256:7e0aa2f42232f6b2f0a9d5f98b2e3a9a6b8c9b7f3a4c1d2e5f6a7b8c9d0e1f2c")
 	out = getApplicationSetContainerImage(&cr)
 	assert.Equal(t, "containerImage@sha256:7e0aa2f42232f6b2f0a9d5f98b2e3a9a6b8c9b7f3a4c1d2e5f6a7b8c9d0e1f2b", out)
 
@@ -1763,49 +1760,49 @@ func TestGetApplicationSetContainerImage(t *testing.T) {
 	cr.Spec.Version = "sha256:7e0aa2f42232f6b2f0a9d5f98b2e3a9a6b8c9b7f3a4c1d2e5f6a7b8c9d0e1f2a"
 	cr.Spec.ApplicationSet.Image = ""
 	cr.Spec.ApplicationSet.Version = ""
-	os.Setenv(common.ArgoCDImageEnvName, "quay.io/project/registry@sha256:7e0aa2f42232f6b2f0a9d5f98b2e3a9a6b8c9b7f3a4c1d2e5f6a7b8c9d0e1f2b")
+	t.Setenv(common.ArgoCDImageEnvName, "quay.io/project/registry@sha256:7e0aa2f42232f6b2f0a9d5f98b2e3a9a6b8c9b7f3a4c1d2e5f6a7b8c9d0e1f2b")
 	out = getApplicationSetContainerImage(&cr)
 	assert.Equal(t, "quay.io/project/registry@sha256:7e0aa2f42232f6b2f0a9d5f98b2e3a9a6b8c9b7f3a4c1d2e5f6a7b8c9d0e1f2a", out)
 
 	// when env var in wrong format is set and also spec version field is set but image field is not set
 	cr.Spec.Image = ""
 	cr.Spec.Version = "sha256:7e0aa2f42232f6b2f0a9d5f98b2e3a9a6b8c9b7f3a4c1d2e5f6a7b8c9d0e1f2a"
-	os.Setenv(common.ArgoCDImageEnvName, "quay.io/project/registry:latest")
+	t.Setenv(common.ArgoCDImageEnvName, "quay.io/project/registry:latest")
 	out = getApplicationSetContainerImage(&cr)
 	assert.Equal(t, "quay.io/project/registry@sha256:7e0aa2f42232f6b2f0a9d5f98b2e3a9a6b8c9b7f3a4c1d2e5f6a7b8c9d0e1f2a", out)
 
 	cr.Spec.Image = ""
 	cr.Spec.Version = ""
-	os.Setenv(common.ArgoCDImageEnvName, "quay.io/project/registry:latest@sha256:7e0aa2f42232f6b2f0a9d5f98b2e3a9a6b8c9b7f3a4c1d2e5f6a7b8c9d0e1f2a")
+	t.Setenv(common.ArgoCDImageEnvName, "quay.io/project/registry:latest@sha256:7e0aa2f42232f6b2f0a9d5f98b2e3a9a6b8c9b7f3a4c1d2e5f6a7b8c9d0e1f2a")
 	out = getApplicationSetContainerImage(&cr)
 	assert.Equal(t, "quay.io/project/registry:latest@sha256:7e0aa2f42232f6b2f0a9d5f98b2e3a9a6b8c9b7f3a4c1d2e5f6a7b8c9d0e1f2a", out)
 
 	cr.Spec.Image = ""
 	cr.Spec.Version = ""
-	os.Setenv(common.ArgoCDImageEnvName, "docker.io/library/ubuntu")
+	t.Setenv(common.ArgoCDImageEnvName, "docker.io/library/ubuntu")
 	out = getApplicationSetContainerImage(&cr)
 	assert.Equal(t, "docker.io/library/ubuntu", out)
 
 	cr.Spec.Image = ""
 	cr.Spec.Version = "v0.0.1"
-	os.Setenv(common.ArgoCDImageEnvName, "quay.io/project/registry:latest@sha256:7e0aa2f42232f6b2f0a9d5f98b2e3a9a6b8c9b7f3a4c1d2e5f6a7b8c9d0e1f2a")
+	t.Setenv(common.ArgoCDImageEnvName, "quay.io/project/registry:latest@sha256:7e0aa2f42232f6b2f0a9d5f98b2e3a9a6b8c9b7f3a4c1d2e5f6a7b8c9d0e1f2a")
 	out = getApplicationSetContainerImage(&cr)
 	assert.Equal(t, "quay.io/project/registry:v0.0.1", out)
 
 	cr.Spec.Image = ""
 	cr.Spec.Version = "v0.0.1"
-	os.Setenv(common.ArgoCDImageEnvName, "docker.io/library/ubuntu")
+	t.Setenv(common.ArgoCDImageEnvName, "docker.io/library/ubuntu")
 	out = getApplicationSetContainerImage(&cr)
 	assert.Equal(t, "docker.io/library/ubuntu:v0.0.1", out)
 
 	cr.Spec.Image = ""
 	cr.Spec.Version = "v0.0.1"
-	os.Setenv(common.ArgoCDImageEnvName, "ubuntu")
+	t.Setenv(common.ArgoCDImageEnvName, "ubuntu")
 	out = getApplicationSetContainerImage(&cr)
 	assert.Equal(t, "ubuntu:v0.0.1", out)
 
 	// when env var is not set and spec image and version fields are not set, default image should be returned
-	os.Setenv(common.ArgoCDImageEnvName, "")
+	t.Setenv(common.ArgoCDImageEnvName, "")
 	cr.Spec.Image = ""
 	cr.Spec.Version = ""
 	out = getApplicationSetContainerImage(&cr)
@@ -1814,21 +1811,21 @@ func TestGetApplicationSetContainerImage(t *testing.T) {
 	// when env var is not set and spec image and version fields are set, spec fields should be returned
 	cr.Spec.Image = "customimage"
 	cr.Spec.Version = "sha256:1234567890abcdef"
-	os.Setenv(common.ArgoCDImageEnvName, "")
+	t.Setenv(common.ArgoCDImageEnvName, "")
 	out = getApplicationSetContainerImage(&cr)
 	assert.Equal(t, "customimage@sha256:1234567890abcdef", out)
 
 	// when env var is not set and spec version field is set but image field is not set, should return default image with spec version tag
 	cr.Spec.Image = ""
 	cr.Spec.Version = "customversion"
-	os.Setenv(common.ArgoCDImageEnvName, "")
+	t.Setenv(common.ArgoCDImageEnvName, "")
 	out = getApplicationSetContainerImage(&cr)
 	assert.Equal(t, "quay.io/argoproj/argocd:customversion", out)
 
 	// when env var is not set and spec image field is set but version field is not set, should return spec image with default tag
 	cr.Spec.Image = "customimage"
 	cr.Spec.Version = ""
-	os.Setenv(common.ArgoCDImageEnvName, "")
+	t.Setenv(common.ArgoCDImageEnvName, "")
 	out = getApplicationSetContainerImage(&cr)
 	assert.Equal(t, "customimage@"+common.ArgoCDDefaultArgoVersion, out)
 }

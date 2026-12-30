@@ -3,7 +3,6 @@ package argocd
 import (
 	"context"
 	"fmt"
-	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -57,8 +56,7 @@ func TestReconcileNamespaceManagement_FeatureEnabled(t *testing.T) {
 	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
 	// Enable namespace management
-	os.Setenv(common.EnableManagedNamespace, "true")
-	defer os.Unsetenv(common.EnableManagedNamespace)
+	t.Setenv(common.EnableManagedNamespace, "true")
 
 	// Create both CRs
 	err := r.Create(context.Background(), nm)
@@ -486,8 +484,7 @@ func TestReconcileNamespaceManagement_FeatureEnabled_NoCRs(t *testing.T) {
 	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, runtimeObjs)
 	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
-	os.Setenv(common.EnableManagedNamespace, "true")
-	defer os.Unsetenv(common.EnableManagedNamespace)
+	t.Setenv(common.EnableManagedNamespace, "true")
 
 	err := r.reconcileNamespaceManagement(a)
 	assert.NoError(t, err)
@@ -531,8 +528,7 @@ func TestReconcileNamespaceManagement_DifferentManagedBy(t *testing.T) {
 	err := r.Create(context.Background(), nmOther)
 	assert.NoError(t, err)
 
-	os.Setenv(common.EnableManagedNamespace, "true")
-	defer os.Unsetenv(common.EnableManagedNamespace)
+	t.Setenv(common.EnableManagedNamespace, "true")
 
 	err = r.reconcileNamespaceManagement(a)
 	assert.NoError(t, err)
@@ -568,8 +564,7 @@ func TestReconcileNamespaceManagement_ExplicitlyDisallowed(t *testing.T) {
 	err := r.Create(context.Background(), nm)
 	assert.NoError(t, err)
 
-	os.Setenv(common.EnableManagedNamespace, "true")
-	defer os.Unsetenv(common.EnableManagedNamespace)
+	t.Setenv(common.EnableManagedNamespace, "true")
 
 	err = r.reconcileNamespaceManagement(a)
 	assert.NoError(t, err)
@@ -626,8 +621,7 @@ func TestReconcileNamespaceManagement_StatusUpdateFailure(t *testing.T) {
 	err := r.Create(context.Background(), nm)
 	assert.NoError(t, err)
 
-	os.Setenv(common.EnableManagedNamespace, "true")
-	defer os.Unsetenv(common.EnableManagedNamespace)
+	t.Setenv(common.EnableManagedNamespace, "true")
 
 	err = r.reconcileNamespaceManagement(a)
 	assert.Error(t, err)
@@ -686,8 +680,7 @@ func TestReconcileNamespaceManagement_DeduplicateNamespaces(t *testing.T) {
 		},
 	}
 
-	os.Setenv(common.EnableManagedNamespace, "true")
-	defer os.Unsetenv(common.EnableManagedNamespace)
+	t.Setenv(common.EnableManagedNamespace, "true")
 
 	err = r.reconcileNamespaceManagement(a)
 	assert.NoError(t, err)

@@ -6,6 +6,7 @@ import (
 
 	promoter "github.com/argoproj-labs/gitops-promoter/api/v1alpha1"
 
+	argoprojv1alpha1 "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1alpha1"
 	argoproj "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 	"github.com/redhat-developer/gitops-operator/argocd-operator/controllers/argoutil"
 
@@ -225,7 +226,7 @@ func TestReconcileArgoCD_reconcileStatusNotificationsController(t *testing.T) {
 	resObjs := []client.Object{a}
 	subresObjs := []client.Object{a}
 	runtimeObjs := []runtime.Object{}
-	sch := makeTestReconcilerScheme(argoproj.AddToScheme, promoter.AddToScheme)
+	sch := makeTestReconcilerScheme(argoproj.AddToScheme, argoprojv1alpha1.AddToScheme, promoter.AddToScheme)
 	cl := makeTestReconcilerClient(sch, resObjs, subresObjs, runtimeObjs)
 	r := makeTestReconciler(cl, sch, testclient.NewSimpleClientset())
 
