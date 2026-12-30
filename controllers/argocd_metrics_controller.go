@@ -401,6 +401,13 @@ func (r *ArgoCDMetricsReconciler) reconcileOperatorMetricsServiceMonitor(reqLogg
 		return nil
 	}
 
+	// The ServiceMonitor ships with one TLS endpoint. If it was changed to something else, leave it as it is.
+	if len(existingServiceMonitor.Spec.Endpoints) == 0 || existingServiceMonitor.Spec.Endpoints[0].TLSConfig == nil {
+		reqLogger.V(1).Info("ServiceMonitor has no TLS endpoint, not setting its server name",
+			"Namespace", operatorNS, "Name", operatorMetricsMonitorName)
+		return nil
+	}
+
 	currentServerName := existingServiceMonitor.Spec.Endpoints[0].TLSConfig.ServerName
 	if currentServerName == nil || *currentServerName != desiredMetricsServerName {
 		existingServiceMonitor.Spec.Endpoints[0].TLSConfig.ServerName = &desiredMetricsServerName

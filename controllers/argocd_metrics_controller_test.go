@@ -19,10 +19,12 @@ package controllers
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/go-logr/logr"
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	argoapp "github.com/redhat-developer/gitops-operator/argocd-operator/api/v1beta1"
 	"github.com/stretchr/testify/require"
@@ -36,6 +38,7 @@ import (
 	"k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/yaml"
 )
 
 func newScheme() *runtime.Scheme {
@@ -487,5 +490,107 @@ func TestReconciler_add_dashboard(t *testing.T) {
 			assert.Assert(t, dashboard.Labels["console.openshift.io/dashboard"] == "true")
 			assert.Assert(t, dashboard.Data[entry.Name()] == string(content))
 		}
+	}
+}
+
+// TestReconcileOperatorMetricsServiceMonitor starts from the ServiceMonitor shipped in the bundle.
+// Its subtests are not parallel because they point operatorPodNamespacePath to a file of their own.
+func TestReconcileOperatorMetricsServiceMonitor(t *testing.T) {
+	const operatorNS = "custom-operator-ns"
+	desired := operatorMetricsServiceName + "." + operatorNS + ".svc"
+
+	namespaceFile := filepath.Join(t.TempDir(), "namespace")
+	require.NoError(t, os.WriteFile(namespaceFile, []byte(operatorNS), 0o600))
+
+	original := operatorPodNamespacePath
+	operatorPodNamespacePath = namespaceFile
+	t.Cleanup(func() { operatorPodNamespacePath = original })
+
+	shipped := func(t *testing.T) *monitoringv1.ServiceMonitor {
+		t.Helper()
+
+		data, err := os.ReadFile("../bundle/manifests/openshift-gitops-operator-metrics-monitor_monitoring.coreos.com_v1_servicemonitor.yaml")
+		require.NoError(t, err)
+
+		sm := &monitoringv1.ServiceMonitor{}
+		require.NoError(t, yaml.Unmarshal(data, sm))
+		sm.Namespace = operatorNS
+		require.NotEmpty(t, sm.Spec.Endpoints)
+		require.NotNil(t, sm.Spec.Endpoints[0].TLSConfig)
+
+		return sm
+	}
+
+	tests := []struct {
+		name string
+		// edit changes the shipped ServiceMonitor before the reconcile; nil means it does not exist.
+		edit func(*monitoringv1.ServiceMonitor)
+		// want is the expected server name after the reconcile, or nil to expect no change.
+		want *string
+	}{
+		{
+			name: "replaces the server name of another namespace",
+			edit: func(*monitoringv1.ServiceMonitor) {},
+			want: &desired,
+		},
+		{
+			name: "sets a missing server name",
+			edit: func(sm *monitoringv1.ServiceMonitor) { sm.Spec.Endpoints[0].TLSConfig.ServerName = nil },
+			want: &desired,
+		},
+		{
+			name: "keeps a correct server name",
+			edit: func(sm *monitoringv1.ServiceMonitor) {
+				sm.Spec.Endpoints[0].TLSConfig.ServerName = &desired
+			},
+		},
+		{
+			name: "leaves a ServiceMonitor without endpoints alone",
+			edit: func(sm *monitoringv1.ServiceMonitor) { sm.Spec.Endpoints = nil },
+		},
+		{
+			name: "leaves an endpoint without TLS alone",
+			edit: func(sm *monitoringv1.ServiceMonitor) { sm.Spec.Endpoints[0].TLSConfig = nil },
+		},
+		{
+			name: "does nothing without the ServiceMonitor",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			builder := fake.NewClientBuilder().WithScheme(newScheme())
+
+			var before *monitoringv1.ServiceMonitor
+			if tt.edit != nil {
+				before = shipped(t)
+				tt.edit(before)
+				builder = builder.WithObjects(before.DeepCopy())
+			}
+
+			r := ArgoCDMetricsReconciler{Client: builder.Build(), Scheme: newScheme()}
+			require.NoError(t, r.reconcileOperatorMetricsServiceMonitor(logr.Discard()))
+
+			if before == nil {
+				return
+			}
+
+			stored := &monitoringv1.ServiceMonitor{}
+			require.NoError(t, r.Client.Get(context.TODO(), client.ObjectKeyFromObject(before), stored))
+			require.NoError(t, r.reconcileOperatorMetricsServiceMonitor(logr.Discard()))
+			after := &monitoringv1.ServiceMonitor{}
+			require.NoError(t, r.Client.Get(context.TODO(), client.ObjectKeyFromObject(before), after))
+			require.Equal(t, stored.ResourceVersion, after.ResourceVersion, "a second reconcile must not write")
+
+			if tt.want == nil {
+				require.Equal(t, before.Spec, after.Spec, "the ServiceMonitor must not change")
+
+				return
+			}
+
+			require.NotEmpty(t, after.Spec.Endpoints)
+			require.NotNil(t, after.Spec.Endpoints[0].TLSConfig)
+			require.Equal(t, tt.want, after.Spec.Endpoints[0].TLSConfig.ServerName)
+		})
 	}
 }
