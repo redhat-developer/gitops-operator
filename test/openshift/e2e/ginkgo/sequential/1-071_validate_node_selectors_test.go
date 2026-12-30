@@ -16,14 +16,14 @@ import (
 	"github.com/redhat-developer/gitops-operator/test/openshift/e2e/ginkgo/fixture/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 
 	Context("1-071_validate_node_selectors", func() {
-		// Cannot be parallelized: GitopsService nodeSelector, tolerations and runOnInfra only apply to the
-		// default openshift-gitops instance, so the test modifies resources of that instance.
+		// TODO: check if this test can use a new ArgoCD instance instead of the default openshift-gitops instance
 
 		var (
 			ctx       context.Context
@@ -44,19 +44,19 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			deploymentNameList := []string{"cluster", "openshift-gitops-server", "openshift-gitops-repo-server", "openshift-gitops-dex-server", "openshift-gitops-redis"}
 
 			for _, deploymentName := range deploymentNameList {
-				depl := &appsv1.Deployment{Name: deploymentName, Namespace: "openshift-gitops"}
+				depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: deploymentName, Namespace: "openshift-gitops"}}
 				Eventually(depl).Should(k8sFixture.ExistByName())
 				Expect(depl.Spec.Template.Spec.NodeSelector).Should(Equal(map[string]string{"kubernetes.io/os": "linux"}))
 			}
 
-			appControllerSS := &appsv1.StatefulSet{Name: "openshift-gitops-application-controller", Namespace: "openshift-gitops"}
+			appControllerSS := &appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops-application-controller", Namespace: "openshift-gitops"}}
 			Eventually(appControllerSS).Should(k8sFixture.ExistByName())
 			Expect(appControllerSS.Spec.Template.Spec.NodeSelector).Should(Equal(map[string]string{"kubernetes.io/os": "linux"}))
 
 			By("adding 'nodeSelector: {key1: value1}' to GitOpsService CR")
 
 			gitopsService := &gitopsoperatorv1alpha1.GitopsService{
-				Name: "cluster",
+				ObjectMeta: metav1.ObjectMeta{Name: "cluster"},
 			}
 			Expect(gitopsService).To(k8sFixture.ExistByName())
 
@@ -68,19 +68,27 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 				gs.Spec.NodeSelector["key1"] = "value1"
 			})
 
-			By("ensuring Deployments and StatefulSets pick up the change we made to nodeSelector in GitOpsService CR")
+			By("ensuring the openshift-gitops namespace annotation picks up GitOpsService nodeSelector")
+			openshiftGitopsNS := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "openshift-gitops"}}
+			Eventually(openshiftGitopsNS).Should(namespaceFixture.HaveAnnotation(common.InfraNodeSelectorAnnotation, "key1=value1"))
 
-			for _, deploymentName := range deploymentNameList {
-				depl := &appsv1.Deployment{Name: deploymentName, Namespace: "openshift-gitops"}
-				Eventually(depl).Should(deploymentFixture.HaveTemplateSpecNodeSelector(map[string]string{
-					"kubernetes.io/os": "linux",
-					"key1":             "value1",
-				}))
-			}
-
-			Eventually(appControllerSS).Should(statefulsetFixture.HaveTemplateSpecNodeSelector(map[string]string{
+			By("ensuring the GitOps Service backend Deployment still has nodeSelector on the pod template")
+			clusterDepl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "cluster", Namespace: "openshift-gitops"}}
+			Eventually(clusterDepl).Should(deploymentFixture.HaveTemplateSpecNodeSelector(map[string]string{
 				"kubernetes.io/os": "linux",
 				"key1":             "value1",
+			}))
+
+			By("ensuring Argo CD workload templates keep the default nodeSelector (namespace annotation schedules them)")
+			argoCDDeploymentNames := []string{"openshift-gitops-server", "openshift-gitops-repo-server", "openshift-gitops-dex-server", "openshift-gitops-redis"}
+			for _, deploymentName := range argoCDDeploymentNames {
+				depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: deploymentName, Namespace: "openshift-gitops"}}
+				Eventually(depl).Should(deploymentFixture.HaveTemplateSpecNodeSelector(map[string]string{
+					"kubernetes.io/os": "linux",
+				}))
+			}
+			Eventually(appControllerSS).Should(statefulsetFixture.HaveTemplateSpecNodeSelector(map[string]string{
+				"kubernetes.io/os": "linux",
 			}))
 
 			By("enabling runOnInfra and setting various tolerations on GitOpsService")
@@ -93,17 +101,26 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 					Value:  "reserved"}}
 			})
 
-			By("ensuring the openshift-gitops namespace has the infra node-selector annotation")
-			openshiftGitopsNS := &corev1.Namespace{Name: "openshift-gitops"}
-			Eventually(openshiftGitopsNS).Should(namespaceFixture.HaveAnnotation(common.InfraNodeSelectorAnnotation, common.InfraNodeSelectorAnnotationValue))
+			By("ensuring the openshift-gitops namespace annotation merges infra and custom selectors")
+			Eventually(openshiftGitopsNS).Should(namespaceFixture.HaveAnnotation(common.InfraNodeSelectorAnnotation,
+				common.NamespaceNodeSelectorAnnotation(true, map[string]string{"key1": "value1"})))
 
-			By("ensuring Deployments and StatefulSets still have the custom nodeSelector and tolerations")
+			By("ensuring the GitOps Service backend Deployment still has the custom nodeSelector and tolerations")
+			Eventually(clusterDepl).Should(deploymentFixture.HaveTemplateSpecNodeSelector(map[string]string{
+				"kubernetes.io/os": "linux",
+				"key1":             "value1",
+			}))
+			Eventually(clusterDepl).Should(deploymentFixture.HaveTolerations([]corev1.Toleration{{
+				Effect: "NoSchedule",
+				Key:    "infra",
+				Value:  "reserved",
+			}}))
 
-			for _, deploymentName := range deploymentNameList {
-				depl := &appsv1.Deployment{Name: deploymentName, Namespace: "openshift-gitops"}
+			By("ensuring Argo CD workloads get GitopsService tolerations, with node selection via the namespace annotation")
+			for _, deploymentName := range argoCDDeploymentNames {
+				depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: deploymentName, Namespace: "openshift-gitops"}}
 				Eventually(depl).Should(deploymentFixture.HaveTemplateSpecNodeSelector(map[string]string{
 					"kubernetes.io/os": "linux",
-					"key1":             "value1",
 				}))
 				Eventually(depl).Should(deploymentFixture.HaveTolerations([]corev1.Toleration{{
 					Effect: "NoSchedule",
@@ -111,10 +128,8 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 					Value:  "reserved",
 				}}))
 			}
-
 			Eventually(appControllerSS).Should(statefulsetFixture.HaveTemplateSpecNodeSelector(map[string]string{
 				"kubernetes.io/os": "linux",
-				"key1":             "value1",
 			}))
 			Eventually(appControllerSS).Should(statefulsetFixture.HaveTolerations([]corev1.Toleration{{
 				Effect: "NoSchedule",
@@ -136,7 +151,7 @@ var _ = Describe("GitOps Operator Sequential E2E Tests", func() {
 			By("ensuring Deployments and StatefulSets have the custom nodeSelector and tolerations removed")
 
 			for _, deploymentName := range deploymentNameList {
-				depl := &appsv1.Deployment{Name: deploymentName, Namespace: "openshift-gitops"}
+				depl := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: deploymentName, Namespace: "openshift-gitops"}}
 				Eventually(depl).ShouldNot(deploymentFixture.HaveTemplateSpecNodeSelector(map[string]string{
 					"kubernetes.io/os": "linux",
 					"key1":             "value1",
