@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"os"
 	"reflect"
 	"sort"
 	"testing"
@@ -917,8 +916,7 @@ func TestGenerateSortedManagedNamespaceListForArgoCDCR(t *testing.T) {
 		err := cl.Create(context.Background(), &nsMgmtOther)
 		assert.NoError(t, err)
 
-		os.Setenv(common.EnableManagedNamespace, "true")
-		defer os.Unsetenv(common.EnableManagedNamespace)
+		t.Setenv(common.EnableManagedNamespace, "true")
 
 		res, err := generateSortedManagedNamespaceListForArgoCDCR(a, r.Client)
 		assert.NoError(t, err)
@@ -926,8 +924,7 @@ func TestGenerateSortedManagedNamespaceListForArgoCDCR(t *testing.T) {
 	})
 
 	t.Run("should return all sorted namespaces including NamespaceManagement when feature enabled", func(t *testing.T) {
-		os.Setenv(common.EnableManagedNamespace, "true")
-		defer os.Unsetenv(common.EnableManagedNamespace)
+		t.Setenv(common.EnableManagedNamespace, "true")
 
 		res, err := generateSortedManagedNamespaceListForArgoCDCR(a, r.Client)
 		assert.NoError(t, err)

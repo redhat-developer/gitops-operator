@@ -3,7 +3,6 @@ package argocd
 import (
 	"context"
 	b64 "encoding/base64"
-	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -819,8 +818,7 @@ func TestGetArgoApplicationControllerGoRuntimeEnv(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if tt.envVarValue != "" {
-				os.Setenv(common.DisableGoRuntimeTuning, tt.envVarValue)
-				defer os.Unsetenv(common.DisableGoRuntimeTuning)
+				t.Setenv(common.DisableGoRuntimeTuning, tt.envVarValue)
 			}
 
 			cr := makeTestArgoCD(tt.opts...)

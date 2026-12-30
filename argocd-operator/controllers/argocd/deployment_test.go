@@ -3,7 +3,6 @@ package argocd
 import (
 	"context"
 	"fmt"
-	"os"
 	"reflect"
 	"testing"
 
@@ -2858,8 +2857,7 @@ func Test_getRolloutInitContainer(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if tt.envSet {
-				err := os.Setenv(common.ArgoCDRolloutsExtensionImageEnvName, "updated_container")
-				assert.NoError(t, err)
+				t.Setenv(common.ArgoCDRolloutsExtensionImageEnvName, "updated_container")
 			}
 
 			containers := getRolloutInitContainer(&argoproj.ArgoCD{})
@@ -3748,8 +3746,7 @@ func Test_getPromoterInitContainer(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if tt.envSet {
-				err := os.Setenv(common.ArgoCDPromoterExtensionImageEnvName, "updated_container")
-				assert.NoError(t, err)
+				t.Setenv(common.ArgoCDPromoterExtensionImageEnvName, "updated_container")
 			}
 
 			containers := getPromoterInitContainer()

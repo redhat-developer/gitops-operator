@@ -3,7 +3,6 @@ package argocd
 import (
 	"context"
 	"fmt"
-	"os"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -150,7 +149,7 @@ func TestReconcileNotifications_CreateClusterRole(t *testing.T) {
 	a := makeTestArgoCDInNamespace("noti-test", func(a *argoproj.ArgoCD) {
 		a.Spec.Notifications.Enabled = true
 	})
-	os.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", a.Namespace)
+	t.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", a.Namespace)
 	resObjs := []client.Object{a}
 	subresObjs := []client.Object{a}
 	runtimeObjs := []runtime.Object{}
@@ -185,7 +184,7 @@ func TestReconcileNotifications_CreateClusterRoleBinding(t *testing.T) {
 	a := makeTestArgoCDInNamespace("noti-test", func(a *argoproj.ArgoCD) {
 		a.Spec.Notifications.Enabled = true
 	})
-	os.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", a.Namespace)
+	t.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", a.Namespace)
 	resObjs := []client.Object{a}
 	subresObjs := []client.Object{a}
 	runtimeObjs := []runtime.Object{}
@@ -285,9 +284,9 @@ func TestReconcileNotifications_Deployments_Command(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			a := makeTestArgoCD()
-			os.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", a.Namespace)
+			t.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", a.Namespace)
 			if test.namespaceScopedArgoCD {
-				os.Unsetenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES")
+				t.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", "")
 			}
 			ns1 := v1.Namespace{
 				Name: "foo",
@@ -1039,7 +1038,7 @@ func TestReconcileNotifications_NotificationsConfigurationInSourceNamespaceWhenD
 		a.Spec.Notifications.SourceNamespaces = []string{sourceNamespace}
 		a.Spec.SourceNamespaces = []string{sourceNamespace}
 	})
-	os.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", a.Namespace)
+	t.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", a.Namespace)
 
 	resObjs := []client.Object{a}
 	subresObjs := []client.Object{a}

@@ -1393,7 +1393,7 @@ func TestReconcileImageUpdaterRBAC_RevokesStaleNamespacesWhenScopeRejected(t *te
 	// The instance stops being cluster-scoped (e.g. ARGOCD_CLUSTER_CONFIG_NAMESPACES changes),
 	// but the pattern-list env var is unchanged. Neither ns1 nor ns2 consents, so the next
 	// reconcile must not grant them RBAC -- but, being lenient, it must not fail either...
-	os.Unsetenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES")
+	t.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", "")
 	ws, expanded = testResolveWatchNamespaces(t, r, a)
 	_, err = r.reconcileImageUpdaterRBAC(a, sa, ws, expanded)
 	require.NoError(t, err)
@@ -1449,7 +1449,7 @@ func TestReconcileImageUpdaterRBAC_RevokesClusterRBACWhenScopeRejected(t *testin
 
 	// The instance stops being cluster-scoped, but "*" is unchanged. The next reconcile must
 	// reject the config...
-	os.Unsetenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES")
+	t.Setenv("ARGOCD_CLUSTER_CONFIG_NAMESPACES", "")
 	_, err = r.reconcileImageUpdaterRBAC(a, sa, "*", nil)
 	require.Error(t, err)
 
