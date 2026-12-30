@@ -114,6 +114,9 @@ jobs:
   unit-tests:
     name: Run unit tests
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # Codecov OIDC upload
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -133,3 +136,6 @@ jobs:
           files: cover.out,argocd-operator/cover.out
           flags: unit-tests
           fail_ci_if_error: false
+          # Codecov rejects tokenless uploads to protected branches such as master.
+          # Pull requests from forks get no OIDC token and keep the tokenless upload.
+          use_oidc: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork) }}
